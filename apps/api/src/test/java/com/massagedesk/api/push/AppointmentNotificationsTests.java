@@ -266,7 +266,9 @@ class AppointmentNotificationsTests {
                 .isInstanceOfSatisfying(BookingException.class,
                         e -> assertThat(e.reason()).isEqualTo(Reason.TIME_TAKEN));
 
-        assertThat(awaitPushes()).containsExactly(firstExpected);
+        PushMessage marker = createMarker(TUE_14);
+
+        assertThat(awaitPushes(2)).containsExactly(firstExpected, marker);
     }
 
     @Test
@@ -282,7 +284,9 @@ class AppointmentNotificationsTests {
         PushMessage expected = AppointmentPushTexts.message(
                 DomainEventType.APPOINTMENT_CREATED, appointments.byId(first.id()));
 
-        assertThat(awaitPushes()).containsExactly(expected);
+        PushMessage marker = createMarker(TUE_14);
+
+        assertThat(awaitPushes(2)).containsExactly(expected, marker);
     }
 
     @Test
