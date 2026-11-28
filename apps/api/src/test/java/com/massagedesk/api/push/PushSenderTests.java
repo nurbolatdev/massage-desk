@@ -81,6 +81,16 @@ class PushSenderTests {
     }
 
     @Test
+    void enabledIsFalseForEmptyUrlAndTrueForConfiguredUrl() {
+        PushSender offSender = new PushSender(
+                store,
+                new ExpoPushClient(RestClient.builder(), new PushProperties("", "", null, null), json));
+
+        assertThat(offSender.enabled()).isFalse();
+        assertThat(sender.enabled()).isTrue();
+    }
+
+    @Test
     void notConfiguredWithTwoDevicesMakesNoRequestAndThrowsNothing() {
         UUID userId = insertProfile("master");
         registerDevice(userId, TOKEN_1);

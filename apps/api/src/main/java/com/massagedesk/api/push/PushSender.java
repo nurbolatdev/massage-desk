@@ -31,6 +31,15 @@ public class PushSender {
         this.client = Objects.requireNonNull(client, "client");
     }
 
+    /** False when push sending is turned off; callers may skip building messages. */
+    public boolean enabled() {
+        try {
+            return client.configured();
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
     public void sendToAllDevices(PushMessage message) {
         if (message == null) {
             log.warn("push message is null");

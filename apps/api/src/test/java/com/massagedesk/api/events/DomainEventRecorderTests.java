@@ -12,11 +12,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.transaction.annotation.Transactional;
 
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
 @Transactional
+@RecordApplicationEvents
 class DomainEventRecorderTests {
 
     @Autowired
@@ -27,6 +30,9 @@ class DomainEventRecorderTests {
 
     @Autowired
     JdbcTemplate jdbc;
+
+    @Autowired
+    ApplicationEvents applicationEvents;
 
     @Test
     void storesPayloadAsJsonObject() {
@@ -83,5 +89,24 @@ class DomainEventRecorderTests {
                 .isInstanceOf(NullPointerException.class);
         assertThatThrownBy(() -> recorder.record(DomainEventType.CLIENT_CREATED, id, EventActor.BOT, null))
                 .isInstanceOf(NullPointerException.class);
+        assertThat(applicationEvents.stream(DomainEventRecorded.class)).isEmpty();
+    }
+
+    @Test
+    void publishesRecordedEventWithEntityId() {
+        UUID id = UUID.randomUUID();
+
+        recorder.record(DomainEventType.CLIENT_CREATED, id, EventActor.MASTER, Map.of("source", "manual"));
+
+        assertThat(applicationEvents.stream(DomainEventRecorded.class))
+                .containsExactly(new DomainEventRecorded(DomainEventType.CLIENT_CREATED, id, EventActor.MASTER));
+    }
+
+    @Test
+    void publishesRecordedEventWithoutEntityId() {
+        recorder.record(DomainEventType.SETTINGS_CHANGED, EventActor.ADMIN, Map.of("k", "v"));
+
+        assertThat(applicationEvents.stream(DomainEventRecorded.class))
+                .containsExactly(new DomainEventRecorded(DomainEventType.SETTINGS_CHANGED, null, EventActor.ADMIN));
     }
 }

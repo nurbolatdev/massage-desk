@@ -39,7 +39,7 @@ flowchart TB
 com.massagedesk.api
 ├── schedule     free slot calculation, working hours, time off
 ├── booking      appointments, conflicts
-├── events       domain event log, written in the caller's transaction
+├── events       domain event log, written in the caller's transaction; also published in-process for after-commit reactions
 ├── clients      clients and notes
 ├── messaging    WhatsApp webhook and client, delivery log
 ├── bot          conversation flow (buttons)
