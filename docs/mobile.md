@@ -101,6 +101,14 @@ Setup: copy `apps/mobile/.env.example` to `apps/mobile/.env` and fill `EXPO_PUBL
 
 The session lives in the device's secure storage. It is split into parts because of the per-value size limit, and it refreshes while the app is open. Without a session only the sign-in screen is reachable. Sign-out is in Settings and asks for confirmation.
 
+## Notifications
+
+Done in M4-1 (part 4). On Android the app creates the channel «Записи» (`appointments`, high importance, default sound). After sign-in it asks for the notification permission (Android shows the system dialog at most twice), registers this phone with `POST /devices` at every app start while signed in, and keeps only the returned device id (`push.deviceId`) in secure storage — the push token itself is never stored or logged.
+
+- Sign-out removes the device with `DELETE /devices/{id}` best-effort (waits up to 3 s and clears the stored id first, so it never blocks or fails sign-out).
+- Emulators, Expo Go, a refused permission, or a build without Firebase configuration stay silent and simply receive no notifications.
+- Notifications are also shown as a banner with sound while the app is open (no badge). Tapping a notification only opens the app for now.
+
 ## Build and install
 
 ### Build profiles
@@ -119,6 +127,7 @@ Both profiles use internal distribution (`distribution: "internal"`) and build a
 | `EXPO_PUBLIC_API_URL` | `https://<service>.onrender.com` (see [deploy.md](deploy.md)); HTTPS only — a release build blocks plain `http` |
 | `EXPO_PUBLIC_SUPABASE_URL` | `https://<project-ref>.supabase.co`, the production Supabase project |
 | `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Publishable key of the production Supabase project |
+| `GOOGLE_SERVICES_JSON` | EAS file variable (`--type file --visibility secret`) with the Firebase `google-services.json` for `com.nurbolatdev.massagedesk`; read by `apps/mobile/app.config.ts` during EAS Build, never committed (git-ignored) |
 
 Set the values in EAS environment variables for both `production` and `preview` (never commit real values or put them in `eas.json`):
 
@@ -130,13 +139,24 @@ eas env:create --environment production --name EXPO_PUBLIC_SUPABASE_PUBLISHABLE_
 
 Repeat with `--environment preview`. Use `--visibility plaintext` for URLs and `--visibility sensitive` for the publishable key — never `secret`, because `secret` variables cannot be read locally during `eas update`, and all `EXPO_PUBLIC_*` values are public client values compiled into the APK anyway. Without these three variables the app throws an error on start.
 
+For push notifications, upload the downloaded Firebase `google-services.json` as an EAS file variable for both `production` and `preview` (never commit `google-services.json`; `app.config.ts` sets `android.googleServicesFile` only when `GOOGLE_SERVICES_JSON` is present, so local runs and `eas update` work without it):
+
+```bash
+cd apps/mobile
+eas env:create --environment production --name GOOGLE_SERVICES_JSON --type file --visibility secret
+eas env:create --environment preview --name GOOGLE_SERVICES_JSON --type file --visibility secret
+```
+
+Then upload the Firebase service account private key for FCM V1 (`Firebase Console → Project settings → Service accounts → Generate new private key`) with `eas credentials -p android` → Google Service Account → Push Notifications (FCM V1). Never store the key in the repository.
+
 ### First build (once)
 
 1. Install the EAS CLI (`npm i -g eas-cli`) and run `eas login`.
 2. In `apps/mobile`, run `eas init` and `eas update:configure` (this writes `extra.eas.projectId` and `updates.url` into `apps/mobile/app.json` — commit the change).
-3. Create the three EAS environment variables above for `preview` and `production`.
-4. Run `eas build -p android --profile preview` in `apps/mobile` and verify the APK on a test phone.
-5. Run `eas build -p android --profile production` and install it on the master's phone.
+3. Create the three `EXPO_PUBLIC_*` EAS environment variables above for `preview` and `production`.
+4. In Firebase Console, create a project, add an Android app with package `com.nurbolatdev.massagedesk`, download `google-services.json`, create the `GOOGLE_SERVICES_JSON` file variable for `preview` and `production`, and upload the FCM V1 service account key via `eas credentials -p android` (see [Environment variables](#environment-variables)).
+5. Run `eas build -p android --profile preview` in `apps/mobile` and verify the APK on a test phone.
+6. Run `eas build -p android --profile production` and install it on the master's phone.
 
 ### Install on a phone
 
@@ -154,7 +174,7 @@ eas update -p android --channel production --environment production
 
 The app downloads updates in the background (`updates.checkAutomatically: "ON_LOAD"`, `fallbackToCacheTimeout: 0`) and applies them on the next start. The app is Android-only, so updates are published with `-p android`. Always pass `--environment`: without it, a local `.env` with a LAN address could be bundled and sent to the master's phone.
 
-For native changes (adding a package with native code, changing `app.json` plugins, icon, splash, Android settings, or upgrading the Expo SDK), bump `version` in `apps/mobile/app.json` (`runtimeVersion` uses policy `appVersion`) and build a new APK — an OTA update never reaches an app with a different runtime version.
+For native changes (adding a package with native code, changing `app.json` plugins, icon, splash, Android settings, or upgrading the Expo SDK), bump `version` in `apps/mobile/app.json` (`runtimeVersion` uses policy `appVersion`) and build a new APK — an OTA update never reaches an app with a different runtime version. Version `1.2.0` added native notification modules (`expo-notifications`, `expo-device`), so phones on `1.1.0` must install the new APK.
 
 To roll back a bad update, find the previous update group with `eas update:list` and republish it:
 
