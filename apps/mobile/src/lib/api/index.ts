@@ -10,8 +10,10 @@ if (!url) {
   );
 }
 
+export const apiBaseUrl = url.replace(/\/$/, "");
+
 export const api = createApi({
-  baseUrl: url.replace(/\/$/, ""),
+  baseUrl: apiBaseUrl,
   getAccessToken: async () => (await supabase.auth.getSession()).data.session?.access_token ?? null,
   onUnauthorized: () => void supabase.auth.signOut({ scope: "local" }),
   fetch: globalThis.fetch,

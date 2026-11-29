@@ -93,7 +93,7 @@ export function createPushDevice(deps: PushDeps): PushDevice {
     try {
       token = (await deps.getAccessToken?.()) ?? null;
     } catch {
-      // No token: removal stays best-effort with the current session.
+      // No token: the device cannot be removed, the server keeps the row.
     }
 
     if (inFlight !== null) {

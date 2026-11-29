@@ -10,7 +10,7 @@ import {
 } from "expo-notifications";
 import * as SecureStore from "expo-secure-store";
 
-import { api, unwrap } from "@/lib/api";
+import { api, apiBaseUrl, unwrap } from "@/lib/api";
 import { ApiError } from "@/lib/api/errors";
 import { supabase } from "@/lib/auth/supabase";
 
@@ -69,14 +69,11 @@ export function deviceDeps(): PushDeps {
       }
     },
     async remove(id, token) {
-      if (token === null) {
-        await unwrap(api.DELETE("/devices/{id}", { params: { path: { id } } }));
-        return;
-      }
-      // The shared client reads the current session, which is already gone when a
-      // late registration is undone after sign-out; use the token captured earlier.
-      const base = (process.env.EXPO_PUBLIC_API_URL ?? "").replace(/\/$/, "");
-      const response = await fetch(`${base}/devices/${encodeURIComponent(id)}`, {
+      // Deleting is impossible without a session token: the shared client would
+      // reject the request anyway. The token was captured before sign-out, so the
+      // call still works after the session is gone.
+      if (token === null) return;
+      const response = await fetch(`${apiBaseUrl}/devices/${encodeURIComponent(id)}`, {
         method: "DELETE",
         headers: { Authorization: `Bearer ${token}` },
       });

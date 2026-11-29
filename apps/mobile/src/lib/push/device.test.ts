@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import type { Notification, NotificationHandler } from "expo-notifications";
 
+import { ApiError } from "@/lib/api/errors";
+
 import { deviceDeps, showNotificationsWhileOpen } from "./device";
 import { createPushDevice } from "./pushDevice";
 
@@ -92,6 +94,7 @@ jest.mock("@/lib/auth/supabase", () => ({
 }));
 
 jest.mock("@/lib/api", () => ({
+  apiBaseUrl: "https://api.test",
   api: {
     POST: (path: string, init?: unknown) => mockPost(path, init),
     DELETE: (path: string, init?: unknown) => mockDelete(path, init),
@@ -203,39 +206,54 @@ describe("device push wiring", () => {
     expect(mockSetItemAsync).not.toHaveBeenCalled();
   });
 
-  it("removes the device and clears local storage on forget(), even when DELETE fails", async () => {
+  it("clears local storage on forget() and sends nothing without a session token", async () => {
     mockGetItemAsync.mockResolvedValue("device-42");
-    const device = createPushDevice(deviceDeps());
 
-    await device.forget();
+    await createPushDevice(deviceDeps()).forget();
 
     expect(mockDeleteItemAsync).toHaveBeenCalledWith("push.deviceId");
-    expect(mockDelete).toHaveBeenCalledWith("/devices/{id}", {
-      params: { path: { id: "device-42" } },
-    });
-
-    mockDelete.mockRejectedValueOnce(new TypeError("offline"));
-    await expect(createPushDevice(deviceDeps()).forget()).resolves.toBeUndefined();
+    expect(mockDelete).not.toHaveBeenCalled();
+    expect(mockFetch).not.toHaveBeenCalled();
   });
 
   it("removes the device with the access token captured before sign-out", async () => {
     mockGetItemAsync.mockResolvedValue("device-42");
     mockSession.token = "access-1";
-    const device = createPushDevice(deviceDeps());
 
-    await device.forget();
+    await createPushDevice(deviceDeps()).forget();
 
     expect(mockDelete).not.toHaveBeenCalled();
     expect(mockFetch).toHaveBeenCalledTimes(1);
-    const [url, init] = mockFetch.mock.calls[0] ?? [];
-    expect(url).toMatch(/\/devices\/device-42$/);
-    expect(init).toMatchObject({
-      method: "DELETE",
-      headers: { Authorization: "Bearer access-1" },
-    });
 
     mockFetch.mockResolvedValueOnce(new Response(null, { status: 500 }));
     await expect(createPushDevice(deviceDeps()).forget()).resolves.toBeUndefined();
+  });
+
+  describe("remove", () => {
+    it("sends DELETE to the normalised API URL with the bearer token", async () => {
+      await deviceDeps().remove("device-42", "access-1");
+
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      const [url, init] = mockFetch.mock.calls[0] ?? [];
+      expect(url).toBe("https://api.test/devices/device-42");
+      expect(init).toMatchObject({
+        method: "DELETE",
+        headers: { Authorization: "Bearer access-1" },
+      });
+    });
+
+    it("rejects with ApiError when the server answers with an error", async () => {
+      mockFetch.mockResolvedValueOnce(new Response(null, { status: 500 }));
+
+      await expect(deviceDeps().remove("device-42", "access-1")).rejects.toBeInstanceOf(ApiError);
+    });
+
+    it("sends nothing without a token", async () => {
+      await deviceDeps().remove("device-42", null);
+
+      expect(mockFetch).not.toHaveBeenCalled();
+      expect(mockDelete).not.toHaveBeenCalled();
+    });
   });
 
   it("registers a foreground handler that shows notifications with sound and no badge", async () => {
