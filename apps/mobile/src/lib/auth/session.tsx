@@ -10,6 +10,8 @@ import {
 } from "react";
 import { AppState } from "react-native";
 
+import { forgetDevice } from "@/lib/push/device";
+
 import { sessionStateFrom, isLocalSignOutDone, type SessionState, type Status } from "./sessionLogic";
 import { supabase } from "./supabase";
 
@@ -70,6 +72,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     try {
+      await forgetDevice().catch(() => undefined); // best effort, capped at a few seconds
       const { error } = await supabase.auth.signOut({ scope: "local" });
       if (isLocalSignOutDone(error)) return true;
       const { data } = await supabase.auth.getSession();
