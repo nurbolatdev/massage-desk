@@ -318,7 +318,7 @@ Response `200`:
 
 - Repeating the request with the same token is safe: it returns `200` with the same `id` and moves the token to the staff member who sent it last.
 - `DELETE /devices/{id}` removes the device if it belongs to the caller and answers `204`; an unknown `id` or another staff member's device is ignored and also answers `204`.
-- The server sends notifications to every registered device through the Expo push service; a token the service reports as no longer registered is removed, and the app registers again on the next sign-in.
+- The server sends notifications to every registered device through the Expo push service; a token the service reports as no longer registered is removed, and the app registers again at its next start.
 - Registered devices get a notification when a client books, cancels or moves an appointment in WhatsApp, after the change is saved; changes made by staff in the app or the admin panel do not notify. The notification `data` has `type` (`appointment_created`, `appointment_cancelled`, `appointment_rescheduled`) and `appointmentId`; Android channel `appointments`. Sending is best effort and never delays or fails the booking.
 
 - `400` (`application/problem+json`): `expoPushToken` is missing, blank, not an Expo push token (`ExpoPushToken[...]` or `ExponentPushToken[...]`) or longer than 255 characters; malformed JSON; or `id` on `DELETE` is not a UUID.

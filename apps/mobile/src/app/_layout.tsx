@@ -4,6 +4,7 @@ import { StatusBar } from "expo-status-bar";
 
 import { LaunchScreen } from "@/components/LaunchScreen";
 import { SessionProvider, useSession } from "@/lib/auth/session";
+import { PushRegistration } from "@/lib/push/PushRegistration";
 import { QueryProvider } from "@/lib/query/QueryProvider";
 
 function RootNavigator() {
@@ -40,6 +41,7 @@ export default function RootLayout() {
     <SessionProvider>
       <QueryProvider>
         <StatusBar style="dark" />
+        <PushRegistration />
         <RootNavigator />
       </QueryProvider>
     </SessionProvider>
