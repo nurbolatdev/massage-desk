@@ -23,7 +23,10 @@ export type PushDeps = {
   requestPermission(): Promise<PermissionState>;
   getToken(): Promise<string>;
   register(token: string): Promise<string>;
-  remove(id: string): Promise<void>;
+  /** Current access token, or null when there is none. Must not throw. */
+  getAccessToken?(): Promise<string | null>;
+  /** Removes the device; `token` is the access token captured before sign-out. */
+  remove(id: string, token: string | null): Promise<void>;
   store: PushStore;
   timeoutMs?: number;
 };
@@ -84,6 +87,15 @@ export function createPushDevice(deps: PushDeps): PushDevice {
   };
 
   const runForget = async (): Promise<void> => {
+    // Taken before waiting for a running registration: it may finish after the
+    // local sign-out, when the session (and its token) is already gone.
+    let token: string | null = null;
+    try {
+      token = (await deps.getAccessToken?.()) ?? null;
+    } catch {
+      // No token: removal stays best-effort with the current session.
+    }
+
     if (inFlight !== null) {
       try {
         await inFlight;
@@ -110,7 +122,7 @@ export function createPushDevice(deps: PushDeps): PushDevice {
     }
 
     try {
-      await deps.remove(id);
+      await deps.remove(id, token);
     } catch {
       // Ignore removal errors on sign-out.
     }

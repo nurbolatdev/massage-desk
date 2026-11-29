@@ -38,6 +38,9 @@ const mockGetItemAsync = jest.fn<(key: string) => Promise<string | null>>();
 const mockSetItemAsync = jest.fn<(key: string, value: string) => Promise<void>>();
 const mockDeleteItemAsync = jest.fn<(key: string) => Promise<void>>();
 
+const mockSession: { token: string | null } = { token: null };
+const mockFetch = jest.fn<(url: string, init?: RequestInit) => Promise<Response>>();
+
 const mockPost = jest.fn<ApiCall>();
 const mockDelete = jest.fn<ApiCall>();
 
@@ -76,6 +79,16 @@ jest.mock("expo-secure-store", () => ({
   getItemAsync: (key: string) => mockGetItemAsync(key),
   setItemAsync: (key: string, value: string) => mockSetItemAsync(key, value),
   deleteItemAsync: (key: string) => mockDeleteItemAsync(key),
+}));
+
+jest.mock("@/lib/auth/supabase", () => ({
+  supabase: {
+    auth: {
+      getSession: async () => ({
+        data: { session: mockSession.token === null ? null : { access_token: mockSession.token } },
+      }),
+    },
+  },
 }));
 
 jest.mock("@/lib/api", () => ({
@@ -123,6 +136,11 @@ describe("device push wiring", () => {
       response: new Response(null, { status: 200 }),
     });
 
+    mockSession.token = null;
+    mockFetch.mockReset();
+    mockFetch.mockResolvedValue(new Response(null, { status: 204 }));
+    globalThis.fetch = mockFetch as unknown as typeof fetch;
+
     mockDelete.mockReset();
     mockDelete.mockResolvedValue({
       data: undefined,
@@ -166,6 +184,8 @@ describe("device push wiring", () => {
     mockConstants.easConfig = null;
     await expect(createPushDevice(deviceDeps()).register()).resolves.toBe("unsupported");
 
+    expect(mockGetPermissionsAsync).not.toHaveBeenCalled();
+    expect(mockRequestPermissionsAsync).not.toHaveBeenCalled();
     expect(mockGetExpoPushTokenAsync).not.toHaveBeenCalled();
     expect(mockPost).not.toHaveBeenCalled();
   });
@@ -195,6 +215,26 @@ describe("device push wiring", () => {
     });
 
     mockDelete.mockRejectedValueOnce(new TypeError("offline"));
+    await expect(createPushDevice(deviceDeps()).forget()).resolves.toBeUndefined();
+  });
+
+  it("removes the device with the access token captured before sign-out", async () => {
+    mockGetItemAsync.mockResolvedValue("device-42");
+    mockSession.token = "access-1";
+    const device = createPushDevice(deviceDeps());
+
+    await device.forget();
+
+    expect(mockDelete).not.toHaveBeenCalled();
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    const [url, init] = mockFetch.mock.calls[0] ?? [];
+    expect(url).toMatch(/\/devices\/device-42$/);
+    expect(init).toMatchObject({
+      method: "DELETE",
+      headers: { Authorization: "Bearer access-1" },
+    });
+
+    mockFetch.mockResolvedValueOnce(new Response(null, { status: 500 }));
     await expect(createPushDevice(deviceDeps()).forget()).resolves.toBeUndefined();
   });
 

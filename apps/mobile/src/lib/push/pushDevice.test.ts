@@ -311,7 +311,7 @@ describe("createPushDevice", () => {
 
     expect(fake.deps.store.set).toHaveBeenCalledWith("device-99");
     expect(fake.deps.store.clear).toHaveBeenCalledTimes(1);
-    expect(fake.deps.remove).toHaveBeenCalledWith("device-99");
+    expect(fake.deps.remove).toHaveBeenCalledWith("device-99", null);
     expect(fake.getStoredId()).toBeNull();
   });
 
@@ -337,5 +337,40 @@ describe("createPushDevice", () => {
     await jest.advanceTimersByTimeAsync(1);
     await forgetPromise;
     expect(settled).toBe(true);
+  });
+
+  it("removes a device registered after the timeout using the token captured earlier", async () => {
+    jest.useFakeTimers();
+
+    let sessionToken: string | null = "access-1";
+    let releaseRegister: (id: string) => void = () => undefined;
+    const fake = makeFakeDeps({
+      timeoutMs: 500,
+      getAccessToken: jest.fn(async () => sessionToken),
+      register: jest.fn(
+        () =>
+          new Promise<string>((resolve) => {
+            releaseRegister = resolve;
+          }),
+      ),
+    });
+    const device = createPushDevice(fake.deps);
+
+    const regPromise = device.register();
+    await jest.advanceTimersByTimeAsync(0);
+    const forgetPromise = device.forget();
+
+    await jest.advanceTimersByTimeAsync(500);
+    await forgetPromise;
+    expect(fake.deps.remove).not.toHaveBeenCalled();
+
+    // Local sign-out completes, then the slow POST finishes.
+    sessionToken = null;
+    releaseRegister("device-7");
+    await regPromise;
+    await jest.advanceTimersByTimeAsync(0);
+
+    expect(fake.deps.remove).toHaveBeenCalledWith("device-7", "access-1");
+    expect(fake.getStoredId()).toBeNull();
   });
 });

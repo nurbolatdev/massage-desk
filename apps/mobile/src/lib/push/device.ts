@@ -11,6 +11,8 @@ import {
 import * as SecureStore from "expo-secure-store";
 
 import { api, unwrap } from "@/lib/api";
+import { ApiError } from "@/lib/api/errors";
+import { supabase } from "@/lib/auth/supabase";
 
 import {
   CHANNEL_ID,
@@ -59,8 +61,26 @@ export function deviceDeps(): PushDeps {
       );
       return created.id;
     },
-    async remove(id) {
-      await unwrap(api.DELETE("/devices/{id}", { params: { path: { id } } }));
+    async getAccessToken() {
+      try {
+        return (await supabase.auth.getSession()).data.session?.access_token ?? null;
+      } catch {
+        return null;
+      }
+    },
+    async remove(id, token) {
+      if (token === null) {
+        await unwrap(api.DELETE("/devices/{id}", { params: { path: { id } } }));
+        return;
+      }
+      // The shared client reads the current session, which is already gone when a
+      // late registration is undone after sign-out; use the token captured earlier.
+      const base = (process.env.EXPO_PUBLIC_API_URL ?? "").replace(/\/$/, "");
+      const response = await fetch(`${base}/devices/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!response.ok) throw new ApiError("server", { status: response.status });
     },
     store: {
       get: () => SecureStore.getItemAsync(DEVICE_ID_KEY),
