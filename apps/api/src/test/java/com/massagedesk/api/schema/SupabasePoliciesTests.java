@@ -113,6 +113,7 @@ class SupabasePoliciesTests {
 					  from appointments limit 1;
 					insert into bot_sessions (conversation_id, step, updated_at) values
 					  ('30000000-0000-0000-0000-000000000001', 'menu', now());
+					insert into daily_summaries (day, sent_at) values ('2030-01-01', now());
 					""".formatted(STAFF, STAFF_2, STAFF, STAFF));
 		}
 	}
@@ -298,7 +299,7 @@ class SupabasePoliciesTests {
 	@ParameterizedTest
 	@ValueSource(strings = {"clients", "services", "working_hours", "time_off", "appointments", "conversations",
 			"messages", "profiles", "devices", "settings", "events", "ai_runs", "webhook_logs",
-			"idempotency_keys", "bot_sessions"})
+			"idempotency_keys", "bot_sessions", "daily_summaries"})
 	void nonStaffSeesNothing(String table) throws SQLException {
 		long stranger = as("authenticated", STRANGER, c -> count(c, "select count(*) from " + table));
 		long anonymous = as("anon", null, c -> count(c, "select count(*) from " + table));
@@ -321,6 +322,15 @@ class SupabasePoliciesTests {
 		assertThat(staffRows).isZero();
 		try (Connection connection = owner()) {
 			assertThat(count(connection, "select count(*) from bot_sessions")).isGreaterThanOrEqualTo(1);
+		}
+	}
+
+	@Test
+	void staffSeesNoDailySummaries() throws SQLException {
+		long staffRows = as("authenticated", STAFF, c -> count(c, "select count(*) from daily_summaries"));
+		assertThat(staffRows).isZero();
+		try (Connection connection = owner()) {
+			assertThat(count(connection, "select count(*) from daily_summaries")).isGreaterThanOrEqualTo(1);
 		}
 	}
 
@@ -369,7 +379,9 @@ class SupabasePoliciesTests {
 						  '2030-01-01 10:00+00', '2030-01-01 11:00+00', now())""".formatted(STAFF)),
 				Arguments.of("bot_sessions", """
 						insert into bot_sessions (conversation_id, step, updated_at) values
-						  ('30000000-0000-0000-0000-000000000001', 'menu', now())"""));
+						  ('30000000-0000-0000-0000-000000000001', 'menu', now())"""),
+				Arguments.of("daily_summaries",
+						"insert into daily_summaries (day, sent_at) values ('2030-01-02', now())"));
 	}
 
 	@ParameterizedTest(name = "{0}")
@@ -398,7 +410,8 @@ class SupabasePoliciesTests {
 	@CsvSource({"clients,name", "services,name", "working_hours,start_time", "time_off,reason",
 			"appointments,status", "conversations,human_mode", "messages,body", "profiles,display_name",
 			"devices,expo_push_token", "settings,address", "events,actor", "ai_runs,model",
-			"webhook_logs,status", "idempotency_keys,created_at", "bot_sessions,step"})
+			"webhook_logs,status", "idempotency_keys,created_at", "bot_sessions,step",
+			"daily_summaries,sent_at"})
 	void staffUpdatesAndDeletesNothing(String table, String column) throws SQLException {
 		int updated = as("authenticated", STAFF, c -> {
 			try (Statement statement = c.createStatement()) {
