@@ -1,6 +1,7 @@
 package com.massagedesk.api.push;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
@@ -118,11 +119,9 @@ class DailySummaryJobRetryTests {
                 .when(appointments)
                 .between(any(), any());
 
-        try {
-            job.sendIfDue(TUE_08_00);
-        } catch (IllegalStateException expected) {
-            assertThat(expected).hasMessage("read failed");
-        }
+        assertThatThrownBy(() -> job.sendIfDue(TUE_08_00))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("read failed");
 
         assertThat(rowCount()).isZero();
         verify(pushSender, never()).sendToAllDevices(any());
