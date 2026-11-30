@@ -4,6 +4,7 @@ import { StatusBar } from "expo-status-bar";
 
 import { LaunchScreen } from "@/components/LaunchScreen";
 import { SessionProvider, useSession } from "@/lib/auth/session";
+import { PushOpen } from "@/lib/push/PushOpen";
 import { PushRegistration } from "@/lib/push/PushRegistration";
 import { QueryProvider } from "@/lib/query/QueryProvider";
 
@@ -27,6 +28,7 @@ function RootNavigator() {
           <Stack.Screen name="login" />
         </Stack.Protected>
       </Stack>
+      <PushOpen />
       {status === "loading" ? (
         <View style={StyleSheet.absoluteFill}>
           <LaunchScreen />
