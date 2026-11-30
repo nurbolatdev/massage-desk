@@ -103,11 +103,16 @@ The session lives in the device's secure storage. It is split into parts because
 
 ## Notifications
 
-Done in M4-1 (part 4). On Android the app creates the channel «Записи» (`appointments`, high importance, default sound). After sign-in it asks for the notification permission (Android shows the system dialog at most twice), registers this phone with `POST /devices` at every app start while signed in, and keeps only the returned device id (`push.deviceId`) in secure storage — the push token itself is never stored or logged.
+Done in M4-1 (parts 4–5). On Android the app creates the channel «Записи» (`appointments`, high importance, default sound). After sign-in it asks for the notification permission (Android shows the system dialog at most twice), registers this phone with `POST /devices` at every app start while signed in, and keeps only the returned device id (`push.deviceId`) in secure storage — the push token itself is never stored or logged.
 
 - Sign-out removes the device with `DELETE /devices/{id}` best-effort: it waits up to 3 s and ignores errors, so it never blocks or fails sign-out; the stored id is cleared first. If a registration is still running when the wait ends, the device is removed as soon as it finishes, using the access token taken before sign-out.
 - Emulators, Expo Go, a refused permission, or a build without Firebase configuration stay silent and simply receive no notifications.
-- Notifications are also shown as a banner with sound while the app is open (no badge). Tapping a notification only opens the app for now.
+- Notifications are also shown as a banner with sound while the app is open (no badge).
+- Tapping a booking, cancellation or reschedule notification opens the appointment card, both when the app is running and when the tap starts it.
+- A tap made before sign-in opens the card right after sign-in.
+- A notification with `data.type = "daily_summary"` (morning summary, M4-3) opens «Сегодня».
+- A notification without a valid `appointmentId` just opens the app.
+- The «Позвонить» button on a new-booking notification is not available yet — the card has the call button.
 
 ## Build and install
 
