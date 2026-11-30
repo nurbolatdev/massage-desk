@@ -25,7 +25,8 @@ final class DailySummaryTexts {
 
     /**
      * Formats the morning summary push from today's confirmed appointments. The caller passes only
-     * today's confirmed appointments; this class formats and does not filter.
+     * today's confirmed appointments; this class formats and does not filter. The count in the
+     * title is the number of distinct clients, not of appointments.
      */
     static Optional<PushMessage> message(List<AppointmentListView> today) {
         Objects.requireNonNull(today, "today");
@@ -45,7 +46,9 @@ final class DailySummaryTexts {
         String time =
                 TIME_FORMAT.format(
                         firstAppointment.period().start().atZone(firstAppointment.zone()));
-        String title = "Сегодня " + clients(today.size());
+        int clientCount =
+                (int) today.stream().map(view -> view.appointment().clientId()).distinct().count();
+        String title = "Сегодня " + clients(clientCount);
         String body =
                 "Первый в "
                         + time

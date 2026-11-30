@@ -26,6 +26,8 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -94,6 +96,7 @@ class DailySummaryJobTests {
 
     private UUID aigulId;
     private UUID secondClientId;
+    private final List<UUID> extraClientIds = new ArrayList<>();
     private UUID serviceId;
     private UUID tuesdayHoursId;
     private UUID wednesdayHoursId;
@@ -130,6 +133,18 @@ class DailySummaryJobTests {
     @AfterEach
     void cleanUp(CapturedOutput output) {
         deleteTestDays();
+        for (UUID extraId : extraClientIds) {
+            jdbc.update(
+                    "delete from events where entity_id in (select id from appointments where client_id = ?)",
+                    extraId);
+            jdbc.update(
+                    "delete from idempotency_keys where client_id = ? or appointment_id in (select id from appointments where client_id = ?)",
+                    extraId,
+                    extraId);
+            jdbc.update("delete from appointments where client_id = ?", extraId);
+            jdbc.update("delete from clients where id = ?", extraId);
+        }
+        extraClientIds.clear();
         jdbc.update(
                 """
                 delete from events
@@ -198,11 +213,23 @@ class DailySummaryJobTests {
         appointments.create(
                 secondClientId, serviceId, TUE_11, AppointmentSource.MANUAL, EventActor.MASTER);
         appointments.create(
-                secondClientId, serviceId, TUE_12, AppointmentSource.MANUAL, EventActor.MASTER);
+                extraClient("+998900000613"),
+                serviceId,
+                TUE_12,
+                AppointmentSource.MANUAL,
+                EventActor.MASTER);
         appointments.create(
-                secondClientId, serviceId, TUE_14, AppointmentSource.MANUAL, EventActor.MASTER);
+                extraClient("+998900000614"),
+                serviceId,
+                TUE_14,
+                AppointmentSource.MANUAL,
+                EventActor.MASTER);
         appointments.create(
-                secondClientId, serviceId, TUE_15, AppointmentSource.MANUAL, EventActor.MASTER);
+                extraClient("+998900000615"),
+                serviceId,
+                TUE_15,
+                AppointmentSource.MANUAL,
+                EventActor.MASTER);
 
         assertThat(job.sendIfDue(TUE_08_00)).isEqualTo(Outcome.SENT);
 
@@ -213,6 +240,23 @@ class DailySummaryJobTests {
         assertThat(push.body()).isEqualTo("Первый в 10:00 — Айгуль, массаж спины");
         assertThat(push.data()).isEqualTo(Map.of("type", "daily_summary"));
         assertThat(push.channelId()).isEqualTo("appointments");
+    }
+
+    @Test
+    void countsDistinctClientsWhenOneClientHasSeveralAppointments() {
+        appointments.create(
+                aigulId, serviceId, TUE_10, AppointmentSource.MANUAL, EventActor.MASTER);
+        appointments.create(
+                aigulId, serviceId, TUE_12, AppointmentSource.MANUAL, EventActor.MASTER);
+        appointments.create(
+                secondClientId, serviceId, TUE_14, AppointmentSource.MANUAL, EventActor.MASTER);
+
+        assertThat(job.sendIfDue(TUE_08_00)).isEqualTo(Outcome.SENT);
+
+        ArgumentCaptor<PushMessage> captor = ArgumentCaptor.forClass(PushMessage.class);
+        verify(pushSender, timeout(5_000)).sendToAllDevices(captor.capture());
+        assertThat(captor.getValue().title()).isEqualTo("Сегодня 2 клиента");
+        assertThat(captor.getValue().body()).isEqualTo("Первый в 10:00 — Айгуль, массаж спины");
     }
 
     @Test
@@ -272,6 +316,12 @@ class DailySummaryJobTests {
 
         assertThat(rowCount(MON)).isZero();
         verify(pushSender, never()).sendToAllDevices(any());
+    }
+
+    private UUID extraClient(String phone) {
+        UUID id = clients.saveAndFlush(new Client(phone, "Клиент " + phone)).getId();
+        extraClientIds.add(id);
+        return id;
     }
 
     private void deleteTestDays() {

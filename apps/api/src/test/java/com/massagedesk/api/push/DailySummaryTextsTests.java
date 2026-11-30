@@ -27,6 +27,8 @@ class DailySummaryTextsTests {
             UUID.fromString("11111111-2222-3333-4444-555555555555");
     private static final UUID CLIENT_ID =
             UUID.fromString("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
+    private static final UUID OTHER_CLIENT_ID =
+            UUID.fromString("bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeeee");
     private static final UUID SERVICE_ID =
             UUID.fromString("99999999-8888-7777-6666-555555555555");
 
@@ -46,6 +48,24 @@ class DailySummaryTextsTests {
         assertThat(message.body()).isEqualTo("Первый в 10:00 — Айгуль, массаж спины");
         assertThat(message.data()).containsExactlyEntriesOf(Map.of("type", "daily_summary"));
         assertThat(message.channelId()).isEqualTo("appointments");
+    }
+
+    @Test
+    void countsDistinctClientsNotAppointments() {
+        List<AppointmentListView> today =
+                List.of(
+                        view(CLIENT_ID, Instant.parse("2026-11-03T05:00:00Z"), "Айгуль", "Массаж спины"),
+                        view(CLIENT_ID, Instant.parse("2026-11-03T07:00:00Z"), "Айгуль", "Массаж шеи"),
+                        view(
+                                OTHER_CLIENT_ID,
+                                Instant.parse("2026-11-03T09:00:00Z"),
+                                "Айдар",
+                                "Массаж лица"));
+
+        PushMessage message = DailySummaryTexts.message(today).orElseThrow();
+
+        assertThat(message.title()).isEqualTo("Сегодня 2 клиента");
+        assertThat(message.body()).isEqualTo("Первый в 10:00 — Айгуль, массаж спины");
     }
 
     @Test
@@ -131,10 +151,15 @@ class DailySummaryTextsTests {
 
     private static AppointmentListView view(
             Instant start, @Nullable String clientName, String serviceName) {
+        return view(UUID.randomUUID(), start, clientName, serviceName);
+    }
+
+    private static AppointmentListView view(
+            UUID clientId, Instant start, @Nullable String clientName, String serviceName) {
         AppointmentView appointment =
                 new AppointmentView(
                         APPOINTMENT_ID,
-                        CLIENT_ID,
+                        clientId,
                         SERVICE_ID,
                         new TimeRange(start, start.plus(Duration.ofMinutes(60))),
                         AppointmentStatus.CONFIRMED,
