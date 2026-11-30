@@ -26,10 +26,12 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.SimpleTransactionStatus;
 
@@ -132,6 +134,84 @@ class DailySummaryJobUnitTests {
         assertThat(job.sendIfDue(TUE_08_00)).isEqualTo(Outcome.NO_APPOINTMENTS);
 
         verify(queue, never()).submit(any());
+    }
+
+    @Test
+    void tickIsRegisteredAsScheduledWithOneMinuteFixedDelay() throws NoSuchMethodException {
+        Scheduled scheduled = DailySummaryJob.class.getMethod("tick").getAnnotation(Scheduled.class);
+
+        assertThat(scheduled).isNotNull();
+        assertThat(scheduled.fixedDelay()).isEqualTo(1);
+        assertThat(scheduled.initialDelay()).isEqualTo(1);
+        assertThat(scheduled.timeUnit()).isEqualTo(TimeUnit.MINUTES);
+    }
+
+    @Test
+    void usesConfiguredSummaryTimeNotAHardCodedOne() {
+        SettingsService settings = mock(SettingsService.class);
+        AppointmentService appointments = mock(AppointmentService.class);
+        DailySummaryStore store = mock(DailySummaryStore.class);
+        PushSender sender = mock(PushSender.class);
+        PushQueue queue = mock(PushQueue.class);
+        PlatformTransactionManager txManager = mock(PlatformTransactionManager.class);
+        Settings settingsRow = mock(Settings.class);
+        when(settingsRow.getTimeZone()).thenReturn(TASHKENT);
+        when(settings.current()).thenReturn(settingsRow);
+        when(sender.enabled()).thenReturn(true);
+        when(txManager.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
+        DailySummaryJob job =
+                new DailySummaryJob(
+                        settings,
+                        appointments,
+                        store,
+                        sender,
+                        queue,
+                        new DailySummaryProperties(true, LocalTime.of(7, 30)),
+                        Clock.fixed(TUE_08_00, ZoneOffset.UTC),
+                        txManager);
+        LocalDate day = LocalDate.of(2026, 11, 3);
+        Instant at0729 = Instant.parse("2026-11-03T02:29:00Z");
+        Instant at0730 = Instant.parse("2026-11-03T02:30:00Z");
+
+        assertThat(job.sendIfDue(at0729)).isEqualTo(Outcome.NOT_DUE);
+        verify(store, never()).claim(any(), any());
+
+        assertThat(job.sendIfDue(at0730)).isEqualTo(Outcome.ALREADY_HANDLED);
+        verify(store).claim(day, at0730);
+    }
+
+    @Test
+    void includesAppointmentJustAfterLocalMidnight() {
+        SettingsService settings = mock(SettingsService.class);
+        AppointmentService appointments = mock(AppointmentService.class);
+        DailySummaryStore store = mock(DailySummaryStore.class);
+        PushSender sender = mock(PushSender.class);
+        PushQueue queue = mock(PushQueue.class);
+        PlatformTransactionManager txManager = mock(PlatformTransactionManager.class);
+        Settings settingsRow = mock(Settings.class);
+        when(settingsRow.getTimeZone()).thenReturn(TASHKENT);
+        when(settings.current()).thenReturn(settingsRow);
+        when(sender.enabled()).thenReturn(true);
+        when(txManager.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
+        LocalDate day = LocalDate.of(2026, 11, 3);
+        when(store.claim(day, TUE_08_00)).thenReturn(true);
+        Instant halfPastMidnightLocal = Instant.parse("2026-11-02T19:30:00Z"); // 00:30 Tue
+        when(appointments.between(day, day))
+                .thenReturn(List.of(view(halfPastMidnightLocal, AppointmentStatus.CONFIRMED)));
+        DailySummaryJob job =
+                new DailySummaryJob(
+                        settings,
+                        appointments,
+                        store,
+                        sender,
+                        queue,
+                        new DailySummaryProperties(true, LocalTime.of(8, 0)),
+                        Clock.fixed(TUE_08_00, ZoneOffset.UTC),
+                        txManager);
+
+        assertThat(job.sendIfDue(TUE_08_00)).isEqualTo(Outcome.SENT);
+
+        verify(queue).submit(any());
     }
 
     private static AppointmentListView view(Instant start, AppointmentStatus status) {
