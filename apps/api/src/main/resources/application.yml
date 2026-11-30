@@ -76,6 +76,10 @@ app:
     access-token: ${PUSH_ACCESS_TOKEN:}
     connect-timeout: 5s
     read-timeout: 10s
+  summary:
+    # morning summary push to staff phones at this local time of the master (HH:mm, before 22:00); overridable by APP_SUMMARY_ENABLED / APP_SUMMARY_TIME
+    enabled: true
+    time: "08:00"
   phone:
     # country used to read phone numbers typed without a plus sign
     default-region: UZ

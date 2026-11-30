@@ -30,6 +30,8 @@ The API runs on Render as a Docker image and talks to a production Supabase proj
 | `WHATSAPP_PHONE_NUMBER_ID` | secret | Phone Number ID from WhatsApp, API Setup; digits only |
 | `PUSH_API_URL` | not set | Expo push send endpoint; the default `https://exp.host/--/api/v2/push/send` is correct; set only to override, an empty value turns sending off |
 | `PUSH_ACCESS_TOKEN` | secret | optional access token of the Expo project, needed only when enhanced push security is on; empty sends without it |
+| `APP_SUMMARY_ENABLED` | not set | default `true`; `false` turns the morning summary off |
+| `APP_SUMMARY_TIME` | not set | default `08:00`, local time of the master (`HH:mm`, before `22:00`) |
 
 Secrets live only in the service Environment on Render. They are not in git, not in the image and not in logs. Changing a value restarts the service. An empty `SUPABASE_URL` or `ADMIN_ORIGIN`, or a missing database, stops the service from starting: this is a safeguard, not a failure.
 
@@ -74,7 +76,7 @@ docker rm -f md-local-api md-local-db && docker network rm md-local
 
 ## Plan and limits
 
-The blueprint uses the `free` plan: the service sleeps after 15 minutes without requests, the first request then takes about a minute, and memory is 512 MB. For the pilot and for the WhatsApp webhook switch `plan` in `render.yaml` to `starter`.
+The blueprint uses the `free` plan: the service sleeps after 15 minutes without requests, the first request then takes about a minute, and memory is 512 MB. On `free` a sleeping service does not send the morning summary unless a request wakes it within two hours after the summary time. For the pilot and for the WhatsApp webhook switch `plan` in `render.yaml` to `starter`.
 
 ## Known gaps
 

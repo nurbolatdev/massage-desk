@@ -73,7 +73,7 @@ final class AppointmentPushTexts {
         return dayOfWeek + " " + zoned.getDayOfMonth() + " " + month + ", " + TIME_FORMAT.format(zoned);
     }
 
-    private static String name(AppointmentListView view) {
+    static String name(AppointmentListView view) {
         String clientName = view.clientName();
         if (clientName != null && !clientName.isBlank()) {
             return clientName.trim();
