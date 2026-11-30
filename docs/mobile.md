@@ -111,7 +111,7 @@ Done in M4-1 (parts 4–5). On Android the app creates the channel «Запис�
 - Tapping a booking, cancellation or reschedule notification opens the appointment card, both when the app is running and when the tap starts it.
 - A tap made before sign-in opens the card right after sign-in.
 - A notification with `data.type = "daily_summary"` (morning summary, M4-3) opens «Сегодня».
-- A notification without a valid `appointmentId` just opens the app.
+- Any other notification (no valid `appointmentId` and not `daily_summary`) just opens the app.
 - The «Позвонить» button on a new-booking notification is not available yet — the card has the call button.
 
 ## Build and install
