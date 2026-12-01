@@ -7,6 +7,8 @@ import com.massagedesk.api.TestcontainersConfiguration;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -65,5 +67,22 @@ class AppointmentOverlapConstraintTests {
 
         assertThatCode(() -> book("2026-11-02 10:30+05", "2026-11-02 11:30+05", "confirmed"))
                 .doesNotThrowAnyException();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "tstzrange('2026-11-03 10:00+05'::timestamptz, '2026-11-03 11:00+05'::timestamptz, '[]')",
+        "tstzrange('2026-11-03 10:00+05'::timestamptz, '2026-11-03 11:00+05'::timestamptz, '()')",
+        "tstzrange('2026-11-03 10:00+05'::timestamptz, null)",
+        "tstzrange(null, '2026-11-03 11:00+05'::timestamptz)",
+        "'empty'::tstzrange"
+    })
+    void refusesUnboundedOrNonHalfOpenPeriod(String range) {
+        assertThatThrownBy(() -> jdbc.update(
+                        "insert into appointments (client_id, service_id, period, status) "
+                                + "values (?, ?, " + range + ", 'confirmed')",
+                        clientId, serviceId))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("appointments_period_bounded");
     }
 }
