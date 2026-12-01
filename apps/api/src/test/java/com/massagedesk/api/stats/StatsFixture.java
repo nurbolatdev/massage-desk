@@ -125,6 +125,38 @@ final class StatsFixture {
         return new Ids(serviceA, serviceB, c1, c2, c3);
     }
 
+    /**
+     * Activity rows for {@link #WEEK} and its previous week (call after {@link #insert}):
+     * <ul>
+     *   <li>{@code client1}: {@code in 2019-03-05T04:00:00Z}, {@code out bot 04:01:30Z} (previous
+     *       week, 90 s); {@code in 2019-03-12T04:00:00Z}, {@code out bot 04:00:45Z} (45 s); done bot
+     *       booking of {@code serviceA} {@code 2019-03-15T05:00Z-06:30Z} (local Fri 10:00) created at
+     *       {@code 2019-03-12T04:01:00Z};</li>
+     *   <li>{@code client2}: {@code in 2019-03-13T04:00:00Z}, {@code out master 04:02:00Z}
+     *       (120 s).</li>
+     * </ul>
+     */
+    static void insertActivity(JdbcTemplate jdbc, Ids ids) {
+        UUID conv1 = insertConversation(jdbc, ids.client1());
+        insertMessage(jdbc, conv1, "in", "client", "2019-03-05T04:00:00Z");
+        insertMessage(jdbc, conv1, "out", "bot", "2019-03-05T04:01:30Z");
+        insertMessage(jdbc, conv1, "in", "client", "2019-03-12T04:00:00Z");
+        insertMessage(jdbc, conv1, "out", "bot", "2019-03-12T04:00:45Z");
+        insertAppointment(
+                jdbc,
+                ids.client1(),
+                ids.serviceA(),
+                "bot",
+                "2019-03-15T05:00:00Z",
+                "2019-03-15T06:30:00Z",
+                "done",
+                "2019-03-12T04:01:00Z");
+
+        UUID conv2 = insertConversation(jdbc, ids.client2());
+        insertMessage(jdbc, conv2, "in", "client", "2019-03-13T04:00:00Z");
+        insertMessage(jdbc, conv2, "out", "master", "2019-03-13T04:02:00Z");
+    }
+
     static UUID insertService(JdbcTemplate jdbc, String name, int durationMin, String price) {
         return jdbc.queryForObject(
                 "insert into services (name, duration_min, price) values (?, ?, ?) returning id",
