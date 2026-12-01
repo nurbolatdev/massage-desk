@@ -1090,6 +1090,7 @@
           "required" : false,
           "schema" : {
             "type" : "string",
+            "default" : "week",
             "enum" : [ "week", "month", "quarter" ],
             "pattern" : "^(week|month|quarter)$"
           }

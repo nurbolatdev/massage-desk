@@ -44,7 +44,7 @@ class StatsController {
     OverviewStatsResponse getOverviewStats(
             @Parameter(
                     description = "week (Monday to Sunday), month or quarter; calendar periods in the master's time zone",
-                    schema = @Schema(allowableValues = {"week", "month", "quarter"}))
+                    schema = @Schema(allowableValues = {"week", "month", "quarter"}, defaultValue = "week"))
             @RequestParam(defaultValue = "week")
             @Pattern(regexp = "^(week|month|quarter)$")
             String period,
