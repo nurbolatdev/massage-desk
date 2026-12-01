@@ -87,8 +87,10 @@ Covered by `SupabasePoliciesTests` on a stand-in database (roles, `auth.uid()` a
 - `clients_phone_e164` — phones are stored in E.164 (`+` and 9 to 15 digits).
 - `time_off_period_bounded` — a time off period is a finite half-open range `[start, end)`.
 - `working_hours_no_overlap` — working hour blocks of one day neither overlap nor touch.
+- `appointments_period_bounded` (`V7`) — an appointment period is a finite half-open range `[start, end)`. The constraint is created `not valid`: existing rows are not re-checked, new and updated rows are.
+- Indexes for the statistics queries (`V7`): `appointments_period_start_idx` on `lower(period)` and `appointments_client_start_idx` on `(client_id, lower(period))`.
 
-The API validates first (400/422); the constraints guard direct writes. Covered by `ScheduleConstraintsTests`.
+The API validates first (400/422); the constraints guard direct writes. Covered by `ScheduleConstraintsTests` and, for `appointments_period_bounded`, `AppointmentOverlapConstraintTests`.
 
 ## No double booking
 ```sql

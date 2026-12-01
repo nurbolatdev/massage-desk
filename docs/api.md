@@ -384,10 +384,10 @@ Response `200`:
 **Metrics:**
 
 - `appointments`: bookings in the period whose status is not `cancelled` (`confirmed`, `done`, `no_show`), including upcoming ones when the period contains today or future days. `botAppointments` and `manualAppointments` split them by `source`; `noShows` counts `no_show`.
-- `visits` and `revenue`: counted by the shared visit rule (`done`, or `confirmed` and already ended); `revenue` is the sum of the current service prices over visits (`0` without visits; upcoming bookings are not revenue, and appointments do not snapshot past prices).
+- `visits` and `revenue`: counted by the shared visit rule (`done`, or `confirmed` and already ended); `revenue` is the sum of the current service prices over visits (`0.00` without visits; upcoming bookings are not revenue, and appointments do not snapshot past prices).
 - `days`: bookings (not `cancelled`) per local start day in `current`, split into `bot` and `manual`. Every day of `from..to` is present in order, with `0` on days without bookings.
-- `services`: services with at least one booking in `current` (including inactive services), with `appointments` (bookings) and `revenue` (visits), ordered by `revenue` descending, `appointments` descending, `name` ascending.
+- `services`: services with at least one booking in `current` (including inactive services), with `appointments` (bookings) and `revenue` (visits), ordered by `revenue` descending, `appointments` descending, `name` ascending, then `serviceId` ascending.
 - `repeatClients` (`current` only): `clients` is the number of distinct clients with a booking in `current`; `repeatClients` is how many of them had at least one visit that started before the start of `current`.
 - Percentages (`botPercent`, `noShowPercent`, `repeatClients.percent`) are rounded to the nearest integer (`Math.round(part * 100.0 / total)`) and are `null` (with the key present) when the base (`appointments` or `clients`) is `0`.
 
-- `400` (`application/problem+json`, `INVALID_REQUEST`): `period` is not `week`, `month` or `quarter`; `date` is malformed or outside `2000-01-01..2100-12-31` (`date must be within 2000-01-01..2100-12-31`).
+- `400` (`application/problem+json`, `INVALID_REQUEST`): `period` is not `week`, `month` or `quarter`; `date` is malformed or outside `2000-01-01..2100-12-31` (`date must be within 2000-01-01..2100-12-31`); `date` is given more than once (`date must be given once`).
