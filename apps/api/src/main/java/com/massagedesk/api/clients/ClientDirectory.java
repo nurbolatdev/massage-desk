@@ -1,5 +1,6 @@
 package com.massagedesk.api.clients;
 
+import com.massagedesk.api.booking.VisitRule;
 import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -13,7 +14,7 @@ import org.springframework.stereotype.Repository;
 
 /**
  * Read model of the client list. Reads {@code appointments} and {@code services} directly in SQL
- * (statuses are matched as strings); the visit rule lives only in {@link #VISIT}.
+ * (statuses are matched as strings); the visit rule lives only in {@link VisitRule}.
  */
 @Repository
 class ClientDirectory {
@@ -35,8 +36,7 @@ class ClientDirectory {
     record Summary(long total, long newClients) {
     }
 
-    static final String VISIT =
-            "(a.status = 'done' or (a.status = 'confirmed' and upper(a.period) <= cast(:now as timestamptz)))";
+    static final String VISIT = VisitRule.SQL;
 
     static final String STATS = "select a.client_id,\n"
             + "       count(*) filter (where " + VISIT + ") as visits,\n"
