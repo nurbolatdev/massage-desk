@@ -7,7 +7,10 @@ import java.time.ZoneId;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/** Shared SQL fixtures for statistics tests in isolated dates (March 2019 and January 2031). */
+/**
+ * Shared SQL fixtures for statistics tests in isolated dates (March 2019 and January 2031) and helpers for
+ * conversation statistics (June and August 2019).
+ */
 final class StatsFixture {
 
     static final LocalDate WEEK = LocalDate.of(2019, 3, 13);
@@ -122,7 +125,7 @@ final class StatsFixture {
         return new Ids(serviceA, serviceB, c1, c2, c3);
     }
 
-    private static UUID insertService(JdbcTemplate jdbc, String name, int durationMin, String price) {
+    static UUID insertService(JdbcTemplate jdbc, String name, int durationMin, String price) {
         return jdbc.queryForObject(
                 "insert into services (name, duration_min, price) values (?, ?, ?) returning id",
                 UUID.class,
@@ -131,7 +134,7 @@ final class StatsFixture {
                 new BigDecimal(price));
     }
 
-    private static UUID insertClient(JdbcTemplate jdbc, String phone, String name) {
+    static UUID insertClient(JdbcTemplate jdbc, String phone, String name) {
         return jdbc.queryForObject(
                 "insert into clients (phone, name) values (?, ?) returning id",
                 UUID.class,
@@ -139,7 +142,7 @@ final class StatsFixture {
                 name);
     }
 
-    private static void insertAppointment(
+    static void insertAppointment(
             JdbcTemplate jdbc,
             UUID clientId,
             UUID serviceId,
@@ -158,5 +161,48 @@ final class StatsFixture {
                 end,
                 status,
                 source);
+    }
+
+    static void insertAppointment(
+            JdbcTemplate jdbc,
+            UUID clientId,
+            UUID serviceId,
+            String source,
+            String start,
+            String end,
+            String status,
+            String createdAt) {
+        jdbc.update(
+                """
+                insert into appointments (client_id, service_id, period, status, source, created_at)
+                values (?, ?, tstzrange(cast(? as timestamptz), cast(? as timestamptz)), ?, ?, cast(? as timestamptz))
+                """,
+                clientId,
+                serviceId,
+                start,
+                end,
+                status,
+                source,
+                createdAt);
+    }
+
+    static UUID insertConversation(JdbcTemplate jdbc, UUID clientId) {
+        return jdbc.queryForObject(
+                "insert into conversations (client_id) values (?) returning id",
+                UUID.class,
+                clientId);
+    }
+
+    static void insertMessage(
+            JdbcTemplate jdbc, UUID conversationId, String direction, String author, String at) {
+        jdbc.update(
+                """
+                insert into messages (conversation_id, direction, author, body, created_at)
+                values (?, ?, ?, 'stats', cast(? as timestamptz))
+                """,
+                conversationId,
+                direction,
+                author,
+                at);
     }
 }
