@@ -8,6 +8,7 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -29,6 +30,12 @@ class StatsQueries {
     }
 
     record DayCount(LocalDate day, long bot, long manual) {
+    }
+
+    record ServiceRevenue(UUID serviceId, String name, int durationMin, long appointments, BigDecimal revenue) {
+    }
+
+    record RepeatClients(long clients, long repeatClients) {
     }
 
     private static final String TOTALS_SQL = """
@@ -53,6 +60,33 @@ class StatsQueries {
               and lower(a.period) < cast(:rangeEnd as timestamptz)
             group by 1 order by 1
             """;
+
+    private static final String SERVICE_REVENUE_SQL = """
+            select s.id, s.name, s.duration_min,
+                   count(*) as appointments,
+                   coalesce(sum(s.price) filter (where %s), 0) as revenue
+            from appointments a join services s on s.id = a.service_id
+            where a.status <> 'cancelled'
+              and lower(a.period) >= cast(:rangeStart as timestamptz)
+              and lower(a.period) < cast(:rangeEnd as timestamptz)
+            group by s.id, s.name, s.duration_min
+            order by revenue desc, appointments desc, s.name asc
+            """.formatted(VisitRule.SQL);
+
+    private static final String REPEAT_CLIENTS_SQL = """
+            select count(*) as clients,
+                   count(*) filter (where pc.is_repeat) as repeat_clients
+            from (select b.client_id,
+                         exists (select 1 from appointments a
+                                 where a.client_id = b.client_id
+                                   and lower(a.period) < cast(:rangeStart as timestamptz)
+                                   and %s) as is_repeat
+                  from appointments b
+                  where b.status <> 'cancelled'
+                    and lower(b.period) >= cast(:rangeStart as timestamptz)
+                    and lower(b.period) < cast(:rangeEnd as timestamptz)
+                  group by b.client_id) pc
+            """.formatted(VisitRule.SQL);
 
     private final JdbcClient jdbc;
 
@@ -83,6 +117,29 @@ class StatsQueries {
                         rs.getLong("bot"),
                         rs.getLong("manual")))
                 .list();
+    }
+
+    List<ServiceRevenue> serviceRevenue(StatsRange range, Instant now) {
+        Objects.requireNonNull(now, "now");
+        return inRange(SERVICE_REVENUE_SQL, range)
+                .param("now", now.atOffset(ZoneOffset.UTC))
+                .query((rs, rowNum) -> new ServiceRevenue(
+                        rs.getObject("id", UUID.class),
+                        rs.getString("name"),
+                        rs.getInt("duration_min"),
+                        rs.getLong("appointments"),
+                        rs.getBigDecimal("revenue")))
+                .list();
+    }
+
+    RepeatClients repeatClients(StatsRange range, Instant now) {
+        Objects.requireNonNull(now, "now");
+        return inRange(REPEAT_CLIENTS_SQL, range)
+                .param("now", now.atOffset(ZoneOffset.UTC))
+                .query((rs, rowNum) -> new RepeatClients(
+                        rs.getLong("clients"),
+                        rs.getLong("repeat_clients")))
+                .single();
     }
 
     private JdbcClient.StatementSpec inRange(String sql, StatsRange range) {
