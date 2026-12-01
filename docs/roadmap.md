@@ -927,14 +927,42 @@ Push, reminders, morning summary, dashboard and reports. Ends with release **v0.
 
 ### M4-4 · Admin: dashboard and reports
 
-- **Branch:** `feature/admin-reports`
-- **Pull request:** `feat(admin): dashboard and reports`
+Split into five pull requests: overview statistics in the API, busy hours and conversation statistics in the API, the overview dashboard, reports with charts, and CSV export.
+
 - **Depends on:** M1-2
+
+**Pull request 1 of 5**
+
+- **Branch:** `feature/admin-reports`
+- **Pull request:** `feat(api): overview statistics`
 - **Commits:**
+  1. `refactor(api): share the visit rule`
+  1. `feat(api): statistics periods in the master's time zone`
+  1. `feat(api): appointment totals and bookings per day`
+  1. `feat(api): revenue by service and repeat clients`
+  1. `feat(api): overview statistics service`
   1. `feat(api): statistics endpoints`
-  1. `feat(admin): dashboard`
-  1. `feat(admin): reports with charts`
-  1. `feat(admin): csv export`
+  1. `docs(api): overview statistics`
+
+**Pull request 2 of 5**
+
+- **Branch:** `feature/api-stats-activity`
+- **Pull request:** `feat(api): busy hours and conversation statistics`
+
+**Pull request 3 of 5**
+
+- **Branch:** `feature/admin-dashboard`
+- **Pull request:** `feat(admin): dashboard`
+
+**Pull request 4 of 5**
+
+- **Branch:** `feature/admin-report-charts`
+- **Pull request:** `feat(admin): reports with charts`
+
+**Pull request 5 of 5**
+
+- **Branch:** `feature/admin-csv-export`
+- **Pull request:** `feat(admin): csv export`
 
 ## M5 · Pilot → v1.0 <a id="m5"></a>
 
