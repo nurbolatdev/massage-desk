@@ -97,7 +97,8 @@ insert into profiles (user_id, role, display_name) values ('<auth user id>', 'ma
 | GET/POST | `/conversations/*` | M2 | Chats, master replies, take-over |
 | POST | `/devices` | ✅ M4 | Register this phone's push token; repeating is safe |
 | DELETE | `/devices/{id}` | ✅ M4 | Stop notifications on this phone |
-| GET | `/admin/*` | M1–M5 | Statistics and diagnostics (admin only) |
+| GET | `/stats/overview?period&date` | ✅ M4 | Bookings, revenue, bot share, no-shows and repeat clients for a week, month or quarter (master and admin) |
+| GET | `/admin/*` | M1–M5 | Diagnostics (admin only) |
 
 ## Free time
 
@@ -323,3 +324,70 @@ Response `200`:
 - Every morning at `app.summary.time` (default `08:00`, master's time zone) registered devices get one summary: title «Сегодня N клиентов», text «Первый в HH:mm — client, service»; N is the number of distinct clients among confirmed appointments that start that local day (not the number of appointments); no notification on a day without them; `data` `{"type":"daily_summary"}` (opens «Сегодня»), channel `appointments`; sent at most once a day (the day is recorded in `daily_summaries`), with a 2-hour catch-up after restarts; best effort.
 
 - `400` (`application/problem+json`): `expoPushToken` is missing, blank, not an Expo push token (`ExpoPushToken[...]` or `ExponentPushToken[...]`) or longer than 255 characters; malformed JSON; or `id` on `DELETE` is not a UUID.
+
+## Statistics
+
+`GET /stats/overview?period=week&date=2019-03-13` returns booking, revenue, service and repeat-client numbers for a calendar period in the master's time zone, together with totals for the previous period. Both `master` and `admin` may call it.
+
+```json
+{
+  "period": "week",
+  "from": "2019-03-11",
+  "to": "2019-03-17",
+  "previousFrom": "2019-03-04",
+  "previousTo": "2019-03-10",
+  "timeZone": "Asia/Tashkent",
+  "current": {
+    "appointments": 4,
+    "botAppointments": 3,
+    "manualAppointments": 1,
+    "botPercent": 75,
+    "noShows": 1,
+    "noShowPercent": 25,
+    "visits": 3,
+    "revenue": 32000.00
+  },
+  "previous": {
+    "appointments": 2,
+    "botAppointments": 1,
+    "manualAppointments": 1,
+    "botPercent": 50,
+    "noShows": 0,
+    "noShowPercent": 0,
+    "visits": 2,
+    "revenue": 16000.00
+  },
+  "days": [
+    {"day": "2019-03-11", "bot": 1, "manual": 0},
+    {"day": "2019-03-12", "bot": 0, "manual": 1},
+    {"day": "2019-03-13", "bot": 1, "manual": 0},
+    {"day": "2019-03-14", "bot": 0, "manual": 0},
+    {"day": "2019-03-15", "bot": 0, "manual": 0},
+    {"day": "2019-03-16", "bot": 0, "manual": 0},
+    {"day": "2019-03-17", "bot": 1, "manual": 0}
+  ],
+  "services": [
+    {"serviceId": "<uuid>", "name": "Stats Full", "durationMin": 90, "appointments": 3, "revenue": 24000.00},
+    {"serviceId": "<uuid>", "name": "Stats Back", "durationMin": 60, "appointments": 1, "revenue": 8000.00}
+  ],
+  "repeatClients": {"clients": 3, "repeatClients": 2, "percent": 67}
+}
+```
+
+**Period rules:**
+
+- `period`: `week` (ISO Monday–Sunday), `month` (calendar month) or `quarter` (calendar quarter: Jan–Mar, Apr–Jun, Jul–Sep, Oct–Dec); default `week`.
+- `date` (`YYYY-MM-DD`, optional): any local day inside the period; defaults to today in the master's time zone. Must lie within `2000-01-01..2100-12-31`.
+- `from..to` and `previousFrom..previousTo` (both inclusive) are local days in `timeZone` (`[from 00:00, to+1 00:00)` in the master's time zone). `previous` is the calendar week, month or quarter before `current` (the calendar period containing `from - 1 day`).
+- An appointment belongs to a period when its start lies inside that interval.
+
+**Metrics:**
+
+- `appointments`: bookings in the period whose status is not `cancelled` (`confirmed`, `done`, `no_show`), including upcoming ones when the period contains today or future days. `botAppointments` and `manualAppointments` split them by `source`; `noShows` counts `no_show`.
+- `visits` and `revenue`: counted by the shared visit rule (`done`, or `confirmed` and already ended); `revenue` is the sum of the current service prices over visits (`0.00` without visits; upcoming bookings are not revenue, and appointments do not snapshot past prices).
+- `days`: bookings (not `cancelled`) per local start day in `current`, split into `bot` and `manual`. Every day of `from..to` is present in order, with `0` on days without bookings.
+- `services`: services with at least one booking in `current` (including inactive services), with `appointments` (bookings) and `revenue` (visits), ordered by `revenue` descending, `appointments` descending, `name` ascending, then `serviceId` ascending.
+- `repeatClients` (`current` only): `clients` is the number of distinct clients with a booking in `current`; `repeatClients` is how many of them had at least one visit that started before the start of `current`.
+- Percentages (`botPercent`, `noShowPercent`, `repeatClients.percent`) are rounded to the nearest integer (`Math.round(part * 100.0 / total)`) and are `null` (with the key present) when the base (`appointments` or `clients`) is `0`.
+
+- `400` (`application/problem+json`, `INVALID_REQUEST`): `period` is not `week`, `month` or `quarter`; `date` is malformed or outside `2000-01-01..2100-12-31` (`date must be within 2000-01-01..2100-12-31`); `date` is given more than once (`date must be given once`).

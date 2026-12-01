@@ -281,6 +281,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stats/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bookings, revenue, bot share, no-shows and repeat clients for a week, month or quarter */
+        get: operations["getOverviewStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/time-off": {
         parameters: {
             query?: never;
@@ -552,6 +569,14 @@ export interface components {
              */
             start: string;
         };
+        DailyBookingsResponse: {
+            /** Format: int64 */
+            bot: number;
+            /** Format: date */
+            day: string;
+            /** Format: int64 */
+            manual: number;
+        };
         DeviceResponse: {
             /** Format: uuid */
             id: string;
@@ -561,9 +586,87 @@ export interface components {
          * @enum {string}
          */
         ErrorCode: "APPOINTMENT_CONFLICT" | "APPOINTMENT_NOT_FOUND" | "CLIENT_NOT_FOUND" | "IDEMPOTENCY_KEY_REUSED" | "INVALID_HOURS" | "INVALID_PHONE" | "INVALID_REQUEST" | "INVALID_TIME_OFF" | "NOT_CONFIRMED" | "NOT_STARTED" | "OUTSIDE_SCHEDULE" | "PHONE_TAKEN" | "SERVICE_NOT_FOUND" | "TIME_OFF_NOT_FOUND" | "TIME_TAKEN" | "UNKNOWN_TIME_ZONE";
+        OverviewStatsResponse: {
+            current: components["schemas"]["PeriodTotalsResponse"];
+            days: components["schemas"]["DailyBookingsResponse"][];
+            /**
+             * Format: date
+             * @description first local day, inclusive
+             */
+            from: string;
+            /** @enum {string} */
+            period: "week" | "month" | "quarter";
+            previous: components["schemas"]["PeriodTotalsResponse"];
+            /**
+             * Format: date
+             * @description first local day of the previous period, inclusive
+             */
+            previousFrom: string;
+            /**
+             * Format: date
+             * @description last local day of the previous period, inclusive
+             */
+            previousTo: string;
+            repeatClients: components["schemas"]["RepeatClientsResponse"];
+            services: components["schemas"]["ServiceRevenueResponse"][];
+            /** @description IANA time zone id */
+            timeZone: string;
+            /**
+             * Format: date
+             * @description last local day, inclusive
+             */
+            to: string;
+        };
+        PeriodTotalsResponse: {
+            /**
+             * Format: int64
+             * @description bookings that are not cancelled, including upcoming ones
+             */
+            appointments: number;
+            /** Format: int64 */
+            botAppointments: number;
+            /**
+             * Format: int32
+             * @description rounded percent of appointments; null when there are none
+             */
+            botPercent: number | null;
+            /** Format: int64 */
+            manualAppointments: number;
+            /**
+             * Format: int32
+             * @description rounded percent of appointments; null when there are none
+             */
+            noShowPercent: number | null;
+            /** Format: int64 */
+            noShows: number;
+            /** @description sum of current service prices over visits */
+            revenue: number;
+            /**
+             * Format: int64
+             * @description done appointments and confirmed ones that have ended
+             */
+            visits: number;
+        };
         RegisterDeviceRequest: {
             /** @description Expo push token of this phone */
             expoPushToken: string;
+        };
+        RepeatClientsResponse: {
+            /**
+             * Format: int64
+             * @description clients with a booking in the period
+             */
+            clients: number;
+            /**
+             * Format: int32
+             * @description rounded percent of clients; null when there are none
+             */
+            percent: number | null;
+            /**
+             * Format: int64
+             * @description of them, clients with a visit before the period
+             */
+            repeatClients: number;
         };
         RescheduleAppointmentRequest: {
             /**
@@ -589,6 +692,20 @@ export interface components {
              * @description display order, ascending
              */
             sortOrder: number;
+        };
+        ServiceRevenueResponse: {
+            /**
+             * Format: int64
+             * @description bookings that are not cancelled, including upcoming ones
+             */
+            appointments: number;
+            /** Format: int32 */
+            durationMin: number;
+            name: string;
+            /** @description sum of current service prices over visits */
+            revenue: number;
+            /** Format: uuid */
+            serviceId: string;
         };
         SettingsResponse: {
             address: string | null;
@@ -1513,6 +1630,40 @@ export interface operations {
             };
             /** @description service not found, or inactive and excludeAppointmentId is not a confirmed appointment of that service */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    getOverviewStats: {
+        parameters: {
+            query?: {
+                /** @description week (Monday to Sunday), month or quarter; calendar periods in the master's time zone */
+                period?: "week" | "month" | "quarter";
+                /** @description any local day inside the period, YYYY-MM-DD; today in the master's time zone when missing */
+                date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description statistics of the period and totals of the period before */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OverviewStatsResponse"];
+                };
+            };
+            /** @description invalid period or date */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -46,7 +46,8 @@ com.massagedesk.api
 ├── ai           AI assistant: model client, tools, guardrails, run log
 ├── reminders    scheduled reminders
 ├── push         device registration, push notifications to staff phones
-├── admin        statistics and diagnostics
+├── stats        dashboard statistics (master and admin)
+├── admin        diagnostics (admin only)
 └── security     Supabase JWT, roles
 ```
 
