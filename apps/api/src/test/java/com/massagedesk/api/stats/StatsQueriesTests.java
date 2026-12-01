@@ -13,6 +13,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -184,5 +185,95 @@ class StatsQueriesTests {
 
         assertThat(queries.repeatClients(previous, NOW)).isEqualTo(new RepeatClients(2, 0));
         assertThat(queries.repeatClients(empty, NOW)).isEqualTo(new RepeatClients(0, 0));
+    }
+
+    @Test
+    void totalsOfEmptyWeekKeepTwoDecimalsInRevenue() {
+        StatsRange range = StatsPeriod.WEEK.range(StatsFixture.EMPTY_WEEK, StatsFixture.ZONE);
+
+        assertThat(queries.totals(range, NOW).revenue()).isEqualTo(new BigDecimal("0.00"));
+        assertThat(queries.totals(StatsPeriod.WEEK.range(StatsFixture.FUTURE_WEEK, StatsFixture.ZONE), NOW).revenue())
+                .isEqualTo(new BigDecimal("0.00"));
+    }
+
+    @Test
+    void totalsIncludeBookingAtRangeStartAndIgnoreCancelledManualOnes() {
+        StatsFixture.insertEdges(jdbc);
+        StatsRange week = StatsPeriod.WEEK.range(StatsFixture.EDGE_WEEK, StatsFixture.ZONE);
+        StatsRange previous = StatsPeriod.WEEK.previous(StatsFixture.EDGE_WEEK, StatsFixture.ZONE);
+
+        Totals current = queries.totals(week, StatsFixture.EDGE_NOW_AT_END);
+        Totals before = queries.totals(previous, StatsFixture.EDGE_NOW_AT_END);
+
+        assertThat(current.appointments()).isEqualTo(5);
+        assertThat(current.botAppointments()).isEqualTo(4);
+        assertThat(current.manualAppointments()).isEqualTo(1);
+        assertThat(current.noShows()).isZero();
+        assertThat(before.appointments()).isEqualTo(2);
+        assertThat(before.botAppointments()).isEqualTo(2);
+        assertThat(before.manualAppointments()).isZero();
+        assertThat(before.noShows()).isEqualTo(1);
+        assertThat(before.visits()).isEqualTo(1);
+        assertThat(before.revenue()).isEqualByComparingTo("5000.00");
+    }
+
+    @Test
+    void confirmedBookingIsAVisitOnlyOnceItHasEnded() {
+        StatsFixture.insertEdges(jdbc);
+        StatsRange week = StatsPeriod.WEEK.range(StatsFixture.EDGE_WEEK, StatsFixture.ZONE);
+
+        // 09:00Z-10:00Z ends exactly now: a visit; 12:00Z-13:00Z has not started
+        Totals atEnd = queries.totals(week, StatsFixture.EDGE_NOW_AT_END);
+        assertThat(atEnd.visits()).isEqualTo(4);
+        assertThat(atEnd.revenue()).isEqualByComparingTo("20000.00");
+
+        // 12:00Z-13:00Z is in progress: not a visit
+        Totals inProgress = queries.totals(week, StatsFixture.EDGE_NOW_IN_PROGRESS);
+        assertThat(inProgress.visits()).isEqualTo(4);
+        assertThat(inProgress.revenue()).isEqualByComparingTo("20000.00");
+
+        // 12:00Z-13:00Z ends exactly now: a visit
+        Totals after = queries.totals(week, StatsFixture.EDGE_NOW_AFTER);
+        assertThat(after.visits()).isEqualTo(5);
+        assertThat(after.revenue()).isEqualByComparingTo("25000.00");
+    }
+
+    @Test
+    void serviceRevenueCountsBookingsInProgressWithoutRevenue() {
+        StatsFixture.insertEdges(jdbc);
+        StatsRange week = StatsPeriod.WEEK.range(StatsFixture.EDGE_WEEK, StatsFixture.ZONE);
+
+        assertThat(queries.serviceRevenue(week, StatsFixture.EDGE_NOW_IN_PROGRESS)).satisfiesExactly(only -> {
+            assertThat(only.name()).isEqualTo("Stats Edge");
+            assertThat(only.appointments()).isEqualTo(5);
+            assertThat(only.revenue()).isEqualByComparingTo("20000.00");
+        });
+    }
+
+    @Test
+    void repeatClientsIgnoreCancelledBookingsAndPriorBookingsThatAreNotVisits() {
+        StatsFixture.insertEdges(jdbc);
+        StatsRange week = StatsPeriod.WEEK.range(StatsFixture.EDGE_WEEK, StatsFixture.ZONE);
+        StatsRange previous = StatsPeriod.WEEK.previous(StatsFixture.EDGE_WEEK, StatsFixture.ZONE);
+
+        // e1 (only cancelled) is not a client of the week; e2 has a cancelled and a no-show before (not repeat);
+        // e3 starts exactly at the week start (not before it); e4 has a visit that started before; e5, e6 are new
+        assertThat(queries.repeatClients(week, StatsFixture.EDGE_NOW_AT_END)).isEqualTo(new RepeatClients(5, 1));
+        assertThat(queries.repeatClients(previous, StatsFixture.EDGE_NOW_AT_END)).isEqualTo(new RepeatClients(2, 0));
+    }
+
+    @Test
+    void serviceRevenueOrdersByRevenueThenBookingsThenNameThenId() {
+        StatsFixture.OrderIds order = StatsFixture.insertOrdering(jdbc);
+        StatsRange week = StatsPeriod.WEEK.range(StatsFixture.ORDER_WEEK, StatsFixture.ZONE);
+        List<UUID> twins = jdbc.queryForList(
+                "select id from services where name = 'Stats Order Twin' order by id", UUID.class);
+
+        List<ServiceRevenue> services = queries.serviceRevenue(week, NOW);
+
+        assertThat(services).extracting(ServiceRevenue::serviceId).containsExactly(
+                order.one(), order.two(), order.alpha(), order.zeta(), twins.get(0), twins.get(1));
+        assertThat(services).extracting(ServiceRevenue::appointments).containsExactly(2L, 1L, 1L, 1L, 1L, 1L);
+        assertThat(twins).containsExactlyInAnyOrder(order.twinX(), order.twinY());
     }
 }

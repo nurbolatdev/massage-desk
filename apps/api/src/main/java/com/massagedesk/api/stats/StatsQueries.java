@@ -44,7 +44,7 @@ class StatsQueries {
                    count(*) filter (where a.status <> 'cancelled' and a.source = 'manual') as manual_appointments,
                    count(*) filter (where a.status = 'no_show') as no_shows,
                    count(*) filter (where %1$s) as visits,
-                   coalesce(sum(s.price) filter (where %1$s), 0) as revenue
+                   coalesce(sum(s.price) filter (where %1$s), 0.00) as revenue
             from appointments a join services s on s.id = a.service_id
             where lower(a.period) >= cast(:rangeStart as timestamptz)
               and lower(a.period) < cast(:rangeEnd as timestamptz)
@@ -64,13 +64,13 @@ class StatsQueries {
     private static final String SERVICE_REVENUE_SQL = """
             select s.id, s.name, s.duration_min,
                    count(*) as appointments,
-                   coalesce(sum(s.price) filter (where %s), 0) as revenue
+                   coalesce(sum(s.price) filter (where %s), 0.00) as revenue
             from appointments a join services s on s.id = a.service_id
             where a.status <> 'cancelled'
               and lower(a.period) >= cast(:rangeStart as timestamptz)
               and lower(a.period) < cast(:rangeEnd as timestamptz)
             group by s.id, s.name, s.duration_min
-            order by revenue desc, appointments desc, s.name asc
+            order by revenue desc, appointments desc, s.name asc, s.id asc
             """.formatted(VisitRule.SQL);
 
     private static final String REPEAT_CLIENTS_SQL = """

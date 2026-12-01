@@ -197,4 +197,38 @@ class StatsControllerTests {
         assertThat(OverviewStatsResponse.percent(0, 5)).isEqualTo(0);
         assertThat(OverviewStatsResponse.percent(0, 0)).isNull();
     }
+
+    @Test
+    void acceptsTheFirstAndLastAllowedDay() throws Exception {
+        send(get("/stats/overview").param("date", "2000-01-01"), StaffRole.MASTER)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.from").value("1999-12-27"));
+
+        send(get("/stats/overview").param("period", "quarter").param("date", "2100-12-31"), StaffRole.MASTER)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.from").value("2100-10-01"))
+                .andExpect(jsonPath("$.to").value("2100-12-31"));
+    }
+
+    @Test
+    void rejectsRepeatedDateAndRepeatedPeriod() throws Exception {
+        send(get("/stats/overview").param("date", "2019-03-13", "2019-03-14"), StaffRole.MASTER)
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith("application/problem+json"));
+
+        send(get("/stats/overview").param("period", "week", "month"), StaffRole.MASTER)
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith("application/problem+json"));
+    }
+
+    @Test
+    void keepsTwoDecimalsInRevenueOfAnEmptyPeriod() throws Exception {
+        String body = send(get("/stats/overview").param("date", "2031-01-15"), StaffRole.MASTER)
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        assertThat(body).contains("\"revenue\":0.00");
+    }
 }

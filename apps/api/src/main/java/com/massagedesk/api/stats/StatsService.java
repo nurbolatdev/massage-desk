@@ -11,6 +11,7 @@ import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -47,7 +48,8 @@ class StatsService {
         this.clock = Objects.requireNonNull(clock, "clock");
     }
 
-    @Transactional(readOnly = true)
+    /** One snapshot for all queries, so totals, days and services describe the same data. */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     OverviewView overview(StatsPeriod period, LocalDate date) {
         Objects.requireNonNull(period, "period");
         ZoneId zone = settings.current().getTimeZone();

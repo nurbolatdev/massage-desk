@@ -4,11 +4,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.massagedesk.api.TestcontainersConfiguration;
 import com.massagedesk.api.schedule.FixedClockConfiguration;
+import com.massagedesk.api.settings.SettingsService;
 import com.massagedesk.api.stats.StatsQueries.DayCount;
 import com.massagedesk.api.stats.StatsQueries.RepeatClients;
 import com.massagedesk.api.stats.StatsQueries.ServiceRevenue;
 import com.massagedesk.api.stats.StatsService.OverviewView;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -16,6 +20,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 @SpringBootTest
@@ -25,6 +30,12 @@ class StatsServiceTests {
 
     @Autowired
     private StatsService service;
+
+    @Autowired
+    private StatsQueries queries;
+
+    @Autowired
+    private SettingsService settings;
 
     @Autowired
     private JdbcTemplate jdbc;
@@ -131,5 +142,27 @@ class StatsServiceTests {
                 new DayCount(LocalDate.of(2019, 3, 15), 0, 0),
                 new DayCount(LocalDate.of(2019, 3, 16), 0, 0),
                 new DayCount(LocalDate.of(2019, 3, 17), 0, 0));
+    }
+
+    @Test
+    void overviewDefaultsDateToTheMasterLocalDayWhenUtcIsStillThePreviousDay() {
+        // 2026-11-01T22:00Z is Sunday 22:00 in UTC but Monday 2026-11-02 03:00 in Asia/Tashkent
+        Clock lateSunday = Clock.fixed(Instant.parse("2026-11-01T22:00:00Z"), ZoneOffset.UTC);
+        StatsService shifted = new StatsService(queries, settings, lateSunday);
+
+        OverviewView view = shifted.overview(StatsPeriod.WEEK, null);
+
+        assertThat(view.current().from()).isEqualTo(LocalDate.of(2026, 11, 2));
+        assertThat(view.current().to()).isEqualTo(LocalDate.of(2026, 11, 8));
+    }
+
+    @Test
+    void overviewIsReadInOneRepeatableReadSnapshot() throws NoSuchMethodException {
+        Transactional transactional = StatsService.class
+                .getDeclaredMethod("overview", StatsPeriod.class, LocalDate.class)
+                .getAnnotation(Transactional.class);
+
+        assertThat(transactional.readOnly()).isTrue();
+        assertThat(transactional.isolation()).isEqualTo(Isolation.REPEATABLE_READ);
     }
 }

@@ -7,6 +7,7 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.constraints.Pattern;
 import java.time.LocalDate;
 import java.util.Objects;
@@ -51,7 +52,11 @@ class StatsController {
                     description = "any local day inside the period, YYYY-MM-DD; today in the master's time zone when missing")
             @RequestParam(required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
-            LocalDate date) {
+            LocalDate date,
+            HttpServletRequest request) {
+        if (request.getParameterValues("date") != null && request.getParameterValues("date").length > 1) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "date must be given once");
+        }
         if (date != null && (date.isBefore(MIN_DAY) || date.isAfter(MAX_DAY))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "date must be within 2000-01-01..2100-12-31");
         }
