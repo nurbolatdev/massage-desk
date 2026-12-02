@@ -157,7 +157,7 @@ describe("OverviewPage", () => {
     expect(definitions).toEqual([
       "36",
       "+5 к прошлой неделе",
-      `323${NBSP}000${NBSP}₸`,
+      `323 000${NBSP}₸`,
       "+12%",
       "83%",
       "цель ≥ 70% — выполнено",
@@ -319,6 +319,46 @@ describe("OverviewPage", () => {
 
     expect(await screen.findByText("Записей")).not.toBeNull();
     expect(screen.queryByText(STATS_LOAD_FAILED)).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1 }));
+  });
+
+  it("moves focus to the heading after stepping to the previous period", async () => {
+    routeStats({
+      overview: (request) =>
+        new URL(request.url).searchParams.get("date") === null
+          ? jsonResponse(
+              overviewFixture({
+                current: {
+                  appointments: 0,
+                  botAppointments: 0,
+                  manualAppointments: 0,
+                  botPercent: null,
+                  noShows: 0,
+                  noShowPercent: null,
+                  visits: 0,
+                  revenue: 0,
+                },
+              }),
+            )
+          : jsonResponse(overviewFixture()),
+    });
+    renderOverview();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Прошлая неделя" }));
+
+    expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1 }));
+  });
+
+  it("keeps focus on the pressed period button", async () => {
+    routeStats();
+    renderOverview();
+    await screen.findByText("Записей");
+
+    const month = screen.getByRole("button", { name: "Месяц" });
+    month.focus();
+    fireEvent.click(month);
+
+    expect(document.activeElement).toBe(month);
   });
 
   it("shows the offline state without sending requests", () => {

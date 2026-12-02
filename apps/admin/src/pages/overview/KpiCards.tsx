@@ -8,6 +8,11 @@ const TONE: Record<KpiTone, string> = {
   neutral: "text-muted",
 };
 
+/** Digit groups may wrap between each other; the sign stays with the last group. */
+function wrappableValue(value: string): string {
+  return value.replace(/(?<=\d)\u00a0(?=\d)/g, " ");
+}
+
 const SKELETON_CARDS = [0, 1, 2, 3, 4] as const;
 
 /** Row of dashboard KPI cards with notes and tones. */
@@ -20,7 +25,7 @@ export function KpiCards({ items }: { items: readonly Kpi[] }) {
           {value === null ? (
             <dd className="text-subtitle text-muted">{NO_DATA}</dd>
           ) : (
-            <dd className="text-title text-ink wrap-break-word">{value}</dd>
+            <dd className="text-title text-ink wrap-break-word">{wrappableValue(value)}</dd>
           )}
           {note !== null && (
             <dd className={`text-secondary font-bold ${TONE[tone]}`}>{note}</dd>

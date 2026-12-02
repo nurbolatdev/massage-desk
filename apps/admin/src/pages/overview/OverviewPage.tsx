@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ChartLine, CircleAlert, RefreshCw, WifiOff } from "lucide-react";
 
 import { PageMain } from "@/components/PageMain";
@@ -29,6 +29,7 @@ import { KpiCards, KpiCardsSkeleton } from "./KpiCards";
 export function OverviewPage() {
   const [period, setPeriod] = useState<StatsPeriod>("week");
   const [date, setDate] = useState<string | undefined>(undefined);
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const overview = useOverviewStats(period, date);
   const activity = useActivityStats(period, date);
   const overviewData = overview.data;
@@ -47,6 +48,7 @@ export function OverviewPage() {
   };
 
   const retry = () => {
+    headingRef.current?.focus();
     void overview.refetch();
     void activity.refetch();
   };
@@ -55,7 +57,7 @@ export function OverviewPage() {
     <PageMain>
       <div className="flex flex-wrap items-end justify-between gap-16">
         <div className="flex flex-col gap-4">
-          <h1 className="text-title text-ink">{OVERVIEW_TITLE}</h1>
+          <h1 ref={headingRef} tabIndex={-1} className="text-title text-ink">{OVERVIEW_TITLE}</h1>
           {overviewData && (
             <p className="text-body font-normal text-muted">{periodLine(overviewData)}</p>
           )}
@@ -105,7 +107,10 @@ export function OverviewPage() {
             <Button
               type="button"
               variant="secondary"
-              onClick={() => setDate(overviewData.previousFrom)}
+              onClick={() => {
+                headingRef.current?.focus();
+                setDate(overviewData.previousFrom);
+              }}
             >
               {previousLabel(period)}
             </Button>
