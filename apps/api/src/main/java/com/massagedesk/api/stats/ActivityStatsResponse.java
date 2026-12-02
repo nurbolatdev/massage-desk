@@ -45,10 +45,6 @@ public record ActivityStatsResponse(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED, types = {"integer", "null"},
                     description = "the same for the previous period")
             Long previousMedianSeconds) {
-
-        static FirstResponseTimeResponse from(Long medianSeconds, Long previousMedianSeconds) {
-            return new FirstResponseTimeResponse(medianSeconds, previousMedianSeconds);
-        }
     }
 
     public record ConversationFunnelResponse(
@@ -91,7 +87,7 @@ public record ActivityStatsResponse(
                 view.previous().to(),
                 view.zone().getId(),
                 view.busyHours().stream().map(BusyHoursResponse::from).toList(),
-                FirstResponseTimeResponse.from(view.firstResponseSeconds(), view.previousFirstResponseSeconds()),
+                new FirstResponseTimeResponse(view.firstResponseSeconds(), view.previousFirstResponseSeconds()),
                 ConversationFunnelResponse.from(view.funnel()));
     }
 }

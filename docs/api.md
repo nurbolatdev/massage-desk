@@ -414,12 +414,18 @@ Response `200`:
 }
 ```
 
-- `busyHours` (`current` only; only the first two rows are shown above, while every response always includes all 7 rows ordered from ISO weekday `1` = Monday to `7` = Sunday, each with 24 integer counts for local hours `0..23`): counts bookings whose status is not `cancelled` (`confirmed`, `done`, `no_show`, including upcoming ones) whose start lies inside `current` in `timeZone`, grouped by ISO weekday and local start hour (each booking is counted once, in its start hour).
-- `firstResponse` (`medianSeconds` for `current`, `previousMedianSeconds` for `previous`): median reply delay in seconds (rounded to whole seconds) across client turns that start in the period. A turn start is an inbound message whose immediately preceding message in the same conversation across all history (ordered by `(created_at, id)`, including messages before the period) is not inbound or does not exist. Its reply is the earliest outgoing message (by the bot or the master) in that conversation strictly after the turn start, even if sent after the period ends. Turns without a reply are skipped; when no answered turn starts in a period, the value is `null` (with the key present).
-- `funnel` (`current` only):
+- `busyHours` (for the period `from..to`; only the first two rows are shown above, while every response always includes all 7 rows ordered from ISO weekday `1` = Monday to `7` = Sunday, each with 24 integer counts for local hours `0..23`): counts bookings whose status is not `cancelled` (`confirmed`, `done`, `no_show`, including upcoming ones) whose start lies inside `from..to` in `timeZone`, grouped by ISO weekday and local start hour (each booking is counted once, in its start hour).
+- `firstResponse` (`medianSeconds` for the period `from..to`, `previousMedianSeconds` for the previous period `previousFrom..previousTo`): median reply delay in seconds (rounded to whole seconds) across client turns that start in the period. A turn start is an inbound message whose immediately preceding message in the same conversation across all history (ordered by `(created_at, id)`, including messages before the period) is not inbound or does not exist. Its reply is the earliest outgoing message (by the bot or the master) in that conversation strictly after the turn start, even if sent after the period ends. Turns without a reply are skipped; when no answered turn starts in a period, the value is `null` (with the key present).
+- `funnel` (for the period `from..to`):
   - `wrote`: conversations with at least one inbound client message in the period.
   - `offeredTime`: always `null` (with the key present), because bot offers of times are not recorded yet.
-  - `booked`: of `wrote`, conversations whose client has at least one booking with status not `cancelled` (any source, bot or manual) created in `[first inbound message of that conversation in the period, end of current period)`.
+  - `booked`: of `wrote`, conversations whose client has at least one booking with status not `cancelled` (any source, bot or manual) created in `[first inbound message of that conversation in the period, end of the period)`.
   - `came`: of `booked`, conversations with at least one visit among those qualifying bookings under the shared visit rule (`done`, or `confirmed` and already ended).
   - `conversionPercent`: rounded percent of `booked` among `wrote` (`Math.round(booked * 100.0 / wrote)`), or `null` (with the key present) when `wrote` is `0`.
   - `handedToMaster`: conversations where the master wrote a message in the period, counted independently of `wrote`.
+
+Known limits:
+
+- A client message that got no reply is not closed by the next client message, so the next message after a pause is not a new turn and its reply delay includes the whole gap.
+- Any outgoing message counts as a reply, including a template sent on the bot's own initiative.
+- A booking created right after a period ends for a conversation that started in the period is counted in neither period (`booked` requires the booking to be created in the same period, after the first message of it).
