@@ -64,7 +64,8 @@ class StaffEndpointsAccessTests {
                         new Operation(HttpMethod.PATCH, "/settings", true, 200),
                         new Operation(HttpMethod.POST, "/devices", true, 400),
                         new Operation(HttpMethod.DELETE, "/devices/" + id, false, 204),
-                        new Operation(HttpMethod.GET, "/stats/overview", false, 200))
+                        new Operation(HttpMethod.GET, "/stats/overview", false, 200),
+                        new Operation(HttpMethod.GET, "/stats/activity", false, 200))
                 .map(op -> Arguments.of(Named.of(op.toString(), op)));
     }
 

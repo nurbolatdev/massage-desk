@@ -1080,6 +1080,56 @@
         "tags" : [ "schedule" ]
       }
     },
+    "/stats/activity" : {
+      "get" : {
+        "operationId" : "getActivityStats",
+        "parameters" : [ {
+          "description" : "week (Monday to Sunday), month or quarter; calendar periods in the master's time zone",
+          "in" : "query",
+          "name" : "period",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "week",
+            "enum" : [ "week", "month", "quarter" ],
+            "pattern" : "^(week|month|quarter)$"
+          }
+        }, {
+          "description" : "any local day inside the period, YYYY-MM-DD; today in the master's time zone when missing",
+          "in" : "query",
+          "name" : "date",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ActivityStatsResponse"
+                }
+              }
+            },
+            "description" : "busy hours and funnel of the period, first response time of the period and the period before"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description" : "invalid period or date"
+          }
+        },
+        "summary" : "Busy hours, first response time and the conversation funnel for a week, month or quarter",
+        "tags" : [ "stats" ]
+      }
+    },
     "/stats/overview" : {
       "get" : {
         "operationId" : "getOverviewStats",
@@ -1444,6 +1494,53 @@
   },
   "components" : {
     "schemas" : {
+      "ActivityStatsResponse" : {
+        "type" : "object",
+        "properties" : {
+          "busyHours" : {
+            "type" : "array",
+            "description" : "7 rows, Monday to Sunday",
+            "items" : {
+              "$ref" : "#/components/schemas/BusyHoursResponse"
+            }
+          },
+          "firstResponse" : {
+            "$ref" : "#/components/schemas/FirstResponseTimeResponse"
+          },
+          "from" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "first local day, inclusive"
+          },
+          "funnel" : {
+            "$ref" : "#/components/schemas/ConversationFunnelResponse"
+          },
+          "period" : {
+            "type" : "string",
+            "enum" : [ "week", "month", "quarter" ]
+          },
+          "previousFrom" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "first local day of the previous period, inclusive"
+          },
+          "previousTo" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "last local day of the previous period, inclusive"
+          },
+          "timeZone" : {
+            "type" : "string",
+            "description" : "IANA time zone id"
+          },
+          "to" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "last local day, inclusive"
+          }
+        },
+        "required" : [ "busyHours", "firstResponse", "from", "funnel", "period", "previousFrom", "previousTo", "timeZone", "to" ]
+      },
       "ApiProblem" : {
         "type" : "object",
         "properties" : {
@@ -1586,6 +1683,25 @@
         },
         "required" : [ "clientId", "end", "id", "serviceId", "source", "start", "status" ]
       },
+      "BusyHoursResponse" : {
+        "type" : "object",
+        "properties" : {
+          "appointments" : {
+            "type" : "array",
+            "description" : "24 values: bookings that are not cancelled starting at local hour 0..23",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          },
+          "weekday" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "ISO day of week, 1 = Monday … 7 = Sunday"
+          }
+        },
+        "required" : [ "appointments", "weekday" ]
+      },
       "ClientListItem" : {
         "type" : "object",
         "properties" : {
@@ -1688,6 +1804,42 @@
           }
         },
         "required" : [ "newLast30Days", "total" ]
+      },
+      "ConversationFunnelResponse" : {
+        "type" : "object",
+        "properties" : {
+          "booked" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "of them, with a booking that is not cancelled created after their first message in the period"
+          },
+          "came" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "of them, with a visit among those bookings"
+          },
+          "conversionPercent" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "description" : "rounded percent of booked among wrote; null when nobody wrote"
+          },
+          "handedToMaster" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "conversations where the master wrote in the period"
+          },
+          "offeredTime" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "not recorded yet; always null"
+          },
+          "wrote" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "conversations with a client message in the period"
+          }
+        },
+        "required" : [ "booked", "came", "conversionPercent", "handedToMaster", "offeredTime", "wrote" ]
       },
       "CreateAppointmentRequest" : {
         "type" : "object",
@@ -1818,6 +1970,22 @@
         "type" : "string",
         "description" : "machine-readable reason of an error response",
         "enum" : [ "APPOINTMENT_CONFLICT", "APPOINTMENT_NOT_FOUND", "CLIENT_NOT_FOUND", "IDEMPOTENCY_KEY_REUSED", "INVALID_HOURS", "INVALID_PHONE", "INVALID_REQUEST", "INVALID_TIME_OFF", "NOT_CONFIRMED", "NOT_STARTED", "OUTSIDE_SCHEDULE", "PHONE_TAKEN", "SERVICE_NOT_FOUND", "TIME_OFF_NOT_FOUND", "TIME_TAKEN", "UNKNOWN_TIME_ZONE" ]
+      },
+      "FirstResponseTimeResponse" : {
+        "type" : "object",
+        "properties" : {
+          "medianSeconds" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "median seconds from a client message that starts a turn to the next outgoing message, in the period; null without data"
+          },
+          "previousMedianSeconds" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "the same for the previous period"
+          }
+        },
+        "required" : [ "medianSeconds", "previousMedianSeconds" ]
       },
       "OverviewStatsResponse" : {
         "type" : "object",

@@ -98,6 +98,7 @@ insert into profiles (user_id, role, display_name) values ('<auth user id>', 'ma
 | POST | `/devices` | ✅ M4 | Register this phone's push token; repeating is safe |
 | DELETE | `/devices/{id}` | ✅ M4 | Stop notifications on this phone |
 | GET | `/stats/overview?period&date` | ✅ M4 | Bookings, revenue, bot share, no-shows and repeat clients for a week, month or quarter (master and admin) |
+| GET | `/stats/activity?period&date` | ✅ M4 | Busy hours, first response time and the conversation funnel for a week, month or quarter (master and admin) |
 | GET | `/admin/*` | M1–M5 | Diagnostics (admin only) |
 
 ## Free time
@@ -391,3 +392,40 @@ Response `200`:
 - Percentages (`botPercent`, `noShowPercent`, `repeatClients.percent`) are rounded to the nearest integer (`Math.round(part * 100.0 / total)`) and are `null` (with the key present) when the base (`appointments` or `clients`) is `0`.
 
 - `400` (`application/problem+json`, `INVALID_REQUEST`): `period` is not `week`, `month` or `quarter`; `date` is malformed or outside `2000-01-01..2100-12-31` (`date must be within 2000-01-01..2100-12-31`); `date` is given more than once (`date must be given once`).
+
+### Activity
+
+`GET /stats/activity?period=week&date=2019-03-13` returns busy hours, first response times and the conversation funnel for a calendar period in the master's time zone, using the same `period` and `date` rules, role access (`master` and `admin`) and `400` error cases as `/stats/overview`.
+
+```json
+{
+  "period": "week",
+  "from": "2019-03-11",
+  "to": "2019-03-17",
+  "previousFrom": "2019-03-04",
+  "previousTo": "2019-03-10",
+  "timeZone": "Asia/Tashkent",
+  "busyHours": [
+    {"weekday": 1, "appointments": [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]},
+    {"weekday": 2, "appointments": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}
+  ],
+  "firstResponse": {"medianSeconds": 83, "previousMedianSeconds": 90},
+  "funnel": {"wrote": 2, "offeredTime": null, "booked": 1, "came": 1, "conversionPercent": 50, "handedToMaster": 1}
+}
+```
+
+- `busyHours` (for the period `from..to`; only the first two rows are shown above, while every response always includes all 7 rows ordered from ISO weekday `1` = Monday to `7` = Sunday, each with 24 integer counts for local hours `0..23`): counts bookings whose status is not `cancelled` (`confirmed`, `done`, `no_show`, including upcoming ones) whose start lies inside `from..to` in `timeZone`, grouped by ISO weekday and local start hour (each booking is counted once, in its start hour).
+- `firstResponse` (`medianSeconds` for the period `from..to`, `previousMedianSeconds` for the previous period `previousFrom..previousTo`): median reply delay in seconds (rounded to whole seconds) across client turns that start in the period. A turn start is an inbound message whose immediately preceding message in the same conversation across all history (ordered by `(created_at, id)`, including messages before the period) is not inbound or does not exist. Its reply is the earliest outgoing message (by the bot or the master) in that conversation strictly after the turn start, even if sent after the period ends. Turns without a reply are skipped; when no answered turn starts in a period, the value is `null` (with the key present).
+- `funnel` (for the period `from..to`):
+  - `wrote`: conversations with at least one inbound client message in the period.
+  - `offeredTime`: always `null` (with the key present), because bot offers of times are not recorded yet.
+  - `booked`: of `wrote`, conversations whose client has at least one booking with status not `cancelled` (any source, bot or manual) created in `[first inbound message of that conversation in the period, end of the period)`.
+  - `came`: of `booked`, conversations with at least one visit among those qualifying bookings under the shared visit rule (`done`, or `confirmed` and already ended).
+  - `conversionPercent`: rounded percent of `booked` among `wrote` (`Math.round(booked * 100.0 / wrote)`), or `null` (with the key present) when `wrote` is `0`.
+  - `handedToMaster`: conversations where the master wrote a message in the period, counted independently of `wrote`.
+
+Known limits:
+
+- A client message that got no reply is not closed by the next client message, so the next message after a pause is not a new turn and its reply delay includes the whole gap.
+- Any outgoing message counts as a reply, including a template sent on the bot's own initiative.
+- A booking created after a period ends, when the client wrote in that period but not again in the next period before the booking was created, is counted in neither period (`booked` requires the booking to be created in the same period, after the client's first message in it).
