@@ -428,4 +428,4 @@ Known limits:
 
 - A client message that got no reply is not closed by the next client message, so the next message after a pause is not a new turn and its reply delay includes the whole gap.
 - Any outgoing message counts as a reply, including a template sent on the bot's own initiative.
-- A booking created right after a period ends for a conversation that started in the period is counted in neither period (`booked` requires the booking to be created in the same period, after the first message of it).
+- A booking created after a period ends, when the client wrote in that period but not again in the next period before the booking was created, is counted in neither period (`booked` requires the booking to be created in the same period, after the client's first message in it).
