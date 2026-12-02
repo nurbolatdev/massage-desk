@@ -6,6 +6,8 @@ import { sections } from "@/sections";
 
 vi.mock("@/lib/auth/roleContext", () => ({ useStaffRole: () => "admin" }));
 
+const overview = sections.find((s) => s.id === "overview");
+if (!overview) throw new Error("overview section is missing");
 const schedule = sections.find((s) => s.id === "schedule");
 if (!schedule) throw new Error("schedule section is missing");
 const clients = sections.find((s) => s.id === "clients");
@@ -20,6 +22,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.doUnmock("./overview/OverviewPage");
   vi.doUnmock("./schedule/SchedulePage");
   vi.doUnmock("./clients/ClientsPage");
   vi.doUnmock("./settings/SettingsPage");
@@ -59,5 +62,12 @@ describe("SectionPage", () => {
     const { SectionPage } = await import("./SectionPage");
     render(<SectionPage section={settings} />);
     expect(await screen.findByRole("heading", { name: "Настройки" })).not.toBeNull();
+  });
+
+  it("раздел overview грузит страницу обзора", async () => {
+    vi.doMock("./overview/OverviewPage", () => ({ OverviewPage: () => <h1>Обзор</h1> }));
+    const { SectionPage } = await import("./SectionPage");
+    render(<SectionPage section={overview} />);
+    expect(await screen.findByRole("heading", { name: "Обзор" })).not.toBeNull();
   });
 });
