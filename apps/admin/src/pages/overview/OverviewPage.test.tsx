@@ -202,7 +202,15 @@ describe("OverviewPage", () => {
       },
       activity: (request) => {
         const period = new URL(request.url).searchParams.get("period");
-        return jsonResponse(activityFixture({ period: period === "month" ? "month" : "week" }));
+        return jsonResponse(
+          activityFixture({
+            period: period === "month" ? "month" : "week",
+            firstResponse:
+              period === "month"
+                ? { medianSeconds: 95, previousMedianSeconds: 20 }
+                : { medianSeconds: 14, previousMedianSeconds: 20 },
+          }),
+        );
       },
     });
     renderOverview();
@@ -220,6 +228,10 @@ describe("OverviewPage", () => {
     expect(
       await screen.findByText("1 – 30 ноября 2026 · сравнение с прошлым месяцем"),
     ).not.toBeNull();
+    expect(requestUrls()).toContain("https://api.test/stats/activity?period=month");
+    expect(
+      screen.getAllByRole("definition").map((el) => el.textContent),
+    ).toContain(`2${NBSP}мин`);
   });
 
   it("handles an empty period, steps to the previous week and returns to the current week", async () => {
@@ -320,6 +332,29 @@ describe("OverviewPage", () => {
     expect(await screen.findByText("Записей")).not.toBeNull();
     expect(screen.queryByText(STATS_LOAD_FAILED)).toBeNull();
     expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1 }));
+  });
+
+  it("shows the error state when only the activity request fails and recovers after retry", async () => {
+    let activityAttempts = 0;
+    routeStats({
+      activity: () => {
+        activityAttempts += 1;
+        if (activityAttempts === 1) {
+          return jsonResponse({ message: "unavailable" }, 503);
+        }
+        return jsonResponse(activityFixture());
+      },
+    });
+    const { container } = renderOverview();
+
+    expect(await screen.findByText(STATS_LOAD_FAILED)).not.toBeNull();
+    expect(container.querySelector('[aria-busy="true"]')).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Повторить" }));
+
+    expect(await screen.findByText("Записей")).not.toBeNull();
+    expect(container.querySelectorAll("dt")).toHaveLength(5);
+    expect(screen.queryByText(STATS_LOAD_FAILED)).toBeNull();
   });
 
   it("moves focus to the heading after stepping to the previous period", async () => {

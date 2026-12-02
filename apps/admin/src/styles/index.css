@@ -171,9 +171,9 @@
   grid-auto-rows: var(--spacing-slot-day);
 }
 
-/* KPI row from the dashboard mockup: auto-fit cards of at least 190 px. */
+/* KPI row from the dashboard mockup: auto-fit cards of at least 190 px, never wider than a narrow screen. */
 @utility cols-kpi {
-  grid-template-columns: repeat(auto-fit, minmax(var(--spacing-kpi-min), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(var(--spacing-kpi-min), 100%), 1fr));
 }
 
 /* Break stripes from the schedule mockup. */
