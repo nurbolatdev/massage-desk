@@ -130,6 +130,8 @@
   --spacing-calendar-min: 760px;
   --spacing-calendar-basis: 640px;
   --spacing-panel-basis: 280px;
+  /* Dashboard mockup: KPI card minimum width (190 px), in rem so it grows with the system font. */
+  --spacing-kpi-min: 11.875rem;
 
   /* DESIGN.md section 5: radius scale. */
   --radius-*: initial;
@@ -167,6 +169,11 @@
 
 @utility rows-slot-day {
   grid-auto-rows: var(--spacing-slot-day);
+}
+
+/* KPI row from the dashboard mockup: auto-fit cards of at least 190 px. */
+@utility cols-kpi {
+  grid-template-columns: repeat(auto-fit, minmax(var(--spacing-kpi-min), 1fr));
 }
 
 /* Break stripes from the schedule mockup. */
