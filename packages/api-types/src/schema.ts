@@ -281,6 +281,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stats/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Busy hours, first response time and the conversation funnel for a week, month or quarter */
+        get: operations["getActivityStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/stats/overview": {
         parameters: {
             query?: never;
@@ -373,6 +390,36 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        ActivityStatsResponse: {
+            /** @description 7 rows, Monday to Sunday */
+            busyHours: components["schemas"]["BusyHoursResponse"][];
+            firstResponse: components["schemas"]["FirstResponseTimeResponse"];
+            /**
+             * Format: date
+             * @description first local day, inclusive
+             */
+            from: string;
+            funnel: components["schemas"]["ConversationFunnelResponse"];
+            /** @enum {string} */
+            period: "week" | "month" | "quarter";
+            /**
+             * Format: date
+             * @description first local day of the previous period, inclusive
+             */
+            previousFrom: string;
+            /**
+             * Format: date
+             * @description last local day of the previous period, inclusive
+             */
+            previousTo: string;
+            /** @description IANA time zone id */
+            timeZone: string;
+            /**
+             * Format: date
+             * @description last local day, inclusive
+             */
+            to: string;
+        };
         ApiProblem: {
             /** @description branch on this */
             code: components["schemas"]["ErrorCode"];
@@ -452,6 +499,15 @@ export interface components {
             /** @enum {string} */
             status: "confirmed" | "cancelled" | "no_show" | "done";
         };
+        BusyHoursResponse: {
+            /** @description 24 values: bookings that are not cancelled starting at local hour 0..23 */
+            appointments: number[];
+            /**
+             * Format: int32
+             * @description ISO day of week, 1 = Monday … 7 = Sunday
+             */
+            weekday: number;
+        };
         ClientListItem: {
             /**
              * Format: date-time
@@ -516,6 +572,38 @@ export interface components {
              * @description all clients
              */
             total: number;
+        };
+        ConversationFunnelResponse: {
+            /**
+             * Format: int64
+             * @description of them, with a booking that is not cancelled created after their first message in the period
+             */
+            booked: number;
+            /**
+             * Format: int64
+             * @description of them, with a visit among those bookings
+             */
+            came: number;
+            /**
+             * Format: int32
+             * @description rounded percent of booked among wrote; null when nobody wrote
+             */
+            conversionPercent: number | null;
+            /**
+             * Format: int64
+             * @description conversations where the master wrote in the period
+             */
+            handedToMaster: number;
+            /**
+             * Format: int64
+             * @description not recorded yet; always null
+             */
+            offeredTime: number | null;
+            /**
+             * Format: int64
+             * @description conversations with a client message in the period
+             */
+            wrote: number;
         };
         CreateAppointmentRequest: {
             /**
@@ -586,6 +674,18 @@ export interface components {
          * @enum {string}
          */
         ErrorCode: "APPOINTMENT_CONFLICT" | "APPOINTMENT_NOT_FOUND" | "CLIENT_NOT_FOUND" | "IDEMPOTENCY_KEY_REUSED" | "INVALID_HOURS" | "INVALID_PHONE" | "INVALID_REQUEST" | "INVALID_TIME_OFF" | "NOT_CONFIRMED" | "NOT_STARTED" | "OUTSIDE_SCHEDULE" | "PHONE_TAKEN" | "SERVICE_NOT_FOUND" | "TIME_OFF_NOT_FOUND" | "TIME_TAKEN" | "UNKNOWN_TIME_ZONE";
+        FirstResponseTimeResponse: {
+            /**
+             * Format: int64
+             * @description median seconds from a client message that starts a turn to the next outgoing message, in the period; null without data
+             */
+            medianSeconds: number | null;
+            /**
+             * Format: int64
+             * @description the same for the previous period
+             */
+            previousMedianSeconds: number | null;
+        };
         OverviewStatsResponse: {
             current: components["schemas"]["PeriodTotalsResponse"];
             days: components["schemas"]["DailyBookingsResponse"][];
@@ -1630,6 +1730,40 @@ export interface operations {
             };
             /** @description service not found, or inactive and excludeAppointmentId is not a confirmed appointment of that service */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    getActivityStats: {
+        parameters: {
+            query?: {
+                /** @description week (Monday to Sunday), month or quarter; calendar periods in the master's time zone */
+                period?: "week" | "month" | "quarter";
+                /** @description any local day inside the period, YYYY-MM-DD; today in the master's time zone when missing */
+                date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description busy hours and funnel of the period, first response time of the period and the period before */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityStatsResponse"];
+                };
+            };
+            /** @description invalid period or date */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
