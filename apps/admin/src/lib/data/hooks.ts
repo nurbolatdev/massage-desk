@@ -38,6 +38,7 @@ import {
 } from "./schedule";
 import { saveService, type ServiceSave, upsertService } from "./serviceForm";
 import { fetchServices, type Service } from "./services";
+import { fetchActivityStats, fetchOverviewStats, type StatsPeriod } from "./stats";
 import { saveWorkingHours } from "./workingHours";
 
 const SETTINGS_STALE_TIME = 5 * 60 * 1000;
@@ -236,6 +237,22 @@ export function useClientStats(id: string) {
   return useQuery({
     queryKey: queryKeys.clients.stats(id),
     queryFn: () => fetchClientStats(api, id),
+  });
+}
+
+/** `date` undefined = the current period in the master's time zone (resolved by the server). */
+export function useOverviewStats(period: StatsPeriod, date?: string) {
+  return useQuery({
+    queryKey: queryKeys.stats.overview(period, date),
+    queryFn: () => fetchOverviewStats(api, period, date),
+  });
+}
+
+/** `date` undefined = the current period in the master's time zone (resolved by the server). */
+export function useActivityStats(period: StatsPeriod, date?: string) {
+  return useQuery({
+    queryKey: queryKeys.stats.activity(period, date),
+    queryFn: () => fetchActivityStats(api, period, date),
   });
 }
 
