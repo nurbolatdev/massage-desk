@@ -65,3 +65,29 @@ export function plural(n: number, one: string, few: string, many: string): strin
   if (mod10 >= 2 && mod10 <= 4) return few;
   return many;
 }
+
+/** "14 сек", "2 мин", "3 ч" for a duration in seconds. */
+export function formatResponseTime(seconds: number): string {
+  const s = Math.round(seconds);
+  if (s < 60) return `${s}${NBSP}сек`;
+  const m = Math.round(s / 60);
+  if (m < 60) return `${m}${NBSP}мин`;
+  const h = Math.round(s / 3600);
+  return `${h}${NBSP}ч`;
+}
+
+/**
+ * Inclusive date range for YYYY-MM-DD bounds:
+ * "2 – 8 ноября 2026", "26 октября – 1 ноября 2026", "29 декабря 2025 – 4 января 2026".
+ */
+export function formatPeriodRange(from: string, to: string): string {
+  const fromYear = from.slice(0, 4);
+  const toYear = to.slice(0, 4);
+  if (from.slice(0, 7) === to.slice(0, 7)) {
+    return `${Number(from.slice(8))} – ${formatDayMonth(to)} ${toYear}`;
+  }
+  if (fromYear === toYear) {
+    return `${formatDayMonth(from)} – ${formatDayMonth(to)} ${toYear}`;
+  }
+  return `${formatDayMonth(from)} ${fromYear} – ${formatDayMonth(to)} ${toYear}`;
+}

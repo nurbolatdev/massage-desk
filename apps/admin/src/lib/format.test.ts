@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
 
-import { formatDayMonth, formatDayMonthAbbr, formatDayMonthShort, formatDayMonthYear, formatTime, formatWeekdayDayMonth, plural } from "./format";
+import {
+  NBSP,
+  formatDayMonth,
+  formatDayMonthAbbr,
+  formatDayMonthShort,
+  formatDayMonthYear,
+  formatPeriodRange,
+  formatResponseTime,
+  formatTime,
+  formatWeekdayDayMonth,
+  plural,
+} from "./format";
 
 const TZ = "Asia/Tashkent";
 
@@ -25,5 +36,34 @@ describe("plural", () => {
   it("picks the Russian form", () => {
     const form = (n: number) => plural(n, "запись", "записи", "записей");
     expect([1, 3, 5, 11, 21].map(form)).toEqual(["запись", "записи", "записей", "записей", "запись"]);
+  });
+});
+
+describe("formatResponseTime", () => {
+  it.each([
+    [0, `0${NBSP}сек`],
+    [14, `14${NBSP}сек`],
+    [59, `59${NBSP}сек`],
+    [60, `1${NBSP}мин`],
+    [89, `1${NBSP}мин`],
+    [90, `2${NBSP}мин`],
+    [3569, `59${NBSP}мин`],
+    [3570, `1${NBSP}ч`],
+    [5400, `2${NBSP}ч`],
+    [90000, `25${NBSP}ч`],
+  ])("formats %i seconds as %s", (seconds, expected) => {
+    expect(formatResponseTime(seconds)).toBe(expected);
+  });
+});
+
+describe("formatPeriodRange", () => {
+  it.each([
+    ["2026-10-26", "2026-11-01", "26 октября – 1 ноября 2026"],
+    ["2026-11-02", "2026-11-08", "2 – 8 ноября 2026"],
+    ["2026-11-01", "2026-11-30", "1 – 30 ноября 2026"],
+    ["2026-10-01", "2026-12-31", "1 октября – 31 декабря 2026"],
+    ["2025-12-29", "2026-01-04", "29 декабря 2025 – 4 января 2026"],
+  ])("formats %s..%s as %s", (from, to, expected) => {
+    expect(formatPeriodRange(from, to)).toBe(expected);
   });
 });
