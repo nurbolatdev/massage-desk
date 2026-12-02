@@ -8,9 +8,9 @@ const TONE: Record<KpiTone, string> = {
   neutral: "text-muted",
 };
 
-/** Digit groups may wrap between each other; the sign stays with the last group. */
+/** The number stays whole; only the currency sign may wrap to the next line. */
 function wrappableValue(value: string): string {
-  return value.replace(/(?<=\d)\u00a0(?=\d)/g, " ");
+  return value.replace(/\u00a0(?=₸)/, " ");
 }
 
 const SKELETON_CARDS = [0, 1, 2, 3, 4] as const;

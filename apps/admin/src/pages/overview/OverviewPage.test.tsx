@@ -157,7 +157,7 @@ describe("OverviewPage", () => {
     expect(definitions).toEqual([
       "36",
       "+5 к прошлой неделе",
-      `323 000${NBSP}₸`,
+      `323${NBSP}000 ₸`,
       "+12%",
       "83%",
       "цель ≥ 70% — выполнено",

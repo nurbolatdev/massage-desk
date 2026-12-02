@@ -11,7 +11,7 @@ afterEach(cleanup);
 
 const MOCKUP_ITEMS: readonly Kpi[] = [
   { label: "Записей", value: "36", note: "+5 к прошлой неделе", tone: "good" },
-  { label: "Доход", value: `323 000${NBSP}₸`, note: "+12%", tone: "good" },
+  { label: "Доход", value: `323${NBSP}000${NBSP}₸`, note: "+12%", tone: "good" },
   { label: "Записал бот", value: "83%", note: "цель ≥ 70% — выполнено", tone: "good" },
   {
     label: "Первый ответ",
@@ -33,7 +33,7 @@ describe("KpiCards", () => {
     expect(definitions).toEqual([
       "36",
       "+5 к прошлой неделе",
-      `323 000${NBSP}₸`,
+      `323${NBSP}000 ₸`,
       "+12%",
       "83%",
       "цель ≥ 70% — выполнено",
@@ -60,7 +60,7 @@ describe("KpiCards", () => {
     expect(screen.getAllByRole("definition")).toHaveLength(2);
   });
 
-  it("keeps the sign with the last digit group and lets groups wrap", () => {
+  it("keeps the number whole and lets only the sign wrap", () => {
     const { container } = render(
       <KpiCards
         items={[
@@ -72,7 +72,7 @@ describe("KpiCards", () => {
     );
 
     const values = Array.from(container.querySelectorAll("dd"), (el) => el.textContent);
-    expect(values).toEqual([`12 500 000${NBSP}₸`, "83%", `14${NBSP}сек`]);
+    expect(values).toEqual([`12${NBSP}500${NBSP}000 ₸`, "83%", `14${NBSP}сек`]);
   });
 
   it("renders no second dd when note is null", () => {
@@ -91,7 +91,7 @@ describe("KpiCards", () => {
         items={[
           { label: "Записей", value: "36", note: "+5 к прошлой неделе", tone: "good" },
           { label: "Не пришли", value: "2", note: "6% записей", tone: "attention" },
-          { label: "Доход", value: `100 000${NBSP}₸`, note: "столько же", tone: "neutral" },
+          { label: "Доход", value: `100${NBSP}000${NBSP}₸`, note: "столько же", tone: "neutral" },
         ]}
       />,
     );
