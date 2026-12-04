@@ -970,6 +970,13 @@ Split into six pull requests: overview statistics in the API, busy hours and con
 
 - **Branch:** `feature/admin-report-activity`
 - **Pull request:** `feat(admin): busy hours and funnel`
+- **Commits:**
+  1. `feat(admin): busy hours and funnel data`
+  1. `feat(admin): theme sizes and share bar variants for activity reports`
+  1. `feat(admin): busy hours heatmap`
+  1. `feat(admin): conversation funnel`
+  1. `feat(admin): busy hours and funnel on the overview page`
+  1. `docs(admin): busy hours and funnel`
 
 **Pull request 6 of 6**
 

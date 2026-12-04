@@ -1,7 +1,7 @@
 import { addDays } from "@massage-desk/shared";
 import { cloneElement, type ReactElement } from "react";
 
-import type { DailyBookings, ServiceRevenueItem } from "@/lib/data/reports";
+import type { BusyHours, DailyBookings, Funnel, ServiceRevenueItem } from "@/lib/data/reports";
 
 /** Every date from `from` to `to` inclusive, as `YYYY-MM-DD`. */
 export function dateRange(from: string, to: string): string[] {
@@ -54,3 +54,28 @@ export function withFixedChartSize<T extends object>(actual: T): T {
     }) => cloneElement(children, { width: 560, height: 200 }),
   };
 }
+
+/** Busy hours from the dashboard mockup (weekdays Monday to Sunday, hours 9..18); other hours are empty. */
+const MOCKUP_HEAT = [
+  [1, 3, 3, 2, 0, 1, 2, 2, 3, 2],
+  [2, 3, 2, 1, 0, 1, 1, 2, 3, 3],
+  [1, 2, 3, 2, 0, 2, 2, 1, 2, 2],
+  [1, 2, 2, 1, 0, 1, 1, 1, 3, 2],
+  [0, 1, 1, 0, 0, 0, 0, 1, 1, 1],
+  [2, 3, 3, 2, 1, 1, 0, 0, 0, 0],
+  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+];
+
+export const MOCKUP_BUSY_HOURS: BusyHours[] = MOCKUP_HEAT.map((counts, index) => ({
+  weekday: index + 1,
+  appointments: Array.from({ length: 24 }, (_, hour) => counts[hour - 9] ?? 0),
+}));
+
+export const MOCKUP_FUNNEL: Funnel = {
+  wrote: 58,
+  offeredTime: null,
+  booked: 36,
+  came: 34,
+  conversionPercent: 62,
+  handedToMaster: 5,
+};

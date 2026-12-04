@@ -66,6 +66,36 @@ describe("ShareBar", () => {
     expect(rects?.[1]?.classList.contains("fill-primary-mid")).toBe(true);
   });
 
+  it("defaults to the small size and the primary-mid tone", () => {
+    const { container } = render(<ShareBar share={50} />);
+    const svg = container.querySelector("svg");
+    expect(svg?.getAttribute("class")).toContain("h-12");
+    const rects = container.querySelectorAll("svg rect");
+    expect(rects[0]?.getAttribute("rx")).toBe("6");
+    expect(rects[1]?.getAttribute("rx")).toBe("6");
+    expect(rects[1]?.classList.contains("fill-primary-mid")).toBe(true);
+  });
+
+  it("uses the tall bar and larger radius for size l", () => {
+    const { container } = render(<ShareBar share={50} size="l" />);
+    expect(container.querySelector("svg")?.getAttribute("class")).toContain("h-28");
+    const rects = container.querySelectorAll("svg rect");
+    expect(rects[0]?.getAttribute("rx")).toBe("8");
+    expect(rects[1]?.getAttribute("rx")).toBe("8");
+  });
+
+  it("paints the bar in the given tone", () => {
+    const { container } = render(<ShareBar share={81} tone="brand-mid" />);
+    const rects = container.querySelectorAll("svg rect");
+    expect(rects[1]?.classList.contains("fill-brand-mid")).toBe(true);
+    expect(rects[1]?.getAttribute("width")).toBe("81%");
+  });
+
+  it("renders only the track for size l with share 0", () => {
+    const { container } = render(<ShareBar share={0} size="l" />);
+    expect(container.querySelectorAll("svg rect")).toHaveLength(1);
+  });
+
   it.each([0, -5])("renders only the track rect when share is %i", (share) => {
     const { container } = render(<ShareBar share={share} />);
     const rects = container.querySelectorAll("svg rect");

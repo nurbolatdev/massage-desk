@@ -26,16 +26,20 @@ export function ReportCard({
   );
 }
 
-/** Loading frames for the two report cards; decorative, the page already announces loading once. */
+/** Loading frames for the two rows of report cards; decorative, the page already announces loading once. */
 export function ReportsSkeleton() {
   return (
-    <div aria-hidden="true" className="grid cols-chart gap-16">
-      {[0, 1].map((index) => (
-        <div key={index} className={CARD_CLASS}>
-          <div className="h-16 w-2/5 rounded-6 bg-segment-bg" />
-          <div className="h-chart rounded-8 bg-segment-bg" />
+    <>
+      {[0, 1].map((row) => (
+        <div key={row} aria-hidden="true" className="grid cols-chart gap-16">
+          {[0, 1].map((index) => (
+            <div key={index} className={CARD_CLASS}>
+              <div className="h-16 w-2/5 rounded-6 bg-segment-bg" />
+              <div className="h-chart rounded-8 bg-segment-bg" />
+            </div>
+          ))}
         </div>
       ))}
-    </div>
+    </>
   );
 }
