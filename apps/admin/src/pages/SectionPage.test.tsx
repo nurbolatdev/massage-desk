@@ -6,6 +6,8 @@ import { sections } from "@/sections";
 
 vi.mock("@/lib/auth/roleContext", () => ({ useStaffRole: () => "admin" }));
 
+const overview = sections.find((s) => s.id === "overview");
+if (!overview) throw new Error("overview section is missing");
 const schedule = sections.find((s) => s.id === "schedule");
 if (!schedule) throw new Error("schedule section is missing");
 const clients = sections.find((s) => s.id === "clients");
@@ -20,6 +22,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.doUnmock("./overview/OverviewPage");
   vi.doUnmock("./schedule/SchedulePage");
   vi.doUnmock("./clients/ClientsPage");
   vi.doUnmock("./settings/SettingsPage");
@@ -28,11 +31,12 @@ afterEach(() => {
 
 describe("SectionPage", () => {
   it("shows the skeleton first and then the loaded page", async () => {
-    vi.doMock("./schedule/SchedulePage", () => ({ SchedulePage: () => <h1>Расписание</h1> }));
+    vi.doMock("./schedule/SchedulePage", () => ({ SchedulePage: () => <h1>Schedule page stub</h1> }));
     const { SectionPage } = await import("./SectionPage");
     const { container } = render(<SectionPage section={schedule} />);
     expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
-    expect(await screen.findByRole("heading", { name: "Расписание" })).not.toBeNull();
+    expect(await screen.findByRole("heading", { name: "Schedule page stub" })).not.toBeNull();
+    expect(screen.queryByText("Раздел появится позже")).toBeNull();
   });
 
   it("shows a Russian message with a reload button when the page chunk fails", async () => {
@@ -48,16 +52,26 @@ describe("SectionPage", () => {
   });
 
   it("раздел clients грузит страницу клиентов", async () => {
-    vi.doMock("./clients/ClientsPage", () => ({ ClientsPage: () => <h1>Клиенты</h1> }));
+    vi.doMock("./clients/ClientsPage", () => ({ ClientsPage: () => <h1>Clients page stub</h1> }));
     const { SectionPage } = await import("./SectionPage");
     render(<SectionPage section={clients} />);
-    expect(await screen.findByRole("heading", { name: "Клиенты" })).not.toBeNull();
+    expect(await screen.findByRole("heading", { name: "Clients page stub" })).not.toBeNull();
+    expect(screen.queryByText("Раздел появится позже")).toBeNull();
   });
 
   it("раздел settings грузит страницу настроек", async () => {
-    vi.doMock("./settings/SettingsPage", () => ({ SettingsPage: () => <h1>Настройки</h1> }));
+    vi.doMock("./settings/SettingsPage", () => ({ SettingsPage: () => <h1>Settings page stub</h1> }));
     const { SectionPage } = await import("./SectionPage");
     render(<SectionPage section={settings} />);
-    expect(await screen.findByRole("heading", { name: "Настройки" })).not.toBeNull();
+    expect(await screen.findByRole("heading", { name: "Settings page stub" })).not.toBeNull();
+    expect(screen.queryByText("Раздел появится позже")).toBeNull();
+  });
+
+  it("раздел overview грузит страницу обзора", async () => {
+    vi.doMock("./overview/OverviewPage", () => ({ OverviewPage: () => <h1>Overview page stub</h1> }));
+    const { SectionPage } = await import("./SectionPage");
+    render(<SectionPage section={overview} />);
+    expect(await screen.findByRole("heading", { name: "Overview page stub" })).not.toBeNull();
+    expect(screen.queryByText("Раздел появится позже")).toBeNull();
   });
 });
