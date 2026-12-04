@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
+import { addDays } from "@massage-desk/shared";
 import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cloneElement, type ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createApi, unwrap } from "@/lib/api/client";
@@ -29,11 +31,53 @@ vi.mock("@/lib/api", () => ({
   unwrap,
 }));
 
+vi.mock("recharts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("recharts")>();
+  return {
+    ...actual,
+    ResponsiveContainer: ({
+      children,
+    }: {
+      children: ReactElement<{ width?: number; height?: number }>;
+    }) => cloneElement(children, { width: 560, height: 200 }),
+  };
+});
+
 function jsonResponse(payload: unknown, status = 200): Response {
   return new Response(JSON.stringify(payload), {
     status,
     headers: { "Content-Type": "application/json" },
   });
+}
+
+const MOCKUP_DAYS: OverviewStats["days"] = [
+  { day: "2026-10-26", bot: 7, manual: 1 },
+  { day: "2026-10-27", bot: 6, manual: 1 },
+  { day: "2026-10-28", bot: 6, manual: 1 },
+  { day: "2026-10-29", bot: 5, manual: 2 },
+  { day: "2026-10-30", bot: 2, manual: 0 },
+  { day: "2026-10-31", bot: 4, manual: 1 },
+  { day: "2026-11-01", bot: 0, manual: 0 },
+];
+
+const MOCKUP_SERVICES: OverviewStats["services"] = [
+  { serviceId: "svc-1", name: "Общий массаж", durationMin: 90, appointments: 14, revenue: 168000 },
+  { serviceId: "svc-2", name: "Массаж спины", durationMin: 60, appointments: 15, revenue: 120000 },
+  {
+    serviceId: "svc-3",
+    name: "Шейно-воротниковая",
+    durationMin: 30,
+    appointments: 7,
+    revenue: 35000,
+  },
+];
+
+function monthDays(): OverviewStats["days"] {
+  const days: OverviewStats["days"] = [];
+  for (let day = "2026-11-01"; day <= "2026-11-30"; day = addDays(day, 1)) {
+    days.push({ day, bot: 1, manual: 0 });
+  }
+  return days;
 }
 
 function overviewFixture(over: Partial<OverviewStats> = {}): OverviewStats {
@@ -64,12 +108,12 @@ function overviewFixture(over: Partial<OverviewStats> = {}): OverviewStats {
       visits: 30,
       revenue: 288400,
     },
-    days: [],
-    services: [],
+    days: MOCKUP_DAYS,
+    services: MOCKUP_SERVICES,
     repeatClients: {
-      clients: 28,
-      repeatClients: 19,
-      percent: 68,
+      clients: 34,
+      repeatClients: 25,
+      percent: 74,
     },
     ...over,
   };
@@ -173,6 +217,22 @@ describe("OverviewPage", () => {
       "https://api.test/stats/activity?period=week",
     ]);
     expect(screen.queryByRole("button", { name: /CSV/i })).toBeNull();
+
+    const kpiList = container.querySelector("dl");
+    const bookingsRegion = screen.getByRole("region", { name: "Записи по дням" });
+    const servicesRegion = screen.getByRole("region", { name: "Доход по услугам" });
+    expect(kpiList).not.toBeNull();
+    expect(
+      kpiList!.compareDocumentPosition(bookingsRegion) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      kpiList!.compareDocumentPosition(servicesRegion) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(within(servicesRegion).getByText("Повторные клиенты")).not.toBeNull();
+    expect(within(servicesRegion).getByText("74%")).not.toBeNull();
+
+    const table = within(bookingsRegion).getByRole("table", { name: "Записи по дням" });
+    expect(table.querySelectorAll("tbody tr")).toHaveLength(7);
   });
 
   it("shows the busy skeleton before responses resolve", () => {
@@ -180,7 +240,9 @@ describe("OverviewPage", () => {
     const { container } = renderOverview();
 
     expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
-    expect(screen.getByText("Загрузка…")).not.toBeNull();
+    expect(screen.getAllByText("Загрузка…")).toHaveLength(1);
+    expect(screen.getAllByTestId("report-skeleton")).toHaveLength(2);
+    expect(screen.queryByRole("region", { name: "Записи по дням" })).toBeNull();
   });
 
   it("switches to month and updates aria-pressed", async () => {
@@ -195,6 +257,7 @@ describe("OverviewPage", () => {
               to: "2026-11-30",
               previousFrom: "2026-10-01",
               previousTo: "2026-10-31",
+              days: monthDays(),
             }),
           );
         }
@@ -232,6 +295,7 @@ describe("OverviewPage", () => {
     expect(
       screen.getAllByRole("definition").map((el) => el.textContent),
     ).toContain(`2${NBSP}мин`);
+    expect(screen.getByRole("region", { name: "Записи по неделям" })).not.toBeNull();
   });
 
   it("handles an empty period, steps to the previous week and returns to the current week", async () => {
@@ -263,6 +327,8 @@ describe("OverviewPage", () => {
 
     expect(await screen.findByText(EMPTY_PERIOD_TITLE)).not.toBeNull();
     expect(screen.getByText(EMPTY_PERIOD_TEXT)).not.toBeNull();
+    expect(screen.queryByRole("region", { name: "Записи по дням" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Доход по услугам" })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Прошлая неделя" }));
 
@@ -326,6 +392,8 @@ describe("OverviewPage", () => {
 
     expect(await screen.findByText(STATS_LOAD_FAILED)).not.toBeNull();
     expect(screen.getByText("Сервер ответил с ошибкой. Код: 503.")).not.toBeNull();
+    expect(screen.queryByRole("region", { name: "Записи по дням" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Доход по услугам" })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Повторить" }));
 
@@ -402,6 +470,8 @@ describe("OverviewPage", () => {
 
     expect(screen.getByText(STATS_OFFLINE_TITLE)).not.toBeNull();
     expect(screen.getByText(STATS_OFFLINE_TEXT)).not.toBeNull();
+    expect(screen.queryByRole("region", { name: "Записи по дням" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Доход по услугам" })).toBeNull();
     expect(respond).not.toHaveBeenCalled();
   });
 });
