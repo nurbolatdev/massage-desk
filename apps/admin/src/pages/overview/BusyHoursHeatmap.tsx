@@ -39,7 +39,7 @@ export function BusyHoursHeatmap({
       <div className="overflow-x-auto">
         <div
           aria-hidden="true"
-          className="flex min-w-heatmap flex-col gap-4 text-label text-muted"
+          className="flex min-w-heatmap-min flex-col gap-4 text-label text-muted"
         >
           <div className="flex gap-4">
             <span className="w-32 shrink-0" />
@@ -54,7 +54,7 @@ export function BusyHoursHeatmap({
           </div>
           {map.rows.map((row) => (
             <div key={row.weekday} className="flex gap-4">
-              <span className="flex w-32 shrink-0 items-center">
+              <span className="flex w-32 shrink-0 items-center justify-center">
                 {row.label}
               </span>
               {row.cells.map((cell) => (

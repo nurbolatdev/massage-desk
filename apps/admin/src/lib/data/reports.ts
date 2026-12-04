@@ -159,7 +159,7 @@ function joinRanges(ranges: readonly string[]): string {
 export function peakHint(busyHours: readonly BusyHours[]): string {
   const totals = hourTotals(busyHours);
   const max = Math.max(...totals);
-  if (max === 0) return "Пик — нет данных.";
+  if (max === 0) return `Пик — ${NO_DATA}.`;
 
   const ranges: Array<{ first: number; last: number; sum: number }> = [];
   totals.forEach((total, hour) => {
@@ -234,7 +234,7 @@ export function funnelRows(funnel: Funnel): FunnelRow[] {
 }
 
 export function conversionText(percent: number | null): string {
-  return percent === null ? "Конверсия: нет данных" : `Конверсия ${percent}%`;
+  return percent === null ? `Конверсия: ${NO_DATA}` : `Конверсия ${percent}%`;
 }
 
 export function handedText(count: number): string {

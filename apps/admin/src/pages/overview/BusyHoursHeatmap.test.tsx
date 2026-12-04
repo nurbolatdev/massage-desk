@@ -12,7 +12,7 @@ afterEach(cleanup);
 function renderHeatmap(busyHours: readonly BusyHours[]) {
   render(<BusyHoursHeatmap busyHours={busyHours} />);
   const region = screen.getByRole("region", { name: "Загруженность по часам" });
-  const grid = region.querySelector('div[aria-hidden="true"].min-w-heatmap');
+  const grid = region.querySelector('div[aria-hidden="true"].min-w-heatmap-min');
   if (!grid) throw new Error("heatmap grid not found");
   const rows = Array.from(grid.children) as HTMLElement[];
   return {

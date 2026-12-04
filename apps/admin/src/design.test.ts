@@ -43,6 +43,29 @@ const TOKEN_RULES: ReadonlyArray<readonly [RegExp, string]> = [
   [/(?<![\w-])aspect-[\w(][^\s"'`]*/, "aspect ratio utility (no aspect token)"],
 ];
 
+// Named sizes (h-heat-cell, min-w-heatmap-min) only work when @theme defines --spacing-<name>.
+const NAMED_UTILITY =
+  /(?<![\w-])(?:min-|max-)?(?:w|h|size|basis)-([a-z][a-z-]*)(?![\w./-]|\()/g;
+const BUILT_IN_SIZES = new Set([
+  "full", "screen", "auto", "fit", "min", "max", "svw", "lvw", "dvw", "svh", "lvh", "dvh", "lh", "none",
+]);
+
+function themeSpacingNames(): Set<string> {
+  const css = readFileSync(join(SRC, "styles", "index.css"), "utf8");
+  return new Set(Array.from(css.matchAll(/--spacing-([\w-]+):/g), (m) => m[1] ?? ""));
+}
+
+function undefinedSizes(file: string, text: string, defined: Set<string>): string[] {
+  const found: string[] = [];
+  for (const match of text.matchAll(NAMED_UTILITY)) {
+    const name = match[1] ?? "";
+    if (!BUILT_IN_SIZES.has(name) && !defined.has(name)) {
+      found.push(`${file}: size ${match[0]} has no --spacing-${name} in @theme`);
+    }
+  }
+  return found;
+}
+
 function sourceFiles(): string[] {
   return readdirSync(SRC, { recursive: true, encoding: "utf8" })
     .filter((f) => /\.(ts|tsx)$/.test(f) && !/\.test\.ts$/.test(f))
@@ -78,6 +101,24 @@ describe("design guard", () => {
       violations(file, readFileSync(file, "utf8")),
     );
     expect(all).toEqual([]);
+  });
+
+  it("named sizes in source exist in @theme", () => {
+    const defined = themeSpacingNames();
+    const all = readdirSync(SRC, { recursive: true, encoding: "utf8" })
+      .filter((f) => /\.(ts|tsx)$/.test(f) && f !== "design.test.ts")
+      .flatMap((f) => undefinedSizes(f, readFileSync(join(SRC, f), "utf8"), defined));
+    expect(all).toEqual([]);
+  });
+
+  it("detects a named size missing from @theme", () => {
+    const defined = new Set(["heatmap-min", "heat-cell"]);
+    expect(undefinedSizes("x", 'className="min-w-heatmap h-heat-cell"', defined)).toEqual([
+      "x: size min-w-heatmap has no --spacing-heatmap in @theme",
+    ]);
+    expect(
+      undefinedSizes("x", 'className="min-w-heatmap-min h-heat-cell w-full max-w-full"', defined),
+    ).toEqual([]);
   });
 
   it("detects raw values", () => {
