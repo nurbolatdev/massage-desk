@@ -135,6 +135,11 @@
   /* Dashboard mockup: report card minimum width (380 px) and chart area (200 px), in rem so they grow with the system font. */
   --spacing-chart-min: 23.75rem;
   --spacing-chart: 12.5rem;
+  /* Dashboard mockup: heatmap minimum width (340 px) and cell height (26 px), funnel label (170 px) and value (52 px) columns, in rem so they grow with the system font. */
+  --spacing-heatmap-min: 21.25rem;
+  --spacing-heat-cell: 1.625rem;
+  --spacing-funnel-label: 10.625rem;
+  --spacing-funnel-value: 3.25rem;
 
   /* DESIGN.md section 5: radius scale. */
   --radius-*: initial;
@@ -182,6 +187,11 @@
 /* Report cards from the dashboard mockup: auto-fit cards of at least 380 px, never wider than a narrow screen. */
 @utility cols-chart {
   grid-template-columns: repeat(auto-fit, minmax(min(var(--spacing-chart-min), 100%), 1fr));
+}
+
+/* Funnel rows from the dashboard mockup: label, bar, value; the value column fits «нет данных» so every bar keeps the same track. */
+@utility cols-funnel {
+  grid-template-columns: minmax(0, var(--spacing-funnel-label)) minmax(0, 1fr) minmax(var(--spacing-funnel-value), max-content);
 }
 
 /* Break stripes from the schedule mockup. */

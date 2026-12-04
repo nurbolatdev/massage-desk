@@ -16,6 +16,9 @@ export const CHART_MARGIN = { top: 20, right: 0, bottom: 0, left: 0 } as const;
 /** Corner radius of a share bar (radius-6). */
 export const SHARE_BAR_RADIUS = 6;
 
+/** Corner radius of a funnel bar (radius-8). */
+export const FUNNEL_BAR_RADIUS = 8;
+
 /** Height of the X axis in rem (spacing-32), so the tick labels keep their room when the system font grows. */
 const X_AXIS_HEIGHT_REM = 2;
 

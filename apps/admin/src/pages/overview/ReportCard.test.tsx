@@ -30,11 +30,14 @@ describe("ReportCard", () => {
 });
 
 describe("ReportsSkeleton", () => {
-  it("is hidden from assistive tech, has two frames and no text", () => {
+  it("is hidden from assistive tech, has two rows of two frames and no text", () => {
     const { container } = render(<ReportsSkeleton />);
-    const root = container.firstElementChild;
-    expect(root?.getAttribute("aria-hidden")).toBe("true");
-    expect(root?.children).toHaveLength(2);
-    expect(root?.textContent).toBe("");
+    expect(container.children).toHaveLength(2);
+    for (const row of Array.from(container.children)) {
+      expect(row.getAttribute("aria-hidden")).toBe("true");
+      expect(row.classList.contains("cols-chart")).toBe(true);
+      expect(row.children).toHaveLength(2);
+      expect(row.textContent).toBe("");
+    }
   });
 });
