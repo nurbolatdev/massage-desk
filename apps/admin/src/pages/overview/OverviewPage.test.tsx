@@ -16,7 +16,13 @@ import { NO_DATA, type ActivityStats, type OverviewStats } from "@/lib/data/stat
 import { NBSP } from "@/lib/format";
 
 import { OverviewPage } from "./OverviewPage";
-import { MOCKUP_SERVICES, WEEK_DAYS, dateRange } from "./testData";
+import {
+  MOCKUP_BUSY_HOURS,
+  MOCKUP_FUNNEL,
+  MOCKUP_SERVICES,
+  WEEK_DAYS,
+  dateRange,
+} from "./testData";
 
 const respond = vi.hoisted(() => vi.fn<(r: Request) => Promise<Response>>());
 
@@ -96,15 +102,8 @@ function activityFixture(over: Partial<ActivityStats> = {}): ActivityStats {
       medianSeconds: 14,
       previousMedianSeconds: 20,
     },
-    busyHours: [],
-    funnel: {
-      wrote: 58,
-      offeredTime: null,
-      booked: 36,
-      came: 34,
-      handedToMaster: 5,
-      conversionPercent: 62,
-    },
+    busyHours: MOCKUP_BUSY_HOURS,
+    funnel: MOCKUP_FUNNEL,
     ...over,
   };
 }
@@ -198,6 +197,20 @@ describe("OverviewPage", () => {
 
     const table = within(bookingsRegion).getByRole("table", { name: "Записи по дням" });
     expect(table.querySelectorAll("tbody tr")).toHaveLength(7);
+
+    const heatRegion = screen.getByRole("region", { name: "Загруженность по часам" });
+    const funnelRegion = screen.getByRole("region", { name: "От сообщения до записи" });
+    expect(
+      servicesRegion.compareDocumentPosition(heatRegion) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      servicesRegion.compareDocumentPosition(funnelRegion) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.getByText("Конверсия 62%")).not.toBeNull();
+    expect(screen.getByText("Передано мастеру: 5")).not.toBeNull();
+    expect(screen.getByText("Пик — 10:00–12:00 и 17:00–18:00.")).not.toBeNull();
+    const heatTable = within(heatRegion).getByRole("table", { name: "Загруженность по часам" });
+    expect(heatTable.querySelectorAll("tbody tr")).toHaveLength(7);
   });
 
   it("shows the busy skeleton before responses resolve", () => {
@@ -206,8 +219,35 @@ describe("OverviewPage", () => {
 
     expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
     expect(screen.getAllByText("Загрузка…")).toHaveLength(1);
-    expect(container.querySelector('[aria-hidden="true"].cols-chart')?.children).toHaveLength(2);
+    const rows = container.querySelectorAll('[aria-hidden="true"].cols-chart');
+    expect(rows).toHaveLength(2);
+    for (const row of Array.from(rows)) expect(row.children).toHaveLength(2);
     expect(screen.queryByRole("region", { name: "Записи по дням" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Загруженность по часам" })).toBeNull();
+  });
+
+  it("shows no-data funnel and empty heatmap when nobody wrote", async () => {
+    routeStats({
+      activity: () =>
+        jsonResponse(
+          activityFixture({
+            busyHours: [],
+            funnel: {
+              wrote: 0,
+              offeredTime: null,
+              booked: 0,
+              came: 0,
+              conversionPercent: null,
+              handedToMaster: 0,
+            },
+          }),
+        ),
+    });
+    renderOverview();
+
+    expect(await screen.findByText("Записей")).not.toBeNull();
+    expect(screen.getByText("Пик — нет данных.")).not.toBeNull();
+    expect(screen.getByText("Конверсия: нет данных")).not.toBeNull();
   });
 
   it("switches to month and updates aria-pressed", async () => {
@@ -294,6 +334,8 @@ describe("OverviewPage", () => {
     expect(screen.getByText(EMPTY_PERIOD_TEXT)).not.toBeNull();
     expect(screen.queryByRole("region", { name: "Записи по дням" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Доход по услугам" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Загруженность по часам" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "От сообщения до записи" })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Прошлая неделя" }));
 
@@ -359,6 +401,8 @@ describe("OverviewPage", () => {
     expect(screen.getByText("Сервер ответил с ошибкой. Код: 503.")).not.toBeNull();
     expect(screen.queryByRole("region", { name: "Записи по дням" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Доход по услугам" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Загруженность по часам" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "От сообщения до записи" })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Повторить" }));
 
@@ -437,6 +481,8 @@ describe("OverviewPage", () => {
     expect(screen.getByText(STATS_OFFLINE_TEXT)).not.toBeNull();
     expect(screen.queryByRole("region", { name: "Записи по дням" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Доход по услугам" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Загруженность по часам" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "От сообщения до записи" })).toBeNull();
     expect(respond).not.toHaveBeenCalled();
   });
 });

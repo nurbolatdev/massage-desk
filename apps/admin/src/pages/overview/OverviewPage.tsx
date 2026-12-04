@@ -24,6 +24,8 @@ import { useActivityStats, useOverviewStats } from "@/lib/data/hooks";
 import type { StatsPeriod } from "@/lib/data/stats";
 
 import { BookingsChart } from "./BookingsChart";
+import { BusyHoursHeatmap } from "./BusyHoursHeatmap";
+import { ConversionFunnel } from "./ConversionFunnel";
 import { KpiCards, KpiCardsSkeleton } from "./KpiCards";
 import { ReportsSkeleton } from "./ReportCard";
 import { ServiceRevenue } from "./ServiceRevenue";
@@ -134,6 +136,10 @@ export function OverviewPage() {
               services={overviewData.services}
               repeatClients={overviewData.repeatClients}
             />
+          </div>
+          <div className="grid cols-chart gap-16">
+            <BusyHoursHeatmap busyHours={activityData.busyHours} />
+            <ConversionFunnel funnel={activityData.funnel} />
           </div>
         </>
       )}
