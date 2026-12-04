@@ -132,6 +132,9 @@
   --spacing-panel-basis: 280px;
   /* Dashboard mockup: KPI card minimum width (190 px), in rem so it grows with the system font. */
   --spacing-kpi-min: 11.875rem;
+  /* Dashboard mockup: report card minimum width (380 px) and chart area (200 px), in rem so they grow with the system font. */
+  --spacing-chart-min: 23.75rem;
+  --spacing-chart: 12.5rem;
 
   /* DESIGN.md section 5: radius scale. */
   --radius-*: initial;
@@ -174,6 +177,11 @@
 /* KPI row from the dashboard mockup: auto-fit cards of at least 190 px, never wider than a narrow screen. */
 @utility cols-kpi {
   grid-template-columns: repeat(auto-fit, minmax(min(var(--spacing-kpi-min), 100%), 1fr));
+}
+
+/* Report cards from the dashboard mockup: auto-fit cards of at least 380 px, never wider than a narrow screen. */
+@utility cols-chart {
+  grid-template-columns: repeat(auto-fit, minmax(min(var(--spacing-chart-min), 100%), 1fr));
 }
 
 /* Break stripes from the schedule mockup. */

@@ -927,11 +927,11 @@ Push, reminders, morning summary, dashboard and reports. Ends with release **v0.
 
 ### M4-4 · Admin: dashboard and reports
 
-Split into five pull requests: overview statistics in the API, busy hours and conversation statistics in the API, the overview dashboard, reports with charts, and CSV export.
+Split into six pull requests: overview statistics in the API, busy hours and conversation statistics in the API, the overview dashboard, report charts, busy hours and funnel in the admin, and CSV export.
 
 - **Depends on:** M1-2
 
-**Pull request 1 of 5**
+**Pull request 1 of 6**
 
 - **Branch:** `feature/admin-reports`
 - **Pull request:** `feat(api): overview statistics`
@@ -944,22 +944,34 @@ Split into five pull requests: overview statistics in the API, busy hours and co
   1. `feat(api): statistics endpoints`
   1. `docs(api): overview statistics`
 
-**Pull request 2 of 5**
+**Pull request 2 of 6**
 
 - **Branch:** `feature/api-stats-activity`
 - **Pull request:** `feat(api): busy hours and conversation statistics`
 
-**Pull request 3 of 5**
+**Pull request 3 of 6**
 
 - **Branch:** `feature/admin-dashboard`
 - **Pull request:** `feat(admin): dashboard`
 
-**Pull request 4 of 5**
+**Pull request 4 of 6**
 
 - **Branch:** `feature/admin-report-charts`
 - **Pull request:** `feat(admin): reports with charts`
+- **Commits:**
+  1. `feat(admin): chart data for reports`
+  1. `feat(admin): chart theme and report card`
+  1. `feat(admin): bookings chart`
+  1. `feat(admin): revenue by service and repeat clients`
+  1. `feat(admin): report cards on the overview page`
+  1. `docs(admin): report charts`
 
-**Pull request 5 of 5**
+**Pull request 5 of 6**
+
+- **Branch:** `feature/admin-report-activity`
+- **Pull request:** `feat(admin): busy hours and funnel`
+
+**Pull request 6 of 6**
 
 - **Branch:** `feature/admin-csv-export`
 - **Pull request:** `feat(admin): csv export`

@@ -23,7 +23,10 @@ import {
 import { useActivityStats, useOverviewStats } from "@/lib/data/hooks";
 import type { StatsPeriod } from "@/lib/data/stats";
 
+import { BookingsChart } from "./BookingsChart";
 import { KpiCards, KpiCardsSkeleton } from "./KpiCards";
+import { ReportsSkeleton } from "./ReportCard";
+import { ServiceRevenue } from "./ServiceRevenue";
 
 /** Dashboard of a week, month or quarter; numbers are counted by the server. */
 export function OverviewPage() {
@@ -81,7 +84,12 @@ export function OverviewPage() {
         </div>
       </div>
 
-      {view === "loading" && <KpiCardsSkeleton />}
+      {view === "loading" && (
+        <>
+          <KpiCardsSkeleton />
+          <ReportsSkeleton />
+        </>
+      )}
       {view === "error" && (
         <StateCard
           icon={CircleAlert}
@@ -118,7 +126,16 @@ export function OverviewPage() {
         />
       )}
       {view === "ready" && overviewData && activityData && (
-        <KpiCards items={kpis(overviewData, activityData)} />
+        <>
+          <KpiCards items={kpis(overviewData, activityData)} />
+          <div className="grid cols-chart gap-16">
+            <BookingsChart period={overviewData.period} days={overviewData.days} />
+            <ServiceRevenue
+              services={overviewData.services}
+              repeatClients={overviewData.repeatClients}
+            />
+          </div>
+        </>
       )}
     </PageMain>
   );
