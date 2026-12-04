@@ -2,25 +2,14 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import type { RepeatClients, ServiceRevenueItem } from "@/lib/data/reports";
+import type { RepeatClients } from "@/lib/data/reports";
 import { NBSP } from "@/lib/format";
 
 import { ServiceRevenue } from "./ServiceRevenue";
 import { ShareBar } from "./ShareBar";
+import { MOCKUP_SERVICES } from "./testData";
 
 afterEach(cleanup);
-
-const MOCKUP_SERVICES: ServiceRevenueItem[] = [
-  { serviceId: "svc-1", name: "Общий массаж", durationMin: 90, appointments: 14, revenue: 168000 },
-  { serviceId: "svc-2", name: "Массаж спины", durationMin: 60, appointments: 15, revenue: 120000 },
-  {
-    serviceId: "svc-3",
-    name: "Шейно-воротниковая",
-    durationMin: 30,
-    appointments: 7,
-    revenue: 35000,
-  },
-];
 
 const MOCKUP_REPEAT: RepeatClients = {
   clients: 34,

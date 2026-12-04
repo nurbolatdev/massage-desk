@@ -20,7 +20,7 @@ import {
 } from "@/lib/data/reports";
 import type { StatsPeriod } from "@/lib/data/stats";
 
-import { BAR_TOP_RADIUS, CHART_COLOR, CHART_MARGIN } from "./chartTheme";
+import { BAR_TOP_RADIUS, CHART_COLOR, CHART_MARGIN, xAxisHeight } from "./chartTheme";
 import { ReportCard } from "./ReportCard";
 
 function renderTick({ x, y, payload }: XAxisTickContentProps) {
@@ -67,6 +67,7 @@ export function BookingsChart({
           >
             <XAxis
               dataKey="label"
+              height={xAxisHeight()}
               tickLine={false}
               axisLine={{ stroke: CHART_COLOR.line }}
               interval="preserveStartEnd"

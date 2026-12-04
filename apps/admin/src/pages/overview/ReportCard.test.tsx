@@ -34,7 +34,7 @@ describe("ReportsSkeleton", () => {
     const { container } = render(<ReportsSkeleton />);
     const root = container.firstElementChild;
     expect(root?.getAttribute("aria-hidden")).toBe("true");
-    expect(screen.getAllByTestId("report-skeleton")).toHaveLength(2);
+    expect(root?.children).toHaveLength(2);
     expect(root?.textContent).toBe("");
   });
 });

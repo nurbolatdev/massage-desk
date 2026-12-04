@@ -1,50 +1,16 @@
 // @vitest-environment jsdom
-import { addDays } from "@massage-desk/shared";
 import { cleanup, render, screen, within } from "@testing-library/react";
-import { cloneElement, type ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { DailyBookings } from "@/lib/data/reports";
-
 import { BookingsChart } from "./BookingsChart";
+import { MONTH_DAYS, WEEK_DAYS } from "./testData";
 
-vi.mock("recharts", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("recharts")>();
-  return {
-    ...actual,
-    ResponsiveContainer: ({
-      children,
-    }: {
-      children: ReactElement<{ width?: number; height?: number }>;
-    }) => cloneElement(children, { width: 560, height: 200 }),
-  };
-});
+vi.mock("recharts", async (importOriginal) =>
+  (await import("./testData")).withFixedChartSize(await importOriginal<typeof import("recharts")>()),
+);
 
 afterEach(cleanup);
 
-function dateRange(from: string, to: string): string[] {
-  const days: string[] = [];
-  for (let day = from; day <= to; day = addDays(day, 1)) {
-    days.push(day);
-  }
-  return days;
-}
-
-const WEEK_DAYS: DailyBookings[] = [
-  { day: "2026-10-26", bot: 7, manual: 1 },
-  { day: "2026-10-27", bot: 6, manual: 1 },
-  { day: "2026-10-28", bot: 6, manual: 1 },
-  { day: "2026-10-29", bot: 5, manual: 2 },
-  { day: "2026-10-30", bot: 2, manual: 0 },
-  { day: "2026-10-31", bot: 4, manual: 1 },
-  { day: "2026-11-01", bot: 0, manual: 0 },
-];
-
-const MONTH_DAYS: DailyBookings[] = dateRange("2026-11-01", "2026-11-30").map((day) => ({
-  day,
-  bot: 1,
-  manual: day === "2026-11-03" ? 2 : 0,
-}));
 
 describe("BookingsChart", () => {
   it("renders the weekly chart, legend and accessible table", () => {

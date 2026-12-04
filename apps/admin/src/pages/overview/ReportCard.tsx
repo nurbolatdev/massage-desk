@@ -31,7 +31,7 @@ export function ReportsSkeleton() {
   return (
     <div aria-hidden="true" className="grid cols-chart gap-16">
       {[0, 1].map((index) => (
-        <div key={index} data-testid="report-skeleton" className={CARD_CLASS}>
+        <div key={index} className={CARD_CLASS}>
           <div className="h-16 w-2/5 rounded-6 bg-segment-bg" />
           <div className="h-chart rounded-8 bg-segment-bg" />
         </div>
