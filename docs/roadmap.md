@@ -982,6 +982,11 @@ Split into six pull requests: overview statistics in the API, busy hours and con
 
 - **Branch:** `feature/admin-csv-export`
 - **Pull request:** `feat(admin): csv export`
+- **Commits:**
+  1. `feat(admin): csv writer and file download`
+  1. `feat(admin): overview csv content`
+  1. `feat(admin): csv export on the overview page`
+  1. `docs(admin): csv export`
 
 ## M5 · Pilot → v1.0 <a id="m5"></a>
 

@@ -91,3 +91,8 @@ export function formatPeriodRange(from: string, to: string): string {
   }
   return `${formatDayMonth(from)} ${fromYear} – ${formatDayMonth(to)} ${toYear}`;
 }
+
+/** "01.11.2026" for a calendar day (YYYY-MM-DD), for files and spreadsheets. */
+export function formatDateNumeric(day: string): string {
+  return `${day.slice(8, 10)}.${day.slice(5, 7)}.${day.slice(0, 4)}`;
+}

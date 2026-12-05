@@ -16,15 +16,15 @@ import { NO_DATA, type ActivityStats, type OverviewStats } from "@/lib/data/stat
 import { NBSP } from "@/lib/format";
 
 import { OverviewPage } from "./OverviewPage";
-import {
-  MOCKUP_BUSY_HOURS,
-  MOCKUP_FUNNEL,
-  MOCKUP_SERVICES,
-  WEEK_DAYS,
-  dateRange,
-} from "./testData";
+import { MOCKUP_ACTIVITY, MOCKUP_OVERVIEW, dateRange } from "./testData";
 
 const respond = vi.hoisted(() => vi.fn<(r: Request) => Promise<Response>>());
+const download = vi.hoisted(() => vi.fn<(fileName: string, text: string) => void>());
+
+vi.mock("@/lib/csv", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/csv")>()),
+  downloadCsv: download,
+}));
 
 vi.mock("@/lib/api", () => ({
   api: createApi({
@@ -52,60 +52,11 @@ function monthDays(): OverviewStats["days"] {
 }
 
 function overviewFixture(over: Partial<OverviewStats> = {}): OverviewStats {
-  return {
-    period: "week",
-    from: "2026-10-26",
-    to: "2026-11-01",
-    previousFrom: "2026-10-19",
-    previousTo: "2026-10-25",
-    timeZone: "Asia/Tashkent",
-    current: {
-      appointments: 36,
-      botAppointments: 30,
-      manualAppointments: 6,
-      botPercent: 83,
-      noShows: 2,
-      noShowPercent: 6,
-      visits: 34,
-      revenue: 323000,
-    },
-    previous: {
-      appointments: 31,
-      botAppointments: 25,
-      manualAppointments: 6,
-      botPercent: 81,
-      noShows: 1,
-      noShowPercent: 3,
-      visits: 30,
-      revenue: 288400,
-    },
-    days: WEEK_DAYS,
-    services: MOCKUP_SERVICES,
-    repeatClients: {
-      clients: 34,
-      repeatClients: 25,
-      percent: 74,
-    },
-    ...over,
-  };
+  return { ...MOCKUP_OVERVIEW, ...over };
 }
 
 function activityFixture(over: Partial<ActivityStats> = {}): ActivityStats {
-  return {
-    period: "week",
-    from: "2026-10-26",
-    to: "2026-11-01",
-    previousFrom: "2026-10-19",
-    previousTo: "2026-10-25",
-    timeZone: "Asia/Tashkent",
-    firstResponse: {
-      medianSeconds: 14,
-      previousMedianSeconds: 20,
-    },
-    busyHours: MOCKUP_BUSY_HOURS,
-    funnel: MOCKUP_FUNNEL,
-    ...over,
-  };
+  return { ...MOCKUP_ACTIVITY, ...over };
 }
 
 function routeStats(handlers: {
@@ -121,6 +72,39 @@ function routeStats(handlers: {
       return handlers.activity ? handlers.activity(request) : jsonResponse(activityFixture());
     }
     throw new Error(`Unexpected request: ${request.url}`);
+  });
+}
+
+function routeMonth() {
+  routeStats({
+    overview: (request) => {
+      const period = new URL(request.url).searchParams.get("period");
+      if (period === "month") {
+        return jsonResponse(
+          overviewFixture({
+            period: "month",
+            from: "2026-11-01",
+            to: "2026-11-30",
+            previousFrom: "2026-10-01",
+            previousTo: "2026-10-31",
+            days: monthDays(),
+          }),
+        );
+      }
+      return jsonResponse(overviewFixture());
+    },
+    activity: (request) => {
+      const period = new URL(request.url).searchParams.get("period");
+      return jsonResponse(
+        activityFixture({
+          period: period === "month" ? "month" : "week",
+          firstResponse:
+            period === "month"
+              ? { medianSeconds: 95, previousMedianSeconds: 20 }
+              : { medianSeconds: 14, previousMedianSeconds: 20 },
+        }),
+      );
+    },
   });
 }
 
@@ -141,6 +125,7 @@ function requestUrls(): string[] {
 
 beforeEach(() => {
   respond.mockReset();
+  download.mockReset();
 });
 
 afterEach(() => {
@@ -180,7 +165,16 @@ describe("OverviewPage", () => {
       "https://api.test/stats/overview?period=week",
       "https://api.test/stats/activity?period=week",
     ]);
-    expect(screen.queryByRole("button", { name: /CSV/i })).toBeNull();
+    const csv = screen.getByRole("button", { name: "Скачать CSV" });
+    expect(csv.textContent).toBe("CSV");
+    expect((csv as HTMLButtonElement).disabled).toBe(false);
+    expect(csv.classList.contains("invisible")).toBe(false);
+    expect(csv.querySelectorAll("svg")).toHaveLength(1);
+    expect(csv.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+    expect(
+      screen.getByRole("group", { name: "Период" }).compareDocumentPosition(csv) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
 
     const kpiList = container.querySelector("dl");
     const bookingsRegion = screen.getByRole("region", { name: "Записи по дням" });
@@ -219,6 +213,13 @@ describe("OverviewPage", () => {
 
     expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
     expect(screen.getAllByText("Загрузка…")).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Скачать CSV" })).toBeNull();
+    const reserved = container.querySelector('button[aria-hidden="true"]');
+    expect(reserved?.textContent).toBe("CSV");
+    expect(reserved?.getAttribute("tabindex")).toBe("-1");
+    expect(reserved?.classList.contains("invisible")).toBe(true);
+    expect((reserved as HTMLButtonElement | null)?.disabled).toBe(true);
+    expect(reserved?.getAttribute("aria-hidden")).toBe("true");
     const rows = container.querySelectorAll('[aria-hidden="true"].cols-chart');
     expect(rows).toHaveLength(2);
     for (const row of Array.from(rows)) expect(row.children).toHaveLength(2);
@@ -251,36 +252,7 @@ describe("OverviewPage", () => {
   });
 
   it("switches to month and updates aria-pressed", async () => {
-    routeStats({
-      overview: (request) => {
-        const period = new URL(request.url).searchParams.get("period");
-        if (period === "month") {
-          return jsonResponse(
-            overviewFixture({
-              period: "month",
-              from: "2026-11-01",
-              to: "2026-11-30",
-              previousFrom: "2026-10-01",
-              previousTo: "2026-10-31",
-              days: monthDays(),
-            }),
-          );
-        }
-        return jsonResponse(overviewFixture());
-      },
-      activity: (request) => {
-        const period = new URL(request.url).searchParams.get("period");
-        return jsonResponse(
-          activityFixture({
-            period: period === "month" ? "month" : "week",
-            firstResponse:
-              period === "month"
-                ? { medianSeconds: 95, previousMedianSeconds: 20 }
-                : { medianSeconds: 14, previousMedianSeconds: 20 },
-          }),
-        );
-      },
-    });
+    routeMonth();
     renderOverview();
 
     await screen.findByText("26 октября – 1 ноября 2026 · сравнение с прошлой неделей");
@@ -301,6 +273,38 @@ describe("OverviewPage", () => {
       screen.getAllByRole("definition").map((el) => el.textContent),
     ).toContain(`2${NBSP}мин`);
     expect(screen.getByRole("region", { name: "Записи по неделям" })).not.toBeNull();
+  });
+
+  it("downloads the CSV of the loaded period without a new request", async () => {
+    routeStats();
+    renderOverview();
+    await screen.findByText("Записей");
+
+    const calls = respond.mock.calls.length;
+    fireEvent.click(screen.getByRole("button", { name: "Скачать CSV" }));
+
+    expect(download).toHaveBeenCalledTimes(1);
+    const [fileName, text] = download.mock.calls[0] ?? ["", ""];
+    expect(fileName).toBe("massage-desk-overview-2026-10-26-2026-11-01.csv");
+    expect(text.startsWith("﻿Обзор\r\n")).toBe(true);
+    expect(text).toContain("\r\nЗаписей;36;31\r\n");
+    expect(text).toContain("\r\nПонедельник;1;3;3;2;0;1;2;2;3;2\r\n");
+    expect(respond.mock.calls.length).toBe(calls);
+  });
+
+  it("exports the selected month", async () => {
+    routeMonth();
+    renderOverview();
+
+    await screen.findByText("26 октября – 1 ноября 2026 · сравнение с прошлой неделей");
+    fireEvent.click(screen.getByRole("button", { name: "Месяц" }));
+    await screen.findByText("1 – 30 ноября 2026 · сравнение с прошлым месяцем");
+    fireEvent.click(screen.getByRole("button", { name: "Скачать CSV" }));
+
+    expect(download).toHaveBeenCalledTimes(1);
+    const [fileName, text] = download.mock.calls[0] ?? ["", ""];
+    expect(fileName).toBe("massage-desk-overview-2026-11-01-2026-11-30.csv");
+    expect(text.match(/^\d\d\.11\.2026;/gm)).toHaveLength(30);
   });
 
   it("handles an empty period, steps to the previous week and returns to the current week", async () => {
@@ -328,10 +332,15 @@ describe("OverviewPage", () => {
         return jsonResponse(date === "2026-10-19" ? previousWeek : emptyCurrent);
       },
     });
-    renderOverview();
+    const { container } = renderOverview();
 
     expect(await screen.findByText(EMPTY_PERIOD_TITLE)).not.toBeNull();
     expect(screen.getByText(EMPTY_PERIOD_TEXT)).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "Скачать CSV" })).toBeNull();
+    const reservedBtn = container.querySelector('button[aria-hidden="true"]');
+    expect(reservedBtn?.classList.contains("invisible")).toBe(true);
+    expect((reservedBtn as HTMLButtonElement | null)?.disabled).toBe(true);
+    expect(reservedBtn?.getAttribute("aria-hidden")).toBe("true");
     expect(screen.queryByRole("region", { name: "Записи по дням" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Доход по услугам" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Загруженность по часам" })).toBeNull();
@@ -395,10 +404,15 @@ describe("OverviewPage", () => {
         return jsonResponse(overviewFixture());
       },
     });
-    renderOverview();
+    const { container } = renderOverview();
 
     expect(await screen.findByText(STATS_LOAD_FAILED)).not.toBeNull();
     expect(screen.getByText("Сервер ответил с ошибкой. Код: 503.")).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "Скачать CSV" })).toBeNull();
+    const reservedBtn = container.querySelector('button[aria-hidden="true"]');
+    expect(reservedBtn?.classList.contains("invisible")).toBe(true);
+    expect((reservedBtn as HTMLButtonElement | null)?.disabled).toBe(true);
+    expect(reservedBtn?.getAttribute("aria-hidden")).toBe("true");
     expect(screen.queryByRole("region", { name: "Записи по дням" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Доход по услугам" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Загруженность по часам" })).toBeNull();
@@ -475,10 +489,15 @@ describe("OverviewPage", () => {
 
   it("shows the offline state without sending requests", () => {
     onlineManager.setOnline(false);
-    renderOverview();
+    const { container } = renderOverview();
 
     expect(screen.getByText(STATS_OFFLINE_TITLE)).not.toBeNull();
     expect(screen.getByText(STATS_OFFLINE_TEXT)).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "Скачать CSV" })).toBeNull();
+    const reservedBtn = container.querySelector('button[aria-hidden="true"]');
+    expect(reservedBtn?.classList.contains("invisible")).toBe(true);
+    expect((reservedBtn as HTMLButtonElement | null)?.disabled).toBe(true);
+    expect(reservedBtn?.getAttribute("aria-hidden")).toBe("true");
     expect(screen.queryByRole("region", { name: "Записи по дням" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Доход по услугам" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Загруженность по часам" })).toBeNull();
