@@ -212,7 +212,10 @@ describe("OverviewPage", () => {
     expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
     expect(screen.getAllByText("Загрузка…")).toHaveLength(1);
     expect(screen.queryByRole("button", { name: "Скачать CSV" })).toBeNull();
-    const rows = container.querySelectorAll('[aria-hidden="true"].cols-chart');
+    const reserved = container.querySelector('button[aria-hidden="true"]');
+    expect(reserved?.textContent).toBe("CSV");
+    expect(reserved?.getAttribute("tabindex")).toBe("-1");
+    const rows =container.querySelectorAll('[aria-hidden="true"].cols-chart');
     expect(rows).toHaveLength(2);
     for (const row of Array.from(rows)) expect(row.children).toHaveLength(2);
     expect(screen.queryByRole("region", { name: "Записи по дням" })).toBeNull();
@@ -265,6 +268,38 @@ describe("OverviewPage", () => {
       screen.getAllByRole("definition").map((el) => el.textContent),
     ).toContain(`2${NBSP}мин`);
     expect(screen.getByRole("region", { name: "Записи по неделям" })).not.toBeNull();
+  });
+
+  it("downloads the CSV of the loaded period without a new request", async () => {
+    routeStats();
+    renderOverview();
+    await screen.findByText("Записей");
+
+    const calls = respond.mock.calls.length;
+    fireEvent.click(screen.getByRole("button", { name: "Скачать CSV" }));
+
+    expect(download).toHaveBeenCalledTimes(1);
+    const [fileName, text] = download.mock.calls[0] ?? ["", ""];
+    expect(fileName).toBe("massage-desk-overview-2026-10-26-2026-11-01.csv");
+    expect(text.startsWith("﻿Обзор\r\n")).toBe(true);
+    expect(text).toContain("\r\nЗаписей;36;31\r\n");
+    expect(text).toContain("\r\nПонедельник;1;3;3;2;0;1;2;2;3;2\r\n");
+    expect(respond.mock.calls.length).toBe(calls);
+  });
+
+  it("exports the selected month", async () => {
+    routeMonth();
+    renderOverview();
+
+    await screen.findByText("26 октября – 1 ноября 2026 · сравнение с прошлой неделей");
+    fireEvent.click(screen.getByRole("button", { name: "Месяц" }));
+    await screen.findByText("1 – 30 ноября 2026 · сравнение с прошлым месяцем");
+    fireEvent.click(screen.getByRole("button", { name: "Скачать CSV" }));
+
+    expect(download).toHaveBeenCalledTimes(1);
+    const [fileName, text] = download.mock.calls[0] ?? ["", ""];
+    expect(fileName).toBe("massage-desk-overview-2026-11-01-2026-11-30.csv");
+    expect(text.match(/^\d\d\.11\.2026;/gm)).toHaveLength(30);
   });
 
   it("handles an empty period, steps to the previous week and returns to the current week", async () => {

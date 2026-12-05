@@ -8,7 +8,7 @@ const SEPARATOR = ";";
 const EOL = "\r\n";
 const REVOKE_DELAY_MS = 1000;
 
-const FORMULA_START = /^[=+\-@\t\r]/;
+const FORMULA_START = /^[=+\-@\t\r\n＝＋－＠]/;
 const NEEDS_QUOTES = /[;"\r\n]/;
 
 /**

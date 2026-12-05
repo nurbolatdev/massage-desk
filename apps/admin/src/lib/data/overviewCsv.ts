@@ -21,7 +21,12 @@ import { NO_DATA, type ActivityStats, type OverviewStats } from "./stats";
 export const CSV_BUTTON = "CSV";
 export const CSV_BUTTON_LABEL = "Скачать CSV";
 
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
 export function overviewCsvFileName(overview: Pick<OverviewStats, "from" | "to">): string {
+  if (!ISO_DAY.test(overview.from) || !ISO_DAY.test(overview.to)) {
+    return "massage-desk-overview.csv";
+  }
   return `massage-desk-overview-${overview.from}-${overview.to}.csv`;
 }
 

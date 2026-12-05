@@ -54,7 +54,9 @@ export function OverviewPage() {
     empty: overviewData?.current.appointments === 0,
   });
 
-  const pick = (next: StatsPeriod) => {
+  const csvReady = view === "ready" && overviewData !== undefined && activityData !== undefined;
+
+  const pick =(next: StatsPeriod) => {
     setPeriod(next);
     setDate(undefined);
   };
@@ -92,22 +94,26 @@ export function OverviewPage() {
               </button>
             ))}
           </div>
-          {view === "ready" && overviewData && activityData && (
-            <Button
-              type="button"
-              variant="secondary"
-              aria-label={CSV_BUTTON_LABEL}
-              onClick={() =>
+          <Button
+            type="button"
+            variant="secondary"
+            aria-label={CSV_BUTTON_LABEL}
+            className={csvReady ? undefined : "invisible"}
+            aria-hidden={csvReady ? undefined : "true"}
+            tabIndex={csvReady ? undefined : -1}
+            disabled={!csvReady}
+            onClick={() => {
+              if (csvReady) {
                 downloadCsv(
                   overviewCsvFileName(overviewData),
                   toCsv(overviewCsv(overviewData, activityData)),
-                )
+                );
               }
-            >
-              <Download size={icon.button} strokeWidth={icon.stroke} aria-hidden="true" />
-              {CSV_BUTTON}
-            </Button>
-          )}
+            }}
+          >
+            <Download size={icon.button} strokeWidth={icon.stroke} aria-hidden="true" />
+            {CSV_BUTTON}
+          </Button>
         </div>
       </div>
 

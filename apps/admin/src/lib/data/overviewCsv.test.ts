@@ -12,7 +12,9 @@ function row(rows: CsvRow[], first: string): CsvRow {
 }
 
 function after(rows: CsvRow[], title: string, offset: number): CsvRow | undefined {
-  return rows[rows.findIndex((r) => r[0] === title && r.length === 1) + offset];
+  const index = rows.findIndex((r) => r[0] === title && r.length === 1);
+  if (index < 0) throw new Error(`no section ${title}`);
+  return rows[index + offset];
 }
 
 const rows = overviewCsv(MOCKUP_OVERVIEW, MOCKUP_ACTIVITY);
@@ -20,6 +22,36 @@ const rows = overviewCsv(MOCKUP_OVERVIEW, MOCKUP_ACTIVITY);
 describe("overviewCsv", () => {
   it("names the file by the period", () => {
     expect(overviewCsvFileName(MOCKUP_OVERVIEW)).toBe("massage-desk-overview-2026-10-26-2026-11-01.csv");
+  });
+
+  it("falls back to a plain file name when the days are not ISO dates", () => {
+    expect(overviewCsvFileName({ from: "26.10.2026", to: "2026-11-01" })).toBe(
+      "massage-desk-overview.csv",
+    );
+  });
+
+  it("throws from the section helper when the title is missing", () => {
+    expect(() => after(rows, "Нет такого раздела", 1)).toThrow("no section");
+  });
+
+  it("writes нет данных for missing previous percents and rounds fractions", () => {
+    const overview = {
+      ...MOCKUP_OVERVIEW,
+      previous: {
+        ...MOCKUP_OVERVIEW.previous,
+        botPercent: null,
+        noShowPercent: null,
+        revenue: 288400.6,
+      },
+      services: MOCKUP_OVERVIEW.services.map((s) =>
+        s.name === "Общий массаж" ? { ...s, revenue: 1234.5 } : s,
+      ),
+    };
+    const out = overviewCsv(overview, MOCKUP_ACTIVITY);
+    expect(row(out, "Записал бот, %")).toEqual(["Записал бот, %", 83, "нет данных"]);
+    expect(row(out, "Не пришли, %")).toEqual(["Не пришли, %", 6, "нет данных"]);
+    expect(row(out, "Доход, ₸")).toEqual(["Доход, ₸", 323000, 288401]);
+    expect(row(out, "Общий массаж")).toEqual(["Общий массаж", 90, 14, 1235]);
   });
 
   it("starts with the title and time zone", () => {

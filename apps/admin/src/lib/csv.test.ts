@@ -21,6 +21,10 @@ describe("csvCell", () => {
     ['Массаж "Люкс"', '"Массаж ""Люкс"""'],
     ["a\nb", '"a\nb"'],
     ["=1;2", '"\'=1;2"'],
+    ["\rx", '"\'\rx"'],
+    ["\nx", '"\'\nx"'],
+    ["＝1+1", "'＝1+1"],
+    ["a\rb", '"a\rb"'],
   ])("writes %j as %j", (value, expected) => {
     expect(csvCell(value)).toBe(expected);
   });
@@ -81,11 +85,14 @@ describe("downloadCsv", () => {
     expect(clicked[0]?.href).toBe("blob:test");
     expect(clicked[0]?.download).toBe("report.csv");
     expect(document.body.querySelector("a")).toBeNull();
-    expect(blobs[0]?.type).toBe(CSV_MIME);
+    expect(blobs[0]?.type).toBe("text/csv;charset=utf-8");
+    expect(CSV_MIME).toBe("text/csv;charset=utf-8");
     expect(blobs[0]?.size).toBe(new TextEncoder().encode(text).length);
 
     expect(revoke).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(1000);
+    vi.advanceTimersByTime(999);
+    expect(revoke).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
     expect(revoke).toHaveBeenCalledTimes(1);
     expect(revoke).toHaveBeenCalledWith("blob:test");
   });
