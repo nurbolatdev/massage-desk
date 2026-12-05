@@ -1,10 +1,11 @@
 import { useRef, useState } from "react";
-import { ChartLine, CircleAlert, RefreshCw, WifiOff } from "lucide-react";
+import { ChartLine, CircleAlert, Download, RefreshCw, WifiOff } from "lucide-react";
 
 import { PageMain } from "@/components/PageMain";
 import { StateCard } from "@/components/StateCard";
 import { icon } from "@/components/icon";
 import { Button } from "@/components/ui/button";
+import { downloadCsv, toCsv } from "@/lib/csv";
 import { loadErrorText } from "@/lib/data/calendar";
 import {
   EMPTY_PERIOD_TEXT,
@@ -21,6 +22,12 @@ import {
   previousLabel,
 } from "@/lib/data/dashboard";
 import { useActivityStats, useOverviewStats } from "@/lib/data/hooks";
+import {
+  CSV_BUTTON,
+  CSV_BUTTON_LABEL,
+  overviewCsv,
+  overviewCsvFileName,
+} from "@/lib/data/overviewCsv";
 import type { StatsPeriod } from "@/lib/data/stats";
 
 import { BookingsChart } from "./BookingsChart";
@@ -67,22 +74,40 @@ export function OverviewPage() {
             <p className="text-body font-normal text-muted">{periodLine(overviewData)}</p>
           )}
         </div>
-        <div
-          role="group"
-          aria-label={PERIOD_GROUP_LABEL}
-          className="flex flex-wrap rounded-10 bg-segment-bg p-4"
-        >
-          {PERIODS.map(([id, label]) => (
-            <button
-              key={id}
+        <div className="flex flex-wrap items-center gap-10">
+          <div
+            role="group"
+            aria-label={PERIOD_GROUP_LABEL}
+            className="flex flex-wrap rounded-10 bg-segment-bg p-4"
+          >
+            {PERIODS.map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={period === id}
+                onClick={() => pick(id)}
+                className={`h-target rounded-8 px-14 text-body ${period === id ? "bg-surface font-bold" : "font-semibold"}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {view === "ready" && overviewData && activityData && (
+            <Button
               type="button"
-              aria-pressed={period === id}
-              onClick={() => pick(id)}
-              className={`h-target rounded-8 px-14 text-body ${period === id ? "bg-surface font-bold" : "font-semibold"}`}
+              variant="secondary"
+              aria-label={CSV_BUTTON_LABEL}
+              onClick={() =>
+                downloadCsv(
+                  overviewCsvFileName(overviewData),
+                  toCsv(overviewCsv(overviewData, activityData)),
+                )
+              }
             >
-              {label}
-            </button>
-          ))}
+              <Download size={icon.button} strokeWidth={icon.stroke} aria-hidden="true" />
+              {CSV_BUTTON}
+            </Button>
+          )}
         </div>
       </div>
 
