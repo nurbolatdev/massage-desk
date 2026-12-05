@@ -2,6 +2,7 @@ import { addDays } from "@massage-desk/shared";
 import { cloneElement, type ReactElement } from "react";
 
 import type { BusyHours, DailyBookings, Funnel, ServiceRevenueItem } from "@/lib/data/reports";
+import type { ActivityStats, OverviewStats } from "@/lib/data/stats";
 
 /** Every date from `from` to `to` inclusive, as `YYYY-MM-DD`. */
 export function dateRange(from: string, to: string): string[] {
@@ -78,4 +79,57 @@ export const MOCKUP_FUNNEL: Funnel = {
   came: 34,
   conversionPercent: 62,
   handedToMaster: 5,
+};
+
+/** The week 2026-10-26..2026-11-01 of the dashboard mockup. */
+export const MOCKUP_OVERVIEW: OverviewStats = {
+  period: "week",
+  from: "2026-10-26",
+  to: "2026-11-01",
+  previousFrom: "2026-10-19",
+  previousTo: "2026-10-25",
+  timeZone: "Asia/Tashkent",
+  current: {
+    appointments: 36,
+    botAppointments: 30,
+    manualAppointments: 6,
+    botPercent: 83,
+    noShows: 2,
+    noShowPercent: 6,
+    visits: 34,
+    revenue: 323000,
+  },
+  previous: {
+    appointments: 31,
+    botAppointments: 25,
+    manualAppointments: 6,
+    botPercent: 81,
+    noShows: 1,
+    noShowPercent: 3,
+    visits: 30,
+    revenue: 288400,
+  },
+  days: WEEK_DAYS,
+  services: MOCKUP_SERVICES,
+  repeatClients: {
+    clients: 34,
+    repeatClients: 25,
+    percent: 74,
+  },
+};
+
+/** Response time, busy hours and funnel of the same dashboard mockup week. */
+export const MOCKUP_ACTIVITY: ActivityStats = {
+  period: "week",
+  from: "2026-10-26",
+  to: "2026-11-01",
+  previousFrom: "2026-10-19",
+  previousTo: "2026-10-25",
+  timeZone: "Asia/Tashkent",
+  firstResponse: {
+    medianSeconds: 14,
+    previousMedianSeconds: 20,
+  },
+  busyHours: MOCKUP_BUSY_HOURS,
+  funnel: MOCKUP_FUNNEL,
 };

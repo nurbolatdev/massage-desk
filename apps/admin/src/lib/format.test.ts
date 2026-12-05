@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   NBSP,
+  formatDateNumeric,
   formatDayMonth,
   formatDayMonthAbbr,
   formatDayMonthShort,
@@ -65,5 +66,12 @@ describe("formatPeriodRange", () => {
     ["2025-12-29", "2026-01-04", "29 декабря 2025 – 4 января 2026"],
   ])("formats %s..%s as %s", (from, to, expected) => {
     expect(formatPeriodRange(from, to)).toBe(expected);
+  });
+});
+
+describe("formatDateNumeric", () => {
+  it("writes a calendar day as dd.MM.yyyy", () => {
+    expect(formatDateNumeric("2026-11-01")).toBe("01.11.2026");
+    expect(formatDateNumeric("2025-12-31")).toBe("31.12.2025");
   });
 });
