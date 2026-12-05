@@ -56,7 +56,7 @@ export function OverviewPage() {
 
   const csvReady = view === "ready" && overviewData !== undefined && activityData !== undefined;
 
-  const pick =(next: StatsPeriod) => {
+  const pick = (next: StatsPeriod) => {
     setPeriod(next);
     setDate(undefined);
   };

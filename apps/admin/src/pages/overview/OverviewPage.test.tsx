@@ -167,6 +167,8 @@ describe("OverviewPage", () => {
     ]);
     const csv = screen.getByRole("button", { name: "Скачать CSV" });
     expect(csv.textContent).toBe("CSV");
+    expect((csv as HTMLButtonElement).disabled).toBe(false);
+    expect(csv.classList.contains("invisible")).toBe(false);
     expect(csv.querySelectorAll("svg")).toHaveLength(1);
     expect(csv.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
     expect(
@@ -215,7 +217,10 @@ describe("OverviewPage", () => {
     const reserved = container.querySelector('button[aria-hidden="true"]');
     expect(reserved?.textContent).toBe("CSV");
     expect(reserved?.getAttribute("tabindex")).toBe("-1");
-    const rows =container.querySelectorAll('[aria-hidden="true"].cols-chart');
+    expect(reserved?.classList.contains("invisible")).toBe(true);
+    expect((reserved as HTMLButtonElement | null)?.disabled).toBe(true);
+    expect(reserved?.getAttribute("aria-hidden")).toBe("true");
+    const rows = container.querySelectorAll('[aria-hidden="true"].cols-chart');
     expect(rows).toHaveLength(2);
     for (const row of Array.from(rows)) expect(row.children).toHaveLength(2);
     expect(screen.queryByRole("region", { name: "Записи по дням" })).toBeNull();
@@ -327,11 +332,15 @@ describe("OverviewPage", () => {
         return jsonResponse(date === "2026-10-19" ? previousWeek : emptyCurrent);
       },
     });
-    renderOverview();
+    const { container } = renderOverview();
 
     expect(await screen.findByText(EMPTY_PERIOD_TITLE)).not.toBeNull();
     expect(screen.getByText(EMPTY_PERIOD_TEXT)).not.toBeNull();
     expect(screen.queryByRole("button", { name: "Скачать CSV" })).toBeNull();
+    const reservedBtn = container.querySelector('button[aria-hidden="true"]');
+    expect(reservedBtn?.classList.contains("invisible")).toBe(true);
+    expect((reservedBtn as HTMLButtonElement | null)?.disabled).toBe(true);
+    expect(reservedBtn?.getAttribute("aria-hidden")).toBe("true");
     expect(screen.queryByRole("region", { name: "Записи по дням" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Доход по услугам" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Загруженность по часам" })).toBeNull();
@@ -395,11 +404,15 @@ describe("OverviewPage", () => {
         return jsonResponse(overviewFixture());
       },
     });
-    renderOverview();
+    const { container } = renderOverview();
 
     expect(await screen.findByText(STATS_LOAD_FAILED)).not.toBeNull();
     expect(screen.getByText("Сервер ответил с ошибкой. Код: 503.")).not.toBeNull();
     expect(screen.queryByRole("button", { name: "Скачать CSV" })).toBeNull();
+    const reservedBtn = container.querySelector('button[aria-hidden="true"]');
+    expect(reservedBtn?.classList.contains("invisible")).toBe(true);
+    expect((reservedBtn as HTMLButtonElement | null)?.disabled).toBe(true);
+    expect(reservedBtn?.getAttribute("aria-hidden")).toBe("true");
     expect(screen.queryByRole("region", { name: "Записи по дням" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Доход по услугам" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Загруженность по часам" })).toBeNull();
@@ -476,11 +489,15 @@ describe("OverviewPage", () => {
 
   it("shows the offline state without sending requests", () => {
     onlineManager.setOnline(false);
-    renderOverview();
+    const { container } = renderOverview();
 
     expect(screen.getByText(STATS_OFFLINE_TITLE)).not.toBeNull();
     expect(screen.getByText(STATS_OFFLINE_TEXT)).not.toBeNull();
     expect(screen.queryByRole("button", { name: "Скачать CSV" })).toBeNull();
+    const reservedBtn = container.querySelector('button[aria-hidden="true"]');
+    expect(reservedBtn?.classList.contains("invisible")).toBe(true);
+    expect((reservedBtn as HTMLButtonElement | null)?.disabled).toBe(true);
+    expect(reservedBtn?.getAttribute("aria-hidden")).toBe("true");
     expect(screen.queryByRole("region", { name: "Записи по дням" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Доход по услугам" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Загруженность по часам" })).toBeNull();

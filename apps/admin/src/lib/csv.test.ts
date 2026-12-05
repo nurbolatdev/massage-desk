@@ -24,6 +24,9 @@ describe("csvCell", () => {
     ["\rx", '"\'\rx"'],
     ["\nx", '"\'\nx"'],
     ["＝1+1", "'＝1+1"],
+    ["＋1", "'＋1"],
+    ["－1", "'－1"],
+    ["＠x", "'＠x"],
     ["a\rb", '"a\rb"'],
   ])("writes %j as %j", (value, expected) => {
     expect(csvCell(value)).toBe(expected);
