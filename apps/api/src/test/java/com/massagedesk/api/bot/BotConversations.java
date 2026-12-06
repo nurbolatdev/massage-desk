@@ -13,6 +13,7 @@ import com.massagedesk.api.messaging.OutboundMessages;
 import com.massagedesk.api.schedule.MassageService;
 import com.massagedesk.api.schedule.SlotService;
 import com.massagedesk.api.schedule.TimeRange;
+import com.massagedesk.api.schema.DefaultServices;
 import com.massagedesk.api.settings.SettingsService;
 import java.time.Clock;
 import java.time.Duration;
@@ -156,6 +157,7 @@ final class BotConversations {
                 delete from conversations where client_id in (select id from clients where phone like ?)""",
                 BOT_PHONE_PATTERN);
         jdbc.update("delete from clients where phone like ?", BOT_PHONE_PATTERN);
+        DefaultServices.remove(jdbc);
         jdbc.update("update settings set bot_enabled = true");
     }
 

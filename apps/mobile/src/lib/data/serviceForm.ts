@@ -2,23 +2,38 @@ import { ApiError } from "@/lib/api/errors";
 
 import { formatAmount, type Service, type UpdateServiceBody, type CreateServiceBody } from "./services";
 
+/** Form fields as typed text. */
 export type ServiceDraft = { name: string; duration: string; price: string };
+/** Parsed, valid form values. */
 export type ServiceValues = { name: string; durationMin: number; price: number };
+/** Name of a form field. */
 export type ServiceField = "name" | "duration" | "price";
+/** Error text per wrong field. */
 export type FieldProblems = Partial<Record<ServiceField, string>>;
+/** What a successful save did. */
 export type SaveOutcome = "saved" | "hidden" | "shown";
+/** Kind of a failed save. */
 export type ServiceSaveErrorKind = "offline" | "invalid" | "notFound" | "failed";
 
+/** Fields in screen order. */
 export const FIELD_ORDER: readonly ServiceField[] = ["name", "duration", "price"];
 
+/** Longest name, same as the API. */
 export const MAX_NAME_LENGTH = 100;
+/** Shortest duration in minutes. */
 export const MIN_DURATION_MIN = 5;
+/** Longest duration in minutes. */
 export const MAX_DURATION_MIN = 480;
 
+/** Hint shown for a hidden service. */
 export const HIDDEN_HINT = "Услуга скрыта: бот её не предлагает, записать на неё нельзя.";
+/** Error text: empty name. */
 export const NAME_EMPTY = "Введите название услуги.";
+/** Error text: name too long. */
 export const NAME_TOO_LONG = "Название — не длиннее 100 знаков.";
+/** Error text: wrong duration. */
 export const DURATION_INVALID = "Укажите длительность в минутах: от 5 до 480.";
+/** Error text: wrong price. */
 export const PRICE_INVALID = "Укажите цену в тенге, например 8000.";
 
 const DURATION_PATTERN = /^\d{1,3}$/;
