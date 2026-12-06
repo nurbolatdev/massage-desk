@@ -7,7 +7,7 @@ Expo SDK 58, Expo Router (`apps/mobile/src/app`), installed as an APK via EAS Bu
 | Today | Next client in large type, call and WhatsApp buttons, day list | Done in M1-11; see [Today](#today) |
 | Calendar | Week and month | Week and month views, days off done in M1-14; see [Calendar](#calendar) |
 | Chats | Conversations and "I'll answer" take-over | M2 |
-| Settings | Days off and vacation; services | Days off done in M1-15; services M1-24 in progress (list done, 3 of 4); see [Days off and vacation](#days-off-and-vacation) and [Services](#services) |
+| Settings | Days off and vacation; services | Days off done in M1-15; services done in M1-24; see [Days off and vacation](#days-off-and-vacation), [Services](#services) and [Add and edit a service](#add-and-edit-a-service) |
 
 **UX for an elderly user:** text 18–34, touch targets ≥ 56dp, high contrast, verbs on buttons, confirmation for destructive actions, plain wording. Tokens only from `src/theme`.
 
@@ -89,9 +89,18 @@ Done in M1-15. Opened from the row «Выходные и отпуск» in Setti
 Opened from the row «Услуги и цены» in Settings. The second line of the row counts the active services («3 услуги включены»); it says «Все услуги скрыты» when every service is hidden and «Услуг пока нет» when there are none, and it is absent while the data is not available.
 
 - The list shows every service in the server order (the order the bot uses), with its length and price, for example «60 мин · 8 000 ₸». Hidden services stay in place, are dimmed and signed «Скрыта — бот не предлагает».
-- «Добавить услугу» and a tap on a row open the service screen. For now it only says that editing is coming (M1-24, pull request 4 of 4).
+- «Добавить услугу» and a tap on a row open the service screen, see "Add and edit a service" below.
 - States: loading skeleton, empty list, offline without saved data, offline with the saved list and a banner, load error with «Обновить», and a warning with «Обновить» when a refresh fails.
 - Known gap: there is no switch in the list rows; a service is hidden or shown on its own screen.
+
+### Add and edit a service
+
+- Opened from the services list: a new service or an existing one.
+- Fields: name, duration chips (30 / 45 / 60 / 90 / 120; a stored non-standard duration such as 75 is kept as its own chip) and price in tenge.
+- The switch "Бот предлагает эту услугу" hides the service from the bot or restores it; nothing is deleted. A new service is always offered, so the switch exists only when editing.
+- An unchanged form saves nothing. Back discards the changes.
+- Offline, saving is disabled and a line explains why; without a saved list the screen waits for the connection.
+- Known gap: no "what to tell the client" text, the API has no such field.
 
 ## Data
 

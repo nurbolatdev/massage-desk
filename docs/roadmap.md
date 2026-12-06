@@ -766,6 +766,13 @@ A new database starts with three default services, and the master manages servic
 - **Branch:** `feature/mobile-services-edit`
 - **Pull request:** `feat(mobile): add and edit a service`
 - **Depends on:** pull request 3 of 4
+- **Commits:**
+  1. `feat(mobile): switch control and text field suffix and error`
+  1. `feat(mobile): duration chips and service screen texts`
+  1. `feat(mobile): new service screen`
+  1. `feat(mobile): edit a service and hide or restore it`
+  1. `fix(mobile): address review of the service form`
+  1. `fix(mobile): go back to the services list and tidy the service form`
 
 ## M2 · Button bot <a id="m2"></a>
 
