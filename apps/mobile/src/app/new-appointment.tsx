@@ -1,5 +1,5 @@
 import { Feather } from "@expo/vector-icons";
-import { normalizePhone } from "@massage-desk/shared";
+import { normalizeKzPhone, normalizePhone } from "@massage-desk/shared";
 import { randomUUID } from "expo-crypto";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useReducer, useRef, useState } from "react";
@@ -79,8 +79,12 @@ export default function NewAppointmentScreen() {
   const debounced = useDebouncedValue(form.phoneText, SEARCH_DELAY_MS);
   const search = useClientSearch(searchQuery(debounced));
   const query = searchQuery(debounced);
-  const phone = normalizePhone(form.phoneText.trim());
+  const typed = form.phoneText.trim();
+  // Only a Kazakhstan number may create a new client; a foreign number can still match an existing one.
+  const kzPhone = normalizeKzPhone(typed);
+  const matchPhone = kzPhone ?? normalizePhone(typed);
   const results = search.data ?? [];
+  const phone = results.some((c) => c.phone === matchPhone) ? matchPhone : kzPhone;
   const view = pickerView({
     query,
     online,

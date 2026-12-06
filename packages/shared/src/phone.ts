@@ -35,6 +35,16 @@ export function normalizePhone(
   return E164.test(parsed.number) ? parsed.number : null;
 }
 
+/**
+ * Like `normalizePhone`, but accepts only Kazakhstan numbers (+7 6xx/7xx). Input without "+" is read
+ * as a Kazakhstan number. Russian numbers share the "+7" prefix and give null.
+ */
+export function normalizeKzPhone(input: string): string | null {
+  const phone = normalizePhone(input, "KZ");
+  if (phone === null) return null;
+  return parsePhoneNumberFromString(phone)?.country === "KZ" ? phone : null;
+}
+
 /** Digits only, the format wa.me links and the WhatsApp API expect. */
 export function toWhatsAppId(phoneE164: string): string {
   return phoneE164.replace(/\D/g, "");
