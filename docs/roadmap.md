@@ -723,30 +723,30 @@ Today shows a break between working blocks as free time; read the working hours 
 
 A new database starts with three default services, and the master manages services in the app.
 
-#### Pull request 1 of 4
+**Pull request 1 of 4**
 
 - **Branch:** `feature/api-default-services`
 - **Pull request:** `feat(db): default services on an empty catalogue`
-- **Depends on:** M1-7
+- **Depends on:** M1-3, M1-8
 - **Commits:**
   1. `test(api): helper to remove default services in bot tests`
   1. `feat(db): default services on an empty catalogue`
   1. `refactor(db): dev seed relies on the default services`
   1. `docs: default services`
 
-#### Pull request 2 of 4
+**Pull request 2 of 4**
 
 - **Branch:** `feature/mobile-services-data`
 - **Pull request:** `feat(mobile): services data`
 - **Depends on:** pull request 1 of 4
 
-#### Pull request 3 of 4
+**Pull request 3 of 4**
 
 - **Branch:** `feature/mobile-services-list`
 - **Pull request:** `feat(mobile): services list in settings`
 - **Depends on:** pull request 2 of 4
 
-#### Pull request 4 of 4
+**Pull request 4 of 4**
 
 - **Branch:** `feature/mobile-services-edit`
 - **Pull request:** `feat(mobile): add and edit a service`
