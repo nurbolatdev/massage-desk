@@ -8,7 +8,7 @@ import NewAppointmentScreen from "@/app/new-appointment";
 import { clearBookingNotice, getBookingNotice } from "@/lib/data/bookingNotice";
 import { addDays, localDay } from "@/lib/data/days";
 import { ALREADY_BOOKED_TEXT, BOOK_FAILED, CHOOSE_TIME, conflictTitle, takenA11y } from "@/lib/data/newBooking";
-import { NAME_LABEL, NEW_CLIENT_INFO_BOLD, PHONE_STEP } from "@/lib/data/clientPicker";
+import { INVALID_PHONE_TEXT, NAME_LABEL, NEW_CLIENT_INFO_BOLD, NEW_CLIENT_LINK, PHONE_STEP } from "@/lib/data/clientPicker";
 import { queryKeys } from "@/lib/data/queryKeys";
 
 type Call = (path: string, init?: unknown) => Promise<unknown>;
@@ -356,8 +356,8 @@ describe("new appointment screen", () => {
   });
 
   it("names the client the server booked when the phone was taken in the meantime", async () => {
-    const phone = "+998901234567";
-    const gulnara: Schemas["ClientResponse"] = { ...client, id: "c2", name: "Гульнара" };
+    const phone = "+77011234567";
+    const gulnara: Schemas["ClientResponse"] = { ...client, id: "c2", name: "Гульнара", phone };
     let created = false;
     mockGet.mockImplementation(async (path, init) => {
       if (path === "/clients") return ok(created ? [gulnara] : []);
@@ -399,6 +399,75 @@ describe("new appointment screen", () => {
     await waitFor(() => expect(mockBack).toHaveBeenCalled());
     expect(mockPost).toHaveBeenCalledWith("/appointments", { params: { header: { "Idempotency-Key": expect.any(String) } }, body: { clientId: "c2", serviceId: "s1", start: free } });
     expect(getBookingNotice()?.clientName).toBe("Гульнара");
+  });
+
+  it("a new client needs a Kazakhstan number", async () => {
+    mockGet.mockImplementation(async (path, init) => {
+      if (path === "/clients") return ok([]);
+      if (path === "/services") return ok([service]);
+      if (path === "/slots") {
+        const requested = (init as { params: { query: { day: string } } }).params.query.day;
+        return ok({ day: requested, timeZone: TIME_ZONE, durationMin: 60, starts: [`${requested}T11:30:00+05:00`] });
+      }
+      throw new Error(`unexpected GET ${path}`);
+    });
+    await renderScreen();
+    const user = userEvent.setup();
+    const input = screen.getByLabelText(PHONE_STEP);
+
+    await user.type(input, "8 701 123 45 67");
+    await screen.findByText(NEW_CLIENT_INFO_BOLD);
+    expect(screen.queryByText(INVALID_PHONE_TEXT)).toBeNull();
+    await user.type(screen.getByLabelText(NAME_LABEL), "Айгуль");
+    await user.press(await screen.findByText("11:30"));
+    expect(screen.getByRole("button", { name: /^Записать ·/ })).toBeEnabled();
+
+    for (const foreign of ["+998901234567", "+7 916 123 45 67"]) {
+      await user.clear(input);
+      await user.type(input, foreign);
+      await user.press(await screen.findByText(NEW_CLIENT_LINK));
+      expect(await screen.findByText(INVALID_PHONE_TEXT)).toBeOnTheScreen();
+      expect(screen.queryByRole("button", { name: /^Записать ·/ })).toBeNull();
+      expect(screen.getByRole("button", { name: "Проверьте номер телефона" })).toBeDisabled();
+    }
+  });
+
+  it("an existing client with a foreign number can still be picked and booked", async () => {
+    mockPost.mockReset();
+    mockPost.mockResolvedValue(ok(booked, 201));
+    await renderScreen();
+    const user = userEvent.setup();
+
+    await user.type(screen.getByLabelText(PHONE_STEP), "+998901234567");
+    const found = await screen.findByText("Анна");
+    expect(screen.queryByText(NEW_CLIENT_LINK)).toBeNull();
+    await user.press(found);
+    await user.press(await screen.findByText("10:00"));
+    expect(screen.queryByText(INVALID_PHONE_TEXT)).toBeNull();
+    await user.press(screen.getByRole("button", { name: /^Записать ·/ }));
+    await waitFor(() => expect(mockPost).toHaveBeenCalledTimes(1));
+    expect(mockPost).toHaveBeenCalledWith("/appointments", expect.objectContaining({ body: expect.objectContaining({ clientId: "c1" }) }));
+  });
+
+  it("finds an existing client typed in the 8-format", async () => {
+    mockGet.mockImplementation(async (path, init) => {
+      if (path === "/clients") {
+        const q = (init as { params?: { query?: { q?: string } } } | undefined)?.params?.query?.q;
+        return ok(q === "+77011234567" ? [{ ...client, phone: "+77011234567" }] : []);
+      }
+      if (path === "/services") return ok([service]);
+      if (path === "/slots") {
+        const requested = (init as { params: { query: { day: string } } }).params.query.day;
+        return ok({ day: requested, timeZone: TIME_ZONE, durationMin: 60, starts: [`${requested}T11:30:00+05:00`] });
+      }
+      throw new Error(`unexpected GET ${path}`);
+    });
+    await renderScreen();
+    const user = userEvent.setup();
+
+    await user.type(screen.getByLabelText(PHONE_STEP), "8 701 123 45 67");
+    expect(await screen.findByText("Анна")).toBeOnTheScreen();
+    expect(screen.queryByText(NEW_CLIENT_INFO_BOLD)).toBeNull();
   });
 
   it("a retry after a lost response sends the same key and books without a conflict", async () => {

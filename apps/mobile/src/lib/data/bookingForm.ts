@@ -3,7 +3,7 @@ import { ApiError } from "@/lib/api/errors";
 import type { ClientResponse } from "./booking";
 import { ALREADY_BOOKED_TEXT, BOOK_FAILED, NOT_FOUND_BOOKING_TEXT, OUTSIDE_TEXT } from "./newBooking";
 
-export const INVALID_PHONE_TEXT = "Проверьте номер. Например: +998 90 123 45 67";
+export const INVALID_PHONE_TEXT = "Проверьте номер. Например: +7 701 123 45 67";
 
 export type BookingErrorKind = "taken" | "outside" | "notFound" | "invalidPhone" | "alreadyBooked" | "failed";
 
