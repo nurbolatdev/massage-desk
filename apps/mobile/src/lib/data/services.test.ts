@@ -51,6 +51,10 @@ describe("formatAmount", () => {
   ])("formats %s", (price, text) => {
     expect(formatAmount(price)).toBe(nb(text));
   });
+
+  it.each([NaN, Infinity, -Infinity])("returns a dash for %s", (price) => {
+    expect(formatAmount(price)).toBe("—");
+  });
 });
 
 describe("formatPrice", () => {

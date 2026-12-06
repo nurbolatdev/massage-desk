@@ -338,11 +338,13 @@ function useServiceSaved() {
         queryClient.invalidateQueries({ queryKey: queryKeys.services }),
         queryClient.invalidateQueries({ queryKey: queryKeys.slots.all }),
         queryClient.invalidateQueries({ queryKey: queryKeys.appointments.all }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.appointment.all }),
       ]);
     },
   };
 }
 
+/** Creates a service and refreshes the services cache. */
 export function useCreateService() {
   const saved = useServiceSaved();
   return useMutation({

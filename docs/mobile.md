@@ -7,7 +7,7 @@ Expo SDK 58, Expo Router (`apps/mobile/src/app`), installed as an APK via EAS Bu
 | Today | Next client in large type, call and WhatsApp buttons, day list | Done in M1-11; see [Today](#today) |
 | Calendar | Week and month | Week and month views, days off done in M1-14; see [Calendar](#calendar) |
 | Chats | Conversations and "I'll answer" take-over | M2 |
-| Settings | Days off and vacation | Done in M1-15; see [Days off and vacation](#days-off-and-vacation) |
+| Settings | Days off and vacation; services | Days off done in M1-15; services M1-24 in progress (list done, 3 of 4); see [Days off and vacation](#days-off-and-vacation) and [Services](#services) |
 
 **UX for an elderly user:** text 18–34, touch targets ≥ 56dp, high contrast, verbs on buttons, confirmation for destructive actions, plain wording. Tokens only from `src/theme`.
 
@@ -83,6 +83,15 @@ Done in M1-15. Opened from the row «Выходные и отпуск» in Setti
 - Removal asks for confirmation, removes the whole period and reopens the time for the bot and booking.
 - Offline, the list is shown from the saved copy; saving and removal are disabled and a banner explains why.
 - Known gaps: no weekly days off (they belong to working hours), part-day time off is not drawn in the calendar, no warning under a stored period that still has appointments.
+
+## Services
+
+Opened from the row «Услуги и цены» in Settings. The second line of the row counts the active services («3 услуги включены»); it says «Все услуги скрыты» when every service is hidden and «Услуг пока нет» when there are none, and it is absent while the data is not available.
+
+- The list shows every service in the server order (the order the bot uses), with its length and price, for example «60 мин · 8 000 ₸». Hidden services stay in place, are dimmed and signed «Скрыта — бот не предлагает».
+- «Добавить услугу» and a tap on a row open the service screen. They open the service screen described in "Add and edit a service" below.
+- States: loading skeleton, empty list, offline without saved data, offline with the saved list and a banner, load error with «Обновить», and a warning with «Обновить» when a refresh fails.
+- Known gap: there is no switch in the list rows; a service is hidden or shown on its own screen.
 
 ## Add and edit a service
 

@@ -56,6 +56,7 @@ describe("service hooks", () => {
     queryClient.setQueryData(queryKeys.services, [visible, hidden]);
     queryClient.setQueryData(queryKeys.slots.one("a", DAY), {});
     queryClient.setQueryData(queryKeys.appointments.range(DAY, DAY), []);
+    queryClient.setQueryData(queryKeys.appointment.one("x"), {});
   });
 
   afterEach(async () => {
@@ -84,6 +85,7 @@ describe("service hooks", () => {
     expect(invalidated(queryKeys.services)).toBe(true);
     expect(invalidated(queryKeys.slots.one("a", DAY))).toBe(true);
     expect(invalidated(queryKeys.appointments.range(DAY, DAY))).toBe(true);
+    expect(invalidated(queryKeys.appointment.one("x"))).toBe(true);
   });
 
   it("hiding replaces the entry in place and useServices drops it", async () => {
@@ -97,6 +99,7 @@ describe("service hooks", () => {
       body: { active: false },
     });
     expect(queryClient.getQueryData<Service[]>(queryKeys.services)).toEqual([{ ...visible, active: false }, hidden]);
+    mockGet.mockResolvedValue(ok([{ ...visible, active: false }, hidden]));
     const active = await renderHook(() => useServices(), { wrapper });
     const all = await renderHook(() => useAllServices(), { wrapper });
     await waitFor(() => expect(active.result.current.data).toEqual([]));

@@ -719,6 +719,54 @@ Today shows a break between working blocks as free time; read the working hours 
     1. `test(mobile): a break is not free time in the calendar`
     1. `docs: breaks in the calendar`
 
+### M1-24 · Default services and services in the app
+
+A new database starts with three default services, and the master manages services in the app.
+
+**Pull request 1 of 4**
+
+- **Branch:** `feature/api-default-services`
+- **Pull request:** `feat(db): default services on an empty catalogue`
+- **Depends on:** M1-3, M1-8
+- **Commits:**
+  1. `test(api): helper to remove default services in bot tests`
+  1. `feat(db): default services on an empty catalogue`
+  1. `refactor(db): dev seed relies on the default services`
+  1. `docs: default services`
+  1. `docs: fix default services roadmap and seed comment`
+  1. `docs(db): clarify when the default services appear`
+
+**Pull request 2 of 4**
+
+- **Branch:** `feature/mobile-services-data`
+- **Pull request:** `feat(mobile): services data layer`
+- **Depends on:** pull request 1 of 4
+- **Commits:**
+  1. `feat(mobile): service formatting and API calls`
+  1. `feat(mobile): service form validation and texts`
+  1. `feat(mobile): service hooks with cache refresh`
+  1. `fix(mobile): refresh appointment cards after a service change`
+
+**Pull request 3 of 4**
+
+- **Branch:** `feature/mobile-services-list`
+- **Pull request:** `feat(mobile): services list in settings`
+- **Depends on:** pull request 2 of 4
+- **Commits:**
+  1. `feat(mobile): services list texts and summary`
+  1. `feat(mobile): service screen route placeholder`
+  1. `refactor(mobile): shared dashed add button`
+  1. `feat(mobile): services list screen`
+  1. `feat(mobile): services row in settings`
+  1. `docs: services list in the app`
+  1. `fix(mobile): address review of the services list`
+
+**Pull request 4 of 4**
+
+- **Branch:** `feature/mobile-services-edit`
+- **Pull request:** `feat(mobile): add and edit a service`
+- **Depends on:** pull request 3 of 4
+
 ## M2 · Button bot <a id="m2"></a>
 
 Clients book themselves in WhatsApp with buttons; chats in the app and the admin panel. Ends with release **v0.2**.
