@@ -77,8 +77,10 @@ export default function NewAppointmentScreen() {
   const slots = useSlots(serviceId, day);
 
   const debounced = useDebouncedValue(form.phoneText, SEARCH_DELAY_MS);
-  const search = useClientSearch(searchQuery(debounced));
-  const query = searchQuery(debounced);
+  // A Kazakhstan number typed in any format is searched by its stored form (+7...).
+  const searchBy = (text: string) => normalizeKzPhone(text.trim()) ?? searchQuery(text);
+  const query = searchBy(debounced);
+  const search = useClientSearch(query);
   const typed = form.phoneText.trim();
   // Only a Kazakhstan number may create a new client; a foreign number can still match an existing one.
   const kzPhone = normalizeKzPhone(typed);
@@ -89,7 +91,7 @@ export default function NewAppointmentScreen() {
     query,
     online,
     results,
-    loading: search.isLoading || searchQuery(form.phoneText) !== searchQuery(debounced),
+    loading: search.isLoading || searchBy(form.phoneText) !== query,
     failed: search.isError,
     selectedId: form.clientId,
     newClient: form.newClient,

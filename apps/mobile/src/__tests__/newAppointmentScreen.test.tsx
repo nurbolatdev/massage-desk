@@ -439,12 +439,35 @@ describe("new appointment screen", () => {
     const user = userEvent.setup();
 
     await user.type(screen.getByLabelText(PHONE_STEP), "+998901234567");
-    await user.press(await screen.findByText("Анна"));
+    const found = await screen.findByText("Анна");
+    expect(screen.queryByText(NEW_CLIENT_LINK)).toBeNull();
+    await user.press(found);
     await user.press(await screen.findByText("10:00"));
     expect(screen.queryByText(INVALID_PHONE_TEXT)).toBeNull();
     await user.press(screen.getByRole("button", { name: /^Записать ·/ }));
     await waitFor(() => expect(mockPost).toHaveBeenCalledTimes(1));
     expect(mockPost).toHaveBeenCalledWith("/appointments", expect.objectContaining({ body: expect.objectContaining({ clientId: "c1" }) }));
+  });
+
+  it("finds an existing client typed in the 8-format", async () => {
+    mockGet.mockImplementation(async (path, init) => {
+      if (path === "/clients") {
+        const q = (init as { params?: { query?: { q?: string } } } | undefined)?.params?.query?.q;
+        return ok(q === "+77011234567" ? [{ ...client, phone: "+77011234567" }] : []);
+      }
+      if (path === "/services") return ok([service]);
+      if (path === "/slots") {
+        const requested = (init as { params: { query: { day: string } } }).params.query.day;
+        return ok({ day: requested, timeZone: TIME_ZONE, durationMin: 60, starts: [`${requested}T11:30:00+05:00`] });
+      }
+      throw new Error(`unexpected GET ${path}`);
+    });
+    await renderScreen();
+    const user = userEvent.setup();
+
+    await user.type(screen.getByLabelText(PHONE_STEP), "8 701 123 45 67");
+    expect(await screen.findByText("Анна")).toBeOnTheScreen();
+    expect(screen.queryByText(NEW_CLIENT_INFO_BOLD)).toBeNull();
   });
 
   it("a retry after a lost response sends the same key and books without a conflict", async () => {
