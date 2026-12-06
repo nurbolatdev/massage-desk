@@ -4,7 +4,7 @@ Source of truth: Flyway migrations in [`apps/api/src/main/resources/db`](../apps
 
 - `migration/` — portable PostgreSQL schema (local, tests, Supabase).
 - `migration-supabase/` — only with profile `supabase`: link to Supabase Auth, row level security, realtime.
-- `seed-dev/` — only with profile `seed`: placeholder services and working hours (repeatable, idempotent). Never enable on prod.
+- `seed-dev/` — only with profile `seed`: placeholder working hours (repeatable, idempotent). Never enable on prod.
 
 ## Connecting to the Supabase dev project
 1. In the project dashboard open **Connect** and copy the **session pooler** connection details (port 5432).
@@ -71,6 +71,7 @@ Also: `working_hours` (ISO weekday 1–7, several blocks per day for breaks), `t
 Incoming WhatsApp messages are written by the webhook (`direction = 'in'`, `author = 'client'`): one `conversations` row per client, `messages.wa_message_id` is unique, and `conversations.last_inbound_at` marks the start of the 24-hour reply window (advanced only by newly stored messages).
 `bot_sessions` (`V5`) stores one row per conversation (`conversation_id` primary key referencing `conversations(id) on delete cascade`) with the client's current step in the button booking flow (`step` in `menu`, `service`, `day`, `time`, `confirm`, `move_pick`, `cancel_pick`, `cancel_confirm`), optional `service_id`, local `day` (in `settings.time_zone`), `start_at`, `appointment_id`, and `updated_at` written from the API clock (sessions aged 24 hours or older restart from `menu`). There are no foreign keys to `services` or `appointments`: domain services re-check the ids on every use, and foreign keys would block deleting appointments in tests.
 `daily_summaries` (`V6`) stores one row per local day (`day` primary key, in `settings.time_zone`) with `sent_at` written from the API clock, inserted once per day by the morning summary and never updated.
+`V8` adds three default services (Классический массаж 60 min, Массаж спины 30 min, Массаж всего тела 90 min, placeholder prices) only when `services` is empty; a database that already has any service, active or hidden, is unchanged.
 
 ## Row level security (Supabase)
 Only with profile `supabase` (`migration-supabase/`). Every policy is select-only and for the `authenticated` role:
