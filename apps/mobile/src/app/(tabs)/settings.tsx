@@ -1,6 +1,6 @@
 import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useState, type ComponentProps } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -8,7 +8,8 @@ import { Button } from "@/components/Button";
 import { ConfirmSheet } from "@/components/ConfirmSheet";
 import { PressableSurface, Surface } from "@/components/Surface";
 import { useSession } from "@/lib/auth/session";
-import { useUpcomingTimeOff } from "@/lib/data/hooks";
+import { useAllServices, useUpcomingTimeOff } from "@/lib/data/hooks";
+import { SERVICES_TITLE, servicesSummary } from "@/lib/data/servicesList";
 import { TIME_OFF_SETTINGS_TITLE } from "@/lib/data/timeOffForm";
 import { timeOffSummary } from "@/lib/data/timeOffList";
 import { useNow } from "@/lib/time/useNow";
@@ -22,6 +23,35 @@ const CHEVRON_SIZE = 20;
 
 const SIGN_OUT_FAILED = "Не получилось выйти. Проверьте интернет и попробуйте ещё раз.";
 
+type SettingsRowProps = {
+  icon: ComponentProps<typeof Feather>["name"];
+  title: string;
+  value: string | undefined;
+  onPress: () => void;
+  divider?: boolean;
+};
+
+/** One tappable row of the settings card: icon tile, title, optional second line, chevron. */
+function SettingsRow({ icon, title, value, onPress, divider = false }: SettingsRowProps) {
+  return (
+    <PressableSurface
+      accessibilityRole="button"
+      accessibilityLabel={value === undefined ? title : `${title}, ${value}`}
+      onPress={onPress}
+      style={divider ? [styles.row, styles.rowDivider] : styles.row}
+    >
+      <View style={styles.tile}>
+        <Feather name={icon} size={ROW_ICON_SIZE} color={colors.primaryStrong} accessible={false} />
+      </View>
+      <View style={styles.rowText}>
+        <Text style={styles.rowTitle}>{title}</Text>
+        {value === undefined ? null : <Text style={styles.rowValue}>{value}</Text>}
+      </View>
+      <Feather name="chevron-right" size={CHEVRON_SIZE} color={colors.muted} accessible={false} />
+    </PressableSurface>
+  );
+}
+
 export default function SettingsScreen() {
   const router = useRouter();
   const { signOut } = useSession();
@@ -29,6 +59,7 @@ export default function SettingsScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>(undefined);
   const summary = timeOffSummary(useUpcomingTimeOff(useNow()).periods);
+  const servicesLine = servicesSummary(useAllServices().data);
 
   const close = () => {
     setOpen(false);
@@ -53,21 +84,19 @@ export default function SettingsScreen() {
           Настройки
         </Text>
         <Surface style={styles.card}>
-          <PressableSurface
-            accessibilityRole="button"
-            accessibilityLabel={summary === undefined ? TIME_OFF_SETTINGS_TITLE : `${TIME_OFF_SETTINGS_TITLE}, ${summary}`}
+          <SettingsRow
+            icon="calendar"
+            title={TIME_OFF_SETTINGS_TITLE}
+            value={summary}
             onPress={() => router.push("/time-off")}
-            style={styles.row}
-          >
-            <View style={styles.tile}>
-              <Feather name="calendar" size={ROW_ICON_SIZE} color={colors.primaryStrong} accessible={false} />
-            </View>
-            <View style={styles.rowText}>
-              <Text style={styles.rowTitle}>{TIME_OFF_SETTINGS_TITLE}</Text>
-              {summary === undefined ? null : <Text style={styles.rowValue}>{summary}</Text>}
-            </View>
-            <Feather name="chevron-right" size={CHEVRON_SIZE} color={colors.muted} accessible={false} />
-          </PressableSurface>
+          />
+          <SettingsRow
+            icon="tag"
+            title={SERVICES_TITLE}
+            value={servicesLine}
+            onPress={() => router.push("/services")}
+            divider
+          />
         </Surface>
       </View>
       <View style={styles.footer}>
@@ -100,6 +129,7 @@ const styles = StyleSheet.create({
     paddingVertical: space[12],
     paddingHorizontal: space[16],
   },
+  rowDivider: { borderTopWidth: 1, borderTopColor: colors.divider },
   tile: {
     width: ICON_TILE_SIZE,
     height: ICON_TILE_SIZE,
