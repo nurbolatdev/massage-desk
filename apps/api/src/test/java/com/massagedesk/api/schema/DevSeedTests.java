@@ -13,8 +13,13 @@ import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.test.context.ActiveProfiles;
 
 import javax.sql.DataSource;
+import java.util.List;
+import java.util.UUID;
 
-/** The "seed" profile fills an empty database with development data, and only once. */
+/**
+ * The "seed" profile adds placeholder working hours, and only once. It adds no services of its own:
+ * the catalogue is the default services from migration V8.
+ */
 @SpringBootTest
 @ActiveProfiles("seed")
 @Import(TestcontainersConfiguration.class)
@@ -27,8 +32,9 @@ class DevSeedTests {
     private DataSource dataSource;
 
     @Test
-    void seedLoadsServicesAndWorkingHours() {
+    void seedLoadsWorkingHoursAndKeepsTheDefaultServices() {
         assertThat(count("services")).isEqualTo(3);
+        assertThat(serviceIds()).containsExactlyInAnyOrderElementsOf(DefaultServices.IDS);
         assertThat(count("working_hours")).isEqualTo(12);
     }
 
@@ -37,7 +43,12 @@ class DevSeedTests {
         new ResourceDatabasePopulator(new ClassPathResource("db/seed-dev/R__dev_seed.sql")).execute(dataSource);
 
         assertThat(count("services")).isEqualTo(3);
+        assertThat(serviceIds()).containsExactlyInAnyOrderElementsOf(DefaultServices.IDS);
         assertThat(count("working_hours")).isEqualTo(12);
+    }
+
+    private List<UUID> serviceIds() {
+        return jdbc.queryForList("select id from services", UUID.class);
     }
 
     private int count(String table) {

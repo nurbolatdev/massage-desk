@@ -47,7 +47,7 @@ Secrets live only in the service Environment on Render. They are not in git, not
    Expect `200` and `{"status":"UP"}`.
 5. Once, in the production SQL editor, run `alter table public.flyway_schema_history enable row level security;` (see [data-model.md](data-model.md)).
 6. Create the master account as described in [api.md](api.md) (add a staff member).
-7. The master sets services, working hours and the time zone in the app. The dev seed is never applied to production.
+7. A new production database starts with three default services with placeholder prices. The master corrects prices, adds or hides services in the admin panel (and later in the app) and sets working hours and the time zone. The dev seed is never applied to production.
 
 ## Releases and rollback
 

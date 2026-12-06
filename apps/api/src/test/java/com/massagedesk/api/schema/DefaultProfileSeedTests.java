@@ -3,6 +3,7 @@ package com.massagedesk.api.schema;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.massagedesk.api.TestcontainersConfiguration;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -10,7 +11,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.TestPropertySource;
 
-/** Without the "seed" profile no development data is loaded. */
+/** Without the "seed" profile no development data is loaded, only the default services from V8. */
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
 // Distinct context key so this test gets its own database and does not depend on other tests' cleanup.
@@ -21,8 +22,9 @@ class DefaultProfileSeedTests {
     private JdbcTemplate jdbc;
 
     @Test
-    void servicesAndWorkingHoursStayEmpty() {
-        assertThat(count("select count(*) from services")).isZero();
+    void onlyDefaultServicesAndNoWorkingHours() {
+        assertThat(jdbc.queryForList("select id from services order by sort_order", UUID.class))
+                .containsExactlyElementsOf(DefaultServices.IDS);
         assertThat(count("select count(*) from working_hours")).isZero();
     }
 
