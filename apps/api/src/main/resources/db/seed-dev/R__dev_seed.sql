@@ -1,5 +1,5 @@
 -- Development seed (profile "seed"): placeholder working hours so the schedule has
--- something to show. Services come from migration V8 on every database.
+-- something to show. Services come from migration V8 when the catalogue is empty.
 -- Repeatable and idempotent: runs after all versioned migrations, never duplicates rows.
 
 -- Monday to Saturday, 10:00-14:00 and 15:00-19:00 (a break between the blocks).
