@@ -175,25 +175,26 @@ describe("settings screen", () => {
     mockGet.mockImplementation(() => new Promise(() => undefined));
     await renderScreen();
 
-    expect(screen.queryByText(/услуги|Услуг пока/)).toBeNull();
+    expect(screen.queryByText(/включен|скрыты|Услуг пока нет/)).toBeNull();
   });
 
   it("shows no services line after a failed request", async () => {
     mockGet.mockImplementation(async (path) => {
       if (path === "/services") return { error: { code: "INTERNAL" }, response: new Response(null, { status: 500 }) };
+      if (path === "/time-off") return ok([]);
       return ok(settings);
     });
     await renderScreen();
     await new Promise((resolve) => setTimeout(resolve, 50));
 
-    expect(screen.queryByText(/услуги|Услуг пока/)).toBeNull();
+    expect(screen.queryByText(/включен|скрыты|Услуг пока нет/)).toBeNull();
   });
 
   it("shows no services line offline without saved data", async () => {
     onlineManager.setOnline(false);
     await renderScreen();
 
-    expect(screen.queryByText(/услуги|Услуг пока/)).toBeNull();
+    expect(screen.queryByText(/включен|скрыты|Услуг пока нет/)).toBeNull();
     expect(mockGet).not.toHaveBeenCalled();
   });
 

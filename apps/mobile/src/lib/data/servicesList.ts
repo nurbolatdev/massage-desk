@@ -23,7 +23,7 @@ export const EDIT_SERVICE_SOON_TEXT =
 /** Spoken label of a list row: "Массаж спины, 60 мин · 8 000 ₸", hidden ones say the bot does not offer it. */
 export function serviceRowLabel(service: Service): string {
   const base = `${service.name}, ${serviceLine(service)}`;
-  return service.active ? base : `${base}, скрыта — бот не предлагает`;
+  return service.active ? base : `${base}, ${HIDDEN_SERVICE_TEXT.toLowerCase()}`;
 }
 
 /** Second line of the Settings row: how many services are on; undefined while there is no data. */

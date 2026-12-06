@@ -7,7 +7,7 @@ Expo SDK 58, Expo Router (`apps/mobile/src/app`), installed as an APK via EAS Bu
 | Today | Next client in large type, call and WhatsApp buttons, day list | Done in M1-11; see [Today](#today) |
 | Calendar | Week and month | Week and month views, days off done in M1-14; see [Calendar](#calendar) |
 | Chats | Conversations and "I'll answer" take-over | M2 |
-| Settings | Days off and vacation; services | Done in M1-15 and M1-24; see [Days off and vacation](#days-off-and-vacation) and [Services](#services) |
+| Settings | Days off and vacation; services | Days off done in M1-15; services M1-24 in progress (list done, 3 of 4); see [Days off and vacation](#days-off-and-vacation) and [Services](#services) |
 
 **UX for an elderly user:** text 18–34, touch targets ≥ 56dp, high contrast, verbs on buttons, confirmation for destructive actions, plain wording. Tokens only from `src/theme`.
 
