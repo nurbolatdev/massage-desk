@@ -12,6 +12,8 @@ import type { BookInput } from "./booking";
 import { bookAppointment, fetchServices, fetchSlots, searchClients } from "./booking";
 import { isDay, localDay, nextDay } from "./days";
 import { queryKeys } from "./queryKeys";
+import type { CreateServiceBody, Service, UpdateServiceBody } from "./services";
+import { createService, updateService, upsertService } from "./services";
 import type { CreateTimeOffInput } from "./timeOff";
 import type { TimeOffItem } from "./timeOff";
 import { createTimeOff, deleteTimeOff, fetchTimeOff, toTimeOffPeriods, withoutTimeOff } from "./timeOff";
@@ -311,6 +313,54 @@ export function useServices() {
     queryFn: () => fetchServices(api),
     staleTime: SETTINGS_STALE_TIME,
     select: (list) => list.filter((s) => s.active),
+  });
+}
+
+/** All services, hidden ones included. Shares the cache entry with `useServices`. */
+export function useAllServices() {
+  return useQuery({
+    queryKey: queryKeys.services,
+    queryFn: () => fetchServices(api),
+    staleTime: SETTINGS_STALE_TIME,
+  });
+}
+
+function useServiceSaved() {
+  const queryClient = useQueryClient();
+  return {
+    onSuccess: async (saved: Service) => {
+      await queryClient.cancelQueries({ queryKey: queryKeys.services });
+      queryClient.setQueryData<Service[]>(queryKeys.services, (list) => upsertService(list, saved));
+    },
+    // The screen must not wait for the lists to reload, so this is not awaited.
+    onSettled: () => {
+      void Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.services }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.slots.all }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.appointments.all }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.appointment.all }),
+      ]);
+    },
+  };
+}
+
+/** Creates a service and refreshes the services cache. */
+export function useCreateService() {
+  const saved = useServiceSaved();
+  return useMutation({
+    mutationFn: (body: CreateServiceBody) => createService(api, body),
+    networkMode: "always",
+    ...saved,
+  });
+}
+
+/** Edit, hide or restore (`{ active }`) one service. */
+export function useUpdateService() {
+  const saved = useServiceSaved();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: UpdateServiceBody }) => updateService(api, id, body),
+    networkMode: "always",
+    ...saved,
   });
 }
 
