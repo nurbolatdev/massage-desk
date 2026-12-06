@@ -84,6 +84,15 @@ Done in M1-15. Opened from the row «Выходные и отпуск» in Setti
 - Offline, the list is shown from the saved copy; saving and removal are disabled and a banner explains why.
 - Known gaps: no weekly days off (they belong to working hours), part-day time off is not drawn in the calendar, no warning under a stored period that still has appointments.
 
+## Add and edit a service
+
+- Opened from the services list: a new service or an existing one.
+- Fields: name, duration chips (30 / 45 / 60 / 90 / 120; a stored non-standard duration such as 75 is kept as its own chip) and price in tenge.
+- The switch "Бот предлагает эту услугу" hides the service from the bot or restores it; nothing is deleted. A new service is always offered, so the switch exists only when editing.
+- An unchanged form saves nothing. Back discards the changes.
+- Offline, saving is disabled and a line explains why; without a saved list the screen waits for the connection.
+- Known gap: no "what to tell the client" text, the API has no such field.
+
 ## Data
 
 - Setup: set `EXPO_PUBLIC_API_URL` in `apps/mobile/.env` (see `.env.example`). On a phone use the computer's LAN address, not `localhost`. For the APK the URL comes from the build environment, see [Build and install](#build-and-install).

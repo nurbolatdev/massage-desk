@@ -4,10 +4,12 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput
 import { Button } from "@/components/Button";
 import { DurationChips } from "@/components/DurationChips";
 import { ErrorBanner } from "@/components/ErrorBanner";
+import { Switch } from "@/components/Switch";
 import { TextField } from "@/components/TextField";
 import { useCreateService, useUpdateService } from "@/lib/data/hooks";
 import {
   FIELD_ORDER,
+  HIDDEN_HINT,
   checkDraft,
   createBody,
   draftFrom,
@@ -21,6 +23,7 @@ import {
   DURATION_TITLE,
   NAME_LABEL,
   NEW_SERVICE_DURATION,
+  OFFERED_LABEL,
   PRICE_SUFFIX,
   PRICE_TITLE,
   SAVE_OFFLINE_TEXT,
@@ -29,7 +32,7 @@ import {
   durationChoices,
 } from "@/lib/data/serviceScreen";
 import type { Service } from "@/lib/data/services";
-import { colors, space, typography } from "@/theme";
+import { colors, radii, space, typography } from "@/theme";
 
 type Props = { service: Service | null; online: boolean; onDone: () => void };
 
@@ -39,6 +42,7 @@ export function ServiceForm({ service, online, onDone }: Props) {
     return service === null ? { ...initial, duration: String(NEW_SERVICE_DURATION) } : initial;
   });
   const [tried, setTried] = useState(false);
+  const [active, setActive] = useState(service?.active ?? true);
   const create = useCreateService();
   const update = useUpdateService();
   const nameRef = useRef<ComponentRef<typeof TextInput>>(null);
@@ -48,10 +52,13 @@ export function ServiceForm({ service, online, onDone }: Props) {
   const saveError = create.error ?? update.error;
   const problems = tried ? checkDraft(draft).problems : {};
 
-  const change = (next: Partial<ServiceDraft>) => {
-    setDraft((current) => ({ ...current, ...next }));
+  const clearError = () => {
     if (create.isError) create.reset();
     if (update.isError) update.reset();
+  };
+  const change = (next: Partial<ServiceDraft>) => {
+    setDraft((current) => ({ ...current, ...next }));
+    clearError();
   };
 
   const submit = () => {
@@ -67,7 +74,7 @@ export function ServiceForm({ service, online, onDone }: Props) {
       create.mutate(createBody(values), { onSuccess: onDone });
       return;
     }
-    const body = updateBody(service, values);
+    const body = updateBody(service, values, active);
     if (isEmptyBody(body)) {
       onDone();
       return;
@@ -104,6 +111,23 @@ export function ServiceForm({ service, online, onDone }: Props) {
           editable={!pending}
           error={problems.price}
         />
+        {service !== null && (
+          <>
+            <View style={styles.row}>
+              <Text style={styles.rowLabel}>{OFFERED_LABEL}</Text>
+              <Switch
+                value={active}
+                onValueChange={(next) => {
+                  setActive(next);
+                  clearError();
+                }}
+                accessibilityLabel={OFFERED_LABEL}
+                disabled={pending}
+              />
+            </View>
+            {!active && <Text style={styles.offline}>{HIDDEN_HINT}</Text>}
+          </>
+        )}
         {saveError ? <ErrorBanner message={serviceSaveErrorText(serviceSaveErrorKind(saveError), saveError)} /> : null}
         {!online && <Text style={styles.offline}>{SAVE_OFFLINE_TEXT}</Text>}
       </ScrollView>
@@ -117,6 +141,16 @@ export function ServiceForm({ service, online, onDone }: Props) {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { flexGrow: 1, paddingTop: space[4], paddingHorizontal: space[16], paddingBottom: space[24], gap: space[12] },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[12],
+    backgroundColor: colors.surface,
+    borderRadius: radii[16],
+    paddingVertical: space[12],
+    paddingHorizontal: space[14],
+  },
+  rowLabel: { ...typography.body, fontWeight: "600", color: colors.ink, flex: 1 },
   offline: { ...typography.body, color: colors.muted },
   footer: { paddingTop: space[12], paddingHorizontal: space[16], paddingBottom: space[20] },
 });
