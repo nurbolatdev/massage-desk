@@ -3,6 +3,7 @@ package com.massagedesk.api.schedule;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.massagedesk.api.TestcontainersConfiguration;
+import com.massagedesk.api.schema.DefaultServices;
 import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
 import java.time.DayOfWeek;
@@ -39,6 +40,7 @@ class ScheduleRepositoriesTests {
 
     @Test
     void listsOnlyActiveServicesInOrder() {
+        DefaultServices.remove(jdbc);
         MassageService second = new MassageService("Classic", 60, new BigDecimal("150000.50"), 2);
         MassageService first = new MassageService("Back", 30, new BigDecimal("90000.00"), 1);
         MassageService inactive = new MassageService("Old", 45, new BigDecimal("1.00"), 0);
