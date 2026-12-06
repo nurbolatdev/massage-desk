@@ -47,6 +47,7 @@ export function ServiceForm({ service, online, onDone }: Props) {
   const update = useUpdateService();
   const nameRef = useRef<ComponentRef<typeof TextInput>>(null);
   const priceRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const submitting = useRef(false);
 
   const pending = create.isPending || update.isPending;
   const saveError = create.error ?? update.error;
@@ -62,16 +63,21 @@ export function ServiceForm({ service, online, onDone }: Props) {
   };
 
   const submit = () => {
-    if (pending || !online) return;
+    if (pending || submitting.current || !online) return;
     setTried(true);
     const { values, problems: found } = checkDraft(draft);
     if (values === null) {
       const first = FIELD_ORDER.find((field) => field !== "duration" && found[field] !== undefined);
-      (first === "name" ? nameRef : priceRef).current?.focus();
+      if (first) (first === "name" ? nameRef : priceRef).current?.focus();
       return;
     }
+    const settle = { onSuccess: onDone, onSettled: () => {
+        submitting.current = false;
+      },
+    };
     if (service === null) {
-      create.mutate(createBody(values), { onSuccess: onDone });
+      submitting.current = true;
+      create.mutate(createBody(values), settle);
       return;
     }
     const body = updateBody(service, values, active);
@@ -79,7 +85,8 @@ export function ServiceForm({ service, online, onDone }: Props) {
       onDone();
       return;
     }
-    update.mutate({ id: service.id, body }, { onSuccess: onDone });
+    submitting.current = true;
+    update.mutate({ id: service.id, body }, settle);
   };
 
   return (
@@ -114,7 +121,9 @@ export function ServiceForm({ service, online, onDone }: Props) {
         {service !== null && (
           <>
             <View style={styles.row}>
-              <Text style={styles.rowLabel}>{OFFERED_LABEL}</Text>
+              <Text importantForAccessibility="no" accessible={false} style={styles.rowLabel}>
+                {OFFERED_LABEL}
+              </Text>
               <Switch
                 value={active}
                 onValueChange={(next) => {
@@ -125,13 +134,13 @@ export function ServiceForm({ service, online, onDone }: Props) {
                 disabled={pending}
               />
             </View>
-            {!active && <Text style={styles.offline}>{HIDDEN_HINT}</Text>}
+            {!active && <Text style={styles.hint}>{HIDDEN_HINT}</Text>}
           </>
         )}
         {saveError ? <ErrorBanner message={serviceSaveErrorText(serviceSaveErrorKind(saveError), saveError)} /> : null}
-        {!online && <Text style={styles.offline}>{SAVE_OFFLINE_TEXT}</Text>}
       </ScrollView>
       <View style={styles.footer}>
+        {!online && <Text style={styles.offline}>{SAVE_OFFLINE_TEXT}</Text>}
         <Button label={pending ? SAVING_LABEL : SAVE_SERVICE_LABEL} onPress={submit} disabled={!online || pending} />
       </View>
     </KeyboardAvoidingView>
@@ -151,6 +160,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space[14],
   },
   rowLabel: { ...typography.body, fontWeight: "600", color: colors.ink, flex: 1 },
-  offline: { ...typography.body, color: colors.muted },
+  hint: { ...typography.body, color: colors.muted },
+  offline: { ...typography.body, color: colors.muted, marginBottom: space[8] },
   footer: { paddingTop: space[12], paddingHorizontal: space[16], paddingBottom: space[20] },
 });

@@ -2,6 +2,7 @@ import { describe, expect, it, jest } from "@jest/globals";
 import { render, screen } from "@testing-library/react-native";
 
 import { TextField } from "@/components/TextField";
+import { colors } from "@/theme";
 
 describe("TextField", () => {
   it("finds a plain field by its label", async () => {
@@ -39,5 +40,15 @@ describe("TextField", () => {
   it("shows no error text without the prop", async () => {
     await render(<TextField label="Цена" value="" onChangeText={jest.fn()} />);
     expect(screen.queryByText("Укажите цену.")).not.toBeOnTheScreen();
+  });
+
+  it("draws no red border for an empty error text", async () => {
+    await render(<TextField label="Цена" value="" onChangeText={jest.fn()} error="" />);
+    expect(screen.getByLabelText("Цена").parent).not.toHaveStyle({ borderColor: colors.danger });
+  });
+
+  it("draws a red border for an error text", async () => {
+    await render(<TextField label="Цена" value="" onChangeText={jest.fn()} error="Укажите цену." />);
+    expect(screen.getByLabelText("Цена").parent).toHaveStyle({ borderColor: colors.danger });
   });
 });

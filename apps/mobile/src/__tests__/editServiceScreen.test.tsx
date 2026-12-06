@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import type { components } from "@massage-desk/api-types";
 import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, userEvent, waitFor } from "@testing-library/react-native";
+import { act, cleanup, render, screen, userEvent, waitFor } from "@testing-library/react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import EditServiceScreen from "@/app/services/[id]";
@@ -42,6 +42,7 @@ jest.mock("@/lib/api", () => ({
 const s1 = { id: "s1", name: "Массаж спины", durationMin: 30, price: 5000, active: true } as Service;
 const s2 = { id: "s2", name: "Классический массаж", durationMin: 60, price: 8000, active: true } as Service;
 const s3 = { id: "s3", name: "Массаж стоп", durationMin: 75, price: 6000, active: false } as Service;
+const s4 = { id: "s4", name: "Долгий массаж", durationMin: 5000, price: 9000, active: true } as Service;
 const all = [s1, s2, s3];
 
 function ok(data: unknown) {
@@ -132,6 +133,16 @@ describe("edit service screen", () => {
     });
   });
 
+  it("exposes the offered label only on the switch", async () => {
+    await renderScreen();
+    await screen.findByDisplayValue("Классический массаж");
+
+    expect(screen.getAllByLabelText("Бот предлагает эту услугу")).toHaveLength(1);
+    const text = screen.getByText("Бот предлагает эту услугу");
+    expect(text).toHaveProp("accessible", false);
+    expect(text).toHaveProp("importantForAccessibility", "no");
+  });
+
   it("hides a service through the switch", async () => {
     const user = userEvent.setup();
     await renderScreen();
@@ -177,6 +188,45 @@ describe("edit service screen", () => {
     expect(screen.queryByRole("button", { name: "Сохранить" })).toBeNull();
   });
 
+  it("keeps the loading placeholders without extra padding", async () => {
+    mockGet.mockReturnValue(new Promise(() => {}));
+    await renderScreen();
+
+    const placeholders = await screen.findByLabelText("Загрузка");
+    expect(placeholders).toHaveStyle({ gap: 12 });
+    expect(placeholders).not.toHaveStyle({ paddingHorizontal: 16 });
+  });
+
+  it("does not send a service whose duration is out of range", async () => {
+    mockParams.mockReturnValue({ id: "s4" });
+    mockGet.mockResolvedValue(ok([...all, s4]));
+    const user = userEvent.setup();
+    await renderScreen();
+    await screen.findByLabelText("Цена, ₸");
+
+    await user.press(saveButton());
+
+    expect(mockPatch).not.toHaveBeenCalled();
+  });
+
+  it("sends one request for two presses in the same tick", async () => {
+    mockPatch.mockReturnValue(new Promise(() => {}));
+    const user = userEvent.setup();
+    await renderScreen();
+    const price = await screen.findByLabelText("Цена, ₸");
+    await user.clear(price);
+    await user.type(price, "9000");
+
+    const button = saveButton();
+    const press = button.props.onClick as () => void;
+    await act(() => {
+      press();
+      press();
+    });
+
+    expect(mockPatch).toHaveBeenCalledTimes(1);
+  });
+
   it("shows a not-found block for an unknown id", async () => {
     mockParams.mockReturnValue({ id: "zzz" });
     const user = userEvent.setup();
@@ -199,7 +249,7 @@ describe("edit service screen", () => {
     await renderScreen();
 
     expect(await screen.findByDisplayValue("Классический массаж")).toBeTruthy();
-    expect(screen.getAllByText(SAVE_OFFLINE_TEXT).length).toBeGreaterThan(0);
+    expect(screen.getByText(SAVE_OFFLINE_TEXT)).toBeTruthy();
     expect(saveButton().props.accessibilityState).toMatchObject({ disabled: true });
   });
 

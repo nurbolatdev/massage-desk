@@ -1,13 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useState, type ComponentRef, type Ref } from "react";
-import {
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-  type TextInputProps,
-} from "react-native";
+import { Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
 
 import { colors, radii, size, space, typography } from "@/theme";
 
@@ -50,13 +43,7 @@ export function TextField({
   return (
     <View style={styles.wrapper}>
       <Text style={styles.label}>{label}</Text>
-      <View
-        style={[
-          styles.box,
-          focused && styles.boxFocused,
-          error !== undefined && styles.boxError,
-        ]}
-      >
+      <View style={[styles.box, focused && styles.boxFocused, error ? styles.boxError : null]}>
         <TextInput
           {...inputProps}
           ref={ref}
@@ -82,11 +69,7 @@ export function TextField({
             onPress={() => setRevealed((current) => !current)}
             style={styles.eye}
           >
-            <Ionicons
-              name={revealed ? "eye-off-outline" : "eye-outline"}
-              size={ICON_SIZE}
-              color={colors.muted}
-            />
+            <Ionicons name={revealed ? "eye-off-outline" : "eye-outline"} size={ICON_SIZE} color={colors.muted} />
           </Pressable>
         ) : null}
       </View>
@@ -115,20 +98,9 @@ const styles = StyleSheet.create({
   },
   boxFocused: { borderColor: colors.primary },
   boxError: { borderColor: colors.danger },
-  suffix: {
-    ...typography.body,
-    fontWeight: "700",
-    color: colors.muted,
-    paddingRight: space[12],
-  },
+  suffix: { ...typography.body, fontWeight: "700", color: colors.muted, paddingRight: space[12] },
   error: { ...typography.body, color: colors.danger },
-  input: {
-    ...typography.body,
-    fontWeight: "600",
-    color: colors.ink,
-    flex: 1,
-    minWidth: 0,
-  },
+  input: { ...typography.body, fontWeight: "600", color: colors.ink, flex: 1, minWidth: 0 },
   eye: {
     width: size.iconButton,
     height: size.iconButton,

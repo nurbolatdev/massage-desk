@@ -15,7 +15,6 @@ import {
   GONE_TITLE,
   LOAD_FAILED_TEXT,
   LOAD_OFFLINE_TEXT,
-  SAVE_OFFLINE_TEXT,
   SERVICE_TITLE,
 } from "@/lib/data/serviceScreen";
 import { FORBIDDEN_TEXT, RETRY_LABEL, todayState } from "@/lib/data/todayState";
@@ -46,11 +45,6 @@ export default function EditServiceScreen() {
   const form =
     state.view === "list" && service !== undefined ? (
       <View style={styles.flex}>
-        {state.showOfflineBanner && (
-          <View style={styles.banner}>
-            <OfflineBanner savedAt={null} text={SAVE_OFFLINE_TEXT} />
-          </View>
-        )}
         <ServiceForm key={service.id} service={service} online={online} onDone={goBack} />
       </View>
     ) : null;
@@ -61,7 +55,7 @@ export default function EditServiceScreen() {
       {form ?? (
         <ScrollView contentContainerStyle={styles.content}>
           {state.view === "loading" && (
-            <View accessible accessibilityLabel={LOADING_LABEL} style={styles.content}>
+            <View accessible accessibilityLabel={LOADING_LABEL} style={styles.placeholders}>
               {PLACEHOLDERS.map((n) => (
                 <View key={n} style={styles.placeholder} />
               ))}
@@ -90,7 +84,7 @@ export default function EditServiceScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg },
   flex: { flex: 1 },
-  banner: { paddingTop: space[4], paddingHorizontal: space[16] },
+  placeholders: { gap: space[12] },
   content: { flexGrow: 1, paddingTop: space[4], paddingHorizontal: space[16], paddingBottom: space[24], gap: space[12] },
   placeholder: { height: size.field, borderRadius: radii[16], backgroundColor: colors.segmentBg },
   gone: { flexGrow: 1, alignItems: "center", justifyContent: "center", gap: space[12] },
