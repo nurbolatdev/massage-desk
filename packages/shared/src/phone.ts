@@ -36,8 +36,9 @@ export function normalizePhone(
 }
 
 /**
- * Like `normalizePhone`, but accepts only Kazakhstan numbers (mobile and landline numbers of Kazakhstan, +7 7xx). Input without "+" is read
- * as a Kazakhstan number. Russian numbers share the "+7" prefix and give null.
+ * Like `normalizePhone`, but accepts only mobile and landline numbers of Kazakhstan
+ * (+7 7xx). Input without "+" is read as a Kazakhstan number. Russian numbers share
+ * the "+7" prefix and give null.
  */
 export function normalizeKzPhone(input: string): string | null {
   const phone = normalizePhone(input, "KZ");
