@@ -1,6 +1,13 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useState, type ComponentRef, type Ref } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type TextInputProps,
+} from "react-native";
 
 import { colors, radii, size, space, typography } from "@/theme";
 
@@ -11,6 +18,8 @@ type Props = {
   revealable?: boolean;
   ref?: Ref<ComponentRef<typeof TextInput>>;
   editable?: boolean;
+  suffix?: string;
+  error?: string;
 } & Pick<
   TextInputProps,
   | "keyboardType"
@@ -31,6 +40,8 @@ export function TextField({
   revealable = false,
   ref,
   editable = true,
+  suffix,
+  error,
   ...inputProps
 }: Props) {
   const [focused, setFocused] = useState(false);
@@ -39,11 +50,17 @@ export function TextField({
   return (
     <View style={styles.wrapper}>
       <Text style={styles.label}>{label}</Text>
-      <View style={[styles.box, focused && styles.boxFocused]}>
+      <View
+        style={[
+          styles.box,
+          focused && styles.boxFocused,
+          error !== undefined && styles.boxError,
+        ]}
+      >
         <TextInput
           {...inputProps}
           ref={ref}
-          accessibilityLabel={label}
+          accessibilityLabel={suffix ? `${label}, ${suffix}` : label}
           value={value}
           onChangeText={onChangeText}
           editable={editable}
@@ -53,6 +70,11 @@ export function TextField({
           onBlur={() => setFocused(false)}
           style={styles.input}
         />
+        {suffix ? (
+          <Text accessible={false} style={styles.suffix}>
+            {suffix}
+          </Text>
+        ) : null}
         {revealable ? (
           <Pressable
             accessibilityRole="button"
@@ -60,10 +82,19 @@ export function TextField({
             onPress={() => setRevealed((current) => !current)}
             style={styles.eye}
           >
-            <Ionicons name={revealed ? "eye-off-outline" : "eye-outline"} size={ICON_SIZE} color={colors.muted} />
+            <Ionicons
+              name={revealed ? "eye-off-outline" : "eye-outline"}
+              size={ICON_SIZE}
+              color={colors.muted}
+            />
           </Pressable>
         ) : null}
       </View>
+      {error ? (
+        <Text accessibilityLiveRegion="polite" style={styles.error}>
+          {error}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -83,7 +114,21 @@ const styles = StyleSheet.create({
     paddingRight: space[6],
   },
   boxFocused: { borderColor: colors.primary },
-  input: { ...typography.body, fontWeight: "600", color: colors.ink, flex: 1, minWidth: 0 },
+  boxError: { borderColor: colors.danger },
+  suffix: {
+    ...typography.body,
+    fontWeight: "700",
+    color: colors.muted,
+    paddingRight: space[12],
+  },
+  error: { ...typography.body, color: colors.danger },
+  input: {
+    ...typography.body,
+    fontWeight: "600",
+    color: colors.ink,
+    flex: 1,
+    minWidth: 0,
+  },
   eye: {
     width: size.iconButton,
     height: size.iconButton,
