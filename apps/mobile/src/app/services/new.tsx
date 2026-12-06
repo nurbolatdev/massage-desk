@@ -14,7 +14,7 @@ export default function NewServiceScreen() {
 
   const goBack = () => {
     if (router.canGoBack()) router.back();
-    else router.replace("/settings");
+    else router.replace("/services");
   };
 
   return (

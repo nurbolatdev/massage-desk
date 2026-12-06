@@ -71,7 +71,9 @@ export function ServiceForm({ service, online, onDone }: Props) {
       if (first) (first === "name" ? nameRef : priceRef).current?.focus();
       return;
     }
-    const settle = { onSuccess: onDone, onSettled: () => {
+    const settle = {
+      onSuccess: onDone,
+      onSettled: () => {
         submitting.current = false;
       },
     };

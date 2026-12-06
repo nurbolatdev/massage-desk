@@ -39,14 +39,12 @@ export default function EditServiceScreen() {
 
   const goBack = () => {
     if (router.canGoBack()) router.back();
-    else router.replace("/settings");
+    else router.replace("/services");
   };
 
   const form =
     state.view === "list" && service !== undefined ? (
-      <View style={styles.flex}>
-        <ServiceForm key={service.id} service={service} online={online} onDone={goBack} />
-      </View>
+      <ServiceForm key={service.id} service={service} online={online} onDone={goBack} />
     ) : null;
 
   return (
@@ -83,7 +81,6 @@ export default function EditServiceScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg },
-  flex: { flex: 1 },
   placeholders: { gap: space[12] },
   content: { flexGrow: 1, paddingTop: space[4], paddingHorizontal: space[16], paddingBottom: space[24], gap: space[12] },
   placeholder: { height: size.field, borderRadius: radii[16], backgroundColor: colors.segmentBg },

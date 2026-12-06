@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals
 import type { components } from "@massage-desk/api-types";
 import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, render, screen, userEvent, waitFor } from "@testing-library/react-native";
+import { TextInput } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import EditServiceScreen from "@/app/services/[id]";
@@ -91,6 +92,7 @@ describe("edit service screen", () => {
     await cleanup();
     onlineManager.setOnline(true);
     queryClient.clear();
+    jest.restoreAllMocks();
   });
 
   it("shows the loaded service", async () => {
@@ -203,10 +205,13 @@ describe("edit service screen", () => {
     const user = userEvent.setup();
     await renderScreen();
     await screen.findByLabelText("Цена, ₸");
+    const focus = jest.spyOn(TextInput.prototype as unknown as { focus: () => void }, "focus");
+    focus.mockClear();
 
     await user.press(saveButton());
 
     expect(mockPatch).not.toHaveBeenCalled();
+    expect(focus).not.toHaveBeenCalled();
   });
 
   it("sends one request for two presses in the same tick", async () => {
@@ -218,6 +223,7 @@ describe("edit service screen", () => {
     await user.type(price, "9000");
 
     const button = saveButton();
+    // two presses in one act, before isPending re-renders
     const press = button.props.onClick as () => void;
     await act(() => {
       press();
