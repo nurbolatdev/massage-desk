@@ -13,8 +13,13 @@ export type UpdateServiceBody = components["schemas"]["UpdateServiceRequest"];
 
 type Api = ReturnType<typeof createApi>;
 
-/** "8 000", "1 500,5": up to 2 decimals, thousands grouped by a non-breaking space, no ICU needed. */
+/**
+ * "8 000", "1 500,5": up to 2 decimals, thousands grouped by a non-breaking space, no ICU needed.
+ * Returns "—" for a non-finite number. Half-cent rounding differs from Intl (1.005 -> "1", 2.675 -> "2,67"),
+ * which does not matter for API prices (at most 2 decimals).
+ */
 export function formatAmount(price: number): string {
+  if (!Number.isFinite(price)) return "—";
   const [whole = "0", fraction = ""] = price.toFixed(2).split(".");
   const grouped = whole.replace(/\B(?=(\d{3})+$)/g, NBSP);
   const tail = fraction.replace(/0+$/, "");
