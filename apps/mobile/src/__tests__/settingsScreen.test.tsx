@@ -28,13 +28,23 @@ function ok(data: unknown) {
   return { data, response: new Response(null, { status: 200 }) };
 }
 
-function answer(items: unknown[]) {
+const service = (id: string, active: boolean) => ({
+  id,
+  name: `Массаж ${id}`,
+  durationMin: 60,
+  price: 8000,
+  active,
+  sortOrder: 0,
+});
+
+function answer(items: unknown[], services: unknown[] = []) {
   mockGet.mockImplementation(async (path, init) => {
     if (path === "/settings") return ok(settings);
     if (path === "/time-off") {
       const from = (init as { params: { query: { from: string } } }).params.query.from;
       return ok(from === "2026-11-04" ? items : []);
     }
+    if (path === "/services") return ok(services);
     throw new Error(`unexpected GET ${path}`);
   });
 }
@@ -129,6 +139,62 @@ describe("settings screen", () => {
     await renderScreen();
 
     expect(screen.queryByText(/Отпуск/)).toBeNull();
+    expect(mockGet).not.toHaveBeenCalled();
+  });
+
+  it("opens the services list from the row", async () => {
+    const user = userEvent.setup();
+    await renderScreen();
+
+    await user.press(screen.getByRole("button", { name: /^Услуги и цены/ }));
+
+    expect(mockPush).toHaveBeenCalledWith("/services");
+  });
+
+  it("counts the services that are on", async () => {
+    answer([], [service("a", true), service("b", true), service("c", true), service("d", false)]);
+    await renderScreen();
+
+    expect(await screen.findByText("3 услуги включены")).toBeTruthy();
+  });
+
+  it("says that all services are hidden", async () => {
+    answer([], [service("a", false)]);
+    await renderScreen();
+
+    expect(await screen.findByText("Все услуги скрыты")).toBeTruthy();
+  });
+
+  it("says that there are no services yet", async () => {
+    await renderScreen();
+
+    expect(await screen.findByText("Услуг пока нет")).toBeTruthy();
+  });
+
+  it("shows no services line while loading", async () => {
+    mockGet.mockImplementation(() => new Promise(() => undefined));
+    await renderScreen();
+
+    expect(screen.queryByText(/включен|скрыты|Услуг пока нет/)).toBeNull();
+  });
+
+  it("shows no services line after a failed request", async () => {
+    mockGet.mockImplementation(async (path) => {
+      if (path === "/services") return { error: { code: "INTERNAL" }, response: new Response(null, { status: 500 }) };
+      if (path === "/time-off") return ok([]);
+      return ok(settings);
+    });
+    await renderScreen();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(screen.queryByText(/включен|скрыты|Услуг пока нет/)).toBeNull();
+  });
+
+  it("shows no services line offline without saved data", async () => {
+    onlineManager.setOnline(false);
+    await renderScreen();
+
+    expect(screen.queryByText(/включен|скрыты|Услуг пока нет/)).toBeNull();
     expect(mockGet).not.toHaveBeenCalled();
   });
 

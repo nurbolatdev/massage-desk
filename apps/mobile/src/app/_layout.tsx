@@ -23,6 +23,8 @@ function RootNavigator() {
           <Stack.Screen name="reschedule/[id]" />
           <Stack.Screen name="time-off/index" />
           <Stack.Screen name="time-off/new" />
+          <Stack.Screen name="services/index" />
+          <Stack.Screen name="services/[id]" />
         </Stack.Protected>
         <Stack.Protected guard={status === "signedOut"}>
           <Stack.Screen name="login" />

@@ -8,14 +8,16 @@ type Props = {
   /** Time of the schedule on screen ("09:35"); null when unknown. */
   savedAt: string | null;
   onRetry: () => void;
+  /** Banner heading; defaults to the schedule wording. */
+  title?: string;
 };
 
-export function RefreshFailedBanner({ savedAt, onRetry }: Props) {
+export function RefreshFailedBanner({ savedAt, onRetry, title = REFRESH_FAILED_TITLE }: Props) {
   return (
     <View style={styles.box}>
       <Feather name="alert-circle" size={24} color={colors.dangerStrong} accessible={false} />
       <View accessibilityLiveRegion="polite" style={styles.texts}>
-        <Text style={styles.title}>{REFRESH_FAILED_TITLE}</Text>
+        <Text style={styles.title}>{title}</Text>
         {savedAt !== null && <Text style={styles.text}>{refreshFailedSavedText(savedAt)}</Text>}
       </View>
       <Pressable

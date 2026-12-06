@@ -1,15 +1,14 @@
-import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppointmentHeader } from "@/components/AppointmentHeader";
 import { Button } from "@/components/Button";
 import { ConfirmSheet } from "@/components/ConfirmSheet";
+import { DashedAddButton } from "@/components/DashedAddButton";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { RefreshFailedBanner } from "@/components/RefreshFailedBanner";
-import { PRESSED_OPACITY } from "@/components/pressed";
 import { TimeOffPeriodRow } from "@/components/TimeOffPeriodRow";
 import { LOADING_LABEL } from "@/lib/data/appointmentCard";
 import { useDeleteTimeOff, useUpcomingTimeOff } from "@/lib/data/hooks";
@@ -31,9 +30,6 @@ import { formatTime } from "@/lib/format";
 import { useOnline } from "@/lib/query/online";
 import { useNow } from "@/lib/time/useNow";
 import { colors, radii, size, space, typography } from "@/theme";
-
-// from the SettingsTimeOff mockup
-const ADD_ICON_SIZE = 20;
 
 export default function TimeOffListScreen() {
   const router = useRouter();
@@ -86,15 +82,7 @@ export default function TimeOffListScreen() {
           {state.view === "list" && periods?.map((view) => (
             <TimeOffPeriodRow key={view.id} view={view} onRemove={() => flow.ask(view.id)} removeDisabled={!online} />
           ))}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={ADD_DATES_LABEL}
-            onPress={() => router.push("/time-off/new")}
-            style={({ pressed }) => [styles.add, pressed && styles.addPressed]}
-          >
-            <Feather name="plus" size={ADD_ICON_SIZE} color={colors.primaryStrong} accessible={false} />
-            <Text style={styles.addText}>{ADD_DATES_LABEL}</Text>
-          </Pressable>
+          <DashedAddButton label={ADD_DATES_LABEL} onPress={() => router.push("/time-off/new")} />
         </View>
       </ScrollView>
       {asked !== undefined && (
@@ -128,17 +116,4 @@ const styles = StyleSheet.create({
     borderRadius: radii[18],
     backgroundColor: colors.segmentBg,
   },
-  add: {
-    minHeight: size.buttonSecondary,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: space[8],
-    borderWidth: 2,
-    borderStyle: "dashed",
-    borderColor: colors.borderDashed,
-    borderRadius: radii[16],
-  },
-  addPressed: { opacity: PRESSED_OPACITY },
-  addText: { ...typography.body, fontWeight: "700", color: colors.primaryStrong },
 });
