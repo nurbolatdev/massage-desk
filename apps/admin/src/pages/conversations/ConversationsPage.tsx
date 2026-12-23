@@ -94,7 +94,7 @@ export function ConversationsPage() {
     }
     return (
       <>
-        {conversations.isRefetchError && (
+        {conversations.isRefetchError && !conversations.isFetching && (
           <p role="status" className="border-b border-divider px-14 py-12 text-secondary text-danger">
             {CONVERSATIONS_REFRESH_FAILED}
           </p>

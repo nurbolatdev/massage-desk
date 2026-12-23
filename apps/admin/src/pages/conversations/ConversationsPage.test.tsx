@@ -11,6 +11,7 @@ import {
   CONVERSATIONS_MORE_FAILED,
   CONVERSATIONS_OFFLINE_TITLE,
   CONVERSATIONS_REFRESH_FAILED,
+  CONVERSATIONS_REFRESH_MS,
   type Conversation,
 } from "@/lib/data/conversations";
 import { queryKeys } from "@/lib/data/queryKeys";
@@ -91,6 +92,7 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   onlineManager.setOnline(true);
+  vi.useRealTimers();
 });
 
 describe("ConversationsPage", () => {
@@ -143,6 +145,17 @@ describe("ConversationsPage", () => {
     expect(await screen.findByText("Клиент a")).not.toBeNull();
   });
 
+  it("does not poll while there is nothing to keep on screen", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    listReply.mockImplementation(async () => failure());
+    renderPage();
+    await screen.findByText(CONVERSATIONS_LOAD_FAILED);
+
+    await act(() => vi.advanceTimersByTimeAsync(CONVERSATIONS_REFRESH_MS));
+    expect(screen.getByText(CONVERSATIONS_LOAD_FAILED)).not.toBeNull();
+    expect(listReply).toHaveBeenCalledTimes(1);
+  });
+
   it("says there is no internet when nothing is loaded", async () => {
     goOffline();
     renderPage();
@@ -187,6 +200,22 @@ describe("ConversationsPage", () => {
     fireEvent.click(more());
     expect(await screen.findByText("Последний")).not.toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("says nothing about refreshing while the list is being fetched again", async () => {
+    listReply.mockResolvedValueOnce(Response.json(fullPage()));
+    listReply.mockResolvedValueOnce(failure());
+    const client = renderPage();
+    await screen.findByText("Клиент c0");
+    fireEvent.click(more());
+    await screen.findByRole("alert");
+
+    listReply.mockImplementation(() => new Promise<Response>(() => {}));
+    act(() => {
+      void client.refetchQueries({ queryKey: queryKeys.conversations.list("all") });
+    });
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    expect(screen.queryByText(CONVERSATIONS_REFRESH_FAILED)).toBeNull();
   });
 
   it("does not load more offline", async () => {
