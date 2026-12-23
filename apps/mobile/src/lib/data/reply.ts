@@ -1,4 +1,4 @@
-import type { MutationState } from "@tanstack/react-query";
+import type { MutationState, QueryState } from "@tanstack/react-query";
 
 import { ApiError } from "@/lib/api/errors";
 
@@ -14,6 +14,8 @@ export interface ReplyAttempt {
   windowClosesAt: string | null;
   /** Id of the newest message at the moment of the press. */
   after: string | null;
+  /** Whether the history was up to date at the moment of the press. */
+  freshHistory: boolean;
 }
 
 export type ReplyState = Pick<MutationState<Message, Error, ReplyAttempt>, "status" | "error" | "variables">;
@@ -22,12 +24,25 @@ export type ReplyOutcome = "none" | "sending" | "sent" | "failed" | "windowClose
 
 export type RepeatRisk = "unknown" | "same";
 
+/** How long a loaded history counts as up to date. */
+export const REPLY_HISTORY_FRESH_MS = 60_000;
+
+export function isHistoryFresh(
+  state: Pick<QueryState, "dataUpdatedAt" | "fetchStatus" | "isInvalidated"> | undefined,
+  now: number,
+): boolean {
+  if (state === undefined || state.fetchStatus !== "idle" || state.isInvalidated) return false;
+  return now - state.dataUpdatedAt <= REPLY_HISTORY_FRESH_MS;
+}
+
 function sameReply(message: Message, text: string): boolean {
   return message.author === "master" && message.text === text;
 }
 
 /** Whether the history, newest first, has the reply above the message it was sent after. */
 function arrived(attempt: ReplyAttempt, messages: readonly Message[]): boolean {
+  // An old history may miss an earlier message with the same text, which would then look new.
+  if (!attempt.freshHistory) return false;
   const end = attempt.after === null ? messages.length : messages.findIndex(({ id }) => id === attempt.after);
   // Without the starting point an older message with the same text cannot be told apart.
   if (end < 0) return false;
@@ -63,6 +78,20 @@ export function repeatRisk(
   if (outcome === "unknown") return "unknown";
   const newest = messages?.[0];
   return newest !== undefined && sameReply(newest, text) ? "same" : null;
+}
+
+/**
+ * `repeatRisk` against all the replies, oldest first: a later reply with another text
+ * does not settle whether an earlier one with this text has reached the client.
+ */
+export function sendRisk(
+  text: string,
+  attempts: readonly ReplyState[],
+  messages: readonly Message[] | undefined,
+): RepeatRisk | null {
+  const sameText = [...attempts].reverse().find(({ variables }) => variables?.text === text);
+  if (replyOutcome(sameText, messages) === "unknown") return "unknown";
+  return repeatRisk(text, messages, replyOutcome(attempts[attempts.length - 1], messages));
 }
 
 /** The input text: the draft if it was touched, else the text of a typed reply that is not sent yet. */

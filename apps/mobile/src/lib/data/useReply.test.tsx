@@ -337,6 +337,64 @@ describe("useReply against repeats", () => {
   });
 });
 
+describe("useReply with an earlier unconfirmed reply", () => {
+  const OTHER = "Да, приходите";
+
+  it.each<[string, () => void]>([
+    ["sent", () => accept()],
+    ["failed", () => mockPost.mockResolvedValue(failure(400))],
+  ])("asks again after a quick reply is %s", async (outcome, answer) => {
+    mockPost.mockResolvedValue(failure(502));
+    const { result } = await renderLoaded();
+    await type(result, TEXT);
+    await send(result);
+    answer();
+    await send(result, OTHER, true);
+    await run(() => result.current.reply.confirmRepeat());
+    await settled();
+    await expectOutcome(result, outcome);
+
+    await send(result);
+
+    await waitFor(() => expect(result.current.reply.repeat).toBe("unknown"));
+    expect(mockPost).toHaveBeenCalledTimes(2);
+    await run(() => result.current.reply.confirmRepeat());
+    await settled();
+    expect(mockPost).toHaveBeenCalledTimes(3);
+  });
+
+  it("does not ask once the history has it", async () => {
+    mockPost.mockResolvedValue(failure(502));
+    const { result } = await renderLoaded();
+    await send(result);
+    accept();
+    await send(result, OTHER, true);
+    await run(() => result.current.reply.confirmRepeat());
+    await settled();
+    serverHistory = [message("message-4", "client", "Ок"), message("message-3", "master", TEXT), ...serverHistory];
+    await refetch(result);
+
+    await send(result);
+
+    expect(result.current.reply.repeat).toBeNull();
+    expect(mockPost).toHaveBeenCalledTimes(3);
+  });
+
+  it("does not trust a match when the history was old at the press", async () => {
+    mockPost.mockResolvedValue(failure(502));
+    const { result } = await renderLoaded();
+    const later = Date.now() + 10 * 60_000;
+    const clock = jest.spyOn(Date, "now").mockReturnValue(later);
+    await send(result);
+    clock.mockRestore();
+    serverHistory = [saved, greeting];
+    await refetch(result);
+
+    await waitFor(() => expect(result.current.screen.messages).toHaveLength(2));
+    expect(result.current.reply.outcome).toBe("unknown");
+  });
+});
+
 describe("useReply after a refusal", () => {
   it("lets a rejected reply be sent again without a question", async () => {
     mockPost.mockResolvedValue(failure(400, "VALIDATION_FAILED"));

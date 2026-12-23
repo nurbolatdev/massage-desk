@@ -5,7 +5,16 @@ import { ApiError } from "@/lib/api/errors";
 import { REPLY_FAILED_TEXT, REPLY_UNKNOWN_TEXT, REPLY_WINDOW_CLOSED_TEXT } from "./conversationView";
 import type { Conversation } from "./conversations";
 import type { Message } from "./messages";
-import { repeatRisk, replyFieldText, replyNotice, replyOutcome, windowRefused } from "./reply";
+import {
+  isHistoryFresh,
+  REPLY_HISTORY_FRESH_MS,
+  repeatRisk,
+  replyFieldText,
+  replyNotice,
+  replyOutcome,
+  sendRisk,
+  windowRefused,
+} from "./reply";
 import type { ReplyAttempt, ReplyOutcome, ReplyState } from "./reply";
 
 const TEXT = "Да, приходите";
@@ -23,6 +32,7 @@ const attempt = (overrides: Partial<ReplyAttempt> = {}): ReplyAttempt => ({
   quick: false,
   windowClosesAt: CLOSES_AT,
   after: "old",
+  freshHistory: true,
   ...overrides,
 });
 
@@ -76,6 +86,45 @@ describe("replyOutcome", () => {
     ["there is no history", undefined],
   ])("stays unknown when %s", (_, messages) => {
     expect(replyOutcome(network(), messages)).toBe("unknown");
+  });
+});
+
+describe("replyOutcome with an outdated history", () => {
+  it("does not take a matching message for the reply", () => {
+    const messages = [message("new", "master"), OLD];
+    expect(replyOutcome(network({ freshHistory: false }), messages)).toBe("unknown");
+  });
+});
+
+describe("isHistoryFresh", () => {
+  const state = { dataUpdatedAt: 1000, fetchStatus: "idle", isInvalidated: false } as const;
+
+  it("accepts a history loaded recently", () => {
+    expect(isHistoryFresh(state, 1000 + REPLY_HISTORY_FRESH_MS)).toBe(true);
+  });
+
+  it("rejects an old, refreshing, invalidated or missing history", () => {
+    expect(isHistoryFresh(state, 1001 + REPLY_HISTORY_FRESH_MS)).toBe(false);
+    expect(isHistoryFresh({ ...state, fetchStatus: "fetching" }, 1000)).toBe(false);
+    expect(isHistoryFresh({ ...state, fetchStatus: "paused" }, 1000)).toBe(false);
+    expect(isHistoryFresh({ ...state, isInvalidated: true }, 1000)).toBe(false);
+    expect(isHistoryFresh(undefined, 1000)).toBe(false);
+  });
+});
+
+describe("sendRisk", () => {
+  const other = (state: ReplyState): ReplyState => ({ ...state, variables: attempt({ text: "Другой текст" }) });
+
+  it.each<[string, ReplyState]>([
+    ["sent", other(succeeded)],
+    ["failed", other(failedWith(new ApiError("server", { status: 400 })))],
+  ])("asks about an unknown reply after a later one is %s", (_, later) => {
+    expect(sendRisk(TEXT, [network(), later], [OLD])).toBe("unknown");
+  });
+
+  it("does not ask once the reply is found in the history", () => {
+    const messages = [message("later", "client", "Ок"), message("new", "master"), OLD];
+    expect(sendRisk(TEXT, [network(), other(succeeded)], messages)).toBeNull();
   });
 });
 

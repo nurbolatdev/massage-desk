@@ -8,7 +8,7 @@ import type { Conversation } from "./conversations";
 import type { Message } from "./messages";
 import { sendMessage, toMessages, withMessage } from "./messages";
 import { queryKeys } from "./queryKeys";
-import { repeatRisk, replyFieldText, replyOutcome, windowRefused } from "./reply";
+import { isHistoryFresh, replyFieldText, replyOutcome, sendRisk, windowRefused } from "./reply";
 import type { RepeatRisk, ReplyAttempt, ReplyState } from "./reply";
 
 interface Question {
@@ -17,10 +17,10 @@ interface Question {
   quick: boolean;
 }
 
-/** The newest of the reply mutations, which the cache keeps in the order they were started. */
-function lastReply(states: readonly MutationState[]): ReplyState | undefined {
+/** The reply mutations, which the cache keeps in the order they were started. */
+function replies(states: readonly MutationState[]): readonly ReplyState[] {
   // The cache does not type its entries; only `useReply` writes under this key.
-  return states[states.length - 1] as ReplyState | undefined;
+  return states as readonly ReplyState[];
 }
 
 /**
@@ -63,12 +63,13 @@ export function useReply(id: string, conversation: Conversation | undefined, mes
   });
 
   const states = useMutationState({ filters: { mutationKey }, select: (mutation) => mutation.state });
-  const last = lastReply(states);
+  const attempts = replies(states);
+  const last = attempts[attempts.length - 1];
   const outcome = replyOutcome(last, messages);
 
   // Sending decisions read the caches: the last render may be behind them.
   const current = () => {
-    const attempt = lastReply(
+    const sent = replies(
       queryClient
         .getMutationCache()
         .findAll({ mutationKey })
@@ -76,7 +77,8 @@ export function useReply(id: string, conversation: Conversation | undefined, mes
     );
     const data = queryClient.getQueryData<InfiniteData<Message[], string | null>>(queryKeys.conversations.messages(id));
     const history = data && toMessages(data);
-    return { attempt, history, outcome: replyOutcome(attempt, history) };
+    const attempt = sent[sent.length - 1];
+    return { attempts: sent, attempt, history, outcome: replyOutcome(attempt, history) };
   };
   const busy = () => queryClient.isMutating({ mutationKey }) > 0;
 
@@ -85,28 +87,33 @@ export function useReply(id: string, conversation: Conversation | undefined, mes
     setQuestion(null);
     // A quick reply leaves the field as it is.
     setDraft((typed) => (quick ? (typed ?? replyFieldText(null, now.attempt, now.outcome)) : null));
-    mutate({ text, quick, windowClosesAt, after: now.history?.[0]?.id ?? null });
+    const state = queryClient.getQueryState(queryKeys.conversations.messages(id));
+    const freshHistory = isHistoryFresh(state, Date.now());
+    mutate({ text, quick, windowClosesAt, after: now.history?.[0]?.id ?? null, freshHistory });
   };
 
   const send = (text: string, quick: boolean) => {
     const trimmed = text.trim();
     if (trimmed === "" || conversation === undefined || busy()) return;
     const now = current();
-    const risk = repeatRisk(trimmed, now.history, now.outcome);
+    const risk = sendRisk(trimmed, now.attempts, now.history);
     if (risk === null) submit(trimmed, quick, conversation.windowClosesAt);
     else setQuestion({ risk, text: trimmed, quick });
   };
 
   const confirmRepeat = () => {
     if (question === null || conversation === undefined || busy()) return;
+    const now = current();
     // The message has been found in the history since the question was asked.
-    if (question.risk === "unknown" && current().outcome !== "unknown") setQuestion(null);
+    if (question.risk === "unknown" && sendRisk(question.text, now.attempts, now.history) !== "unknown") {
+      setQuestion(null);
+    }
     else submit(question.text, question.quick, conversation.windowClosesAt);
   };
 
   const cancelRepeat = () => setQuestion(null);
 
-  const resolved = question?.risk === "unknown" && outcome !== "unknown";
+  const resolved = question?.risk === "unknown" && sendRisk(question.text, attempts, messages) !== "unknown";
 
   return {
     fieldText: replyFieldText(draft, last, outcome),
