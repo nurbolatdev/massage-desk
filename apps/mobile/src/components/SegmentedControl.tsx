@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { colors, radii, space, typography } from "@/theme";
+import { colors, radii, size, space, typography } from "@/theme";
 import { PRESSED_OPACITY } from "./pressed";
 
 interface Option<T extends string> {
@@ -13,12 +13,14 @@ interface Props<T extends string> {
   value: T;
   onChange: (value: T) => void;
   accessibilityLabel: string;
+  /** Segments share the whole width equally, as on the Chats mockup. */
+  fill?: boolean;
 }
 
 // from the CalendarMonth mockup; hitSlop of space[2] above and below makes the touch area 48 dp
 const SEGMENT_MIN_HEIGHT = 44;
 
-export function SegmentedControl<T extends string>({ options, value, onChange, accessibilityLabel }: Props<T>) {
+export function SegmentedControl<T extends string>({ options, value, onChange, accessibilityLabel, fill = false }: Props<T>) {
   return (
     <View accessibilityRole="tablist" accessibilityLabel={accessibilityLabel} style={styles.track}>
       {options.map((option) => {
@@ -32,9 +34,14 @@ export function SegmentedControl<T extends string>({ options, value, onChange, a
             onPress={() => {
               if (!selected) onChange(option.value);
             }}
-            style={({ pressed }) => [styles.segment, selected && styles.selected, pressed && styles.pressed]}
+            style={({ pressed }) => [
+              styles.segment,
+              fill && styles.segmentFill,
+              selected && styles.selected,
+              pressed && styles.pressed,
+            ]}
           >
-            <Text style={[styles.label, selected && styles.labelSelected]}>{option.label}</Text>
+            <Text style={[styles.label, selected && styles.labelSelected, fill && styles.labelFill]}>{option.label}</Text>
           </Pressable>
         );
       })}
@@ -56,8 +63,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  segmentFill: { flex: 1, minHeight: size.iconButton, paddingHorizontal: space[4] },
   selected: { backgroundColor: colors.surface },
   pressed: { opacity: PRESSED_OPACITY },
   label: { ...typography.secondary, fontWeight: "600", color: colors.muted },
   labelSelected: { fontWeight: "700", color: colors.ink },
+  labelFill: { fontWeight: "700", color: colors.ink, textAlign: "center" },
 });
