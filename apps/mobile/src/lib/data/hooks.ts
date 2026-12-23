@@ -297,6 +297,15 @@ export function useClient(clientId: string | undefined) {
   });
 }
 
+export function useClientStats(clientId: string | undefined) {
+  const id = clientId ?? "";
+  return useQuery({
+    queryKey: queryKeys.clients.stats(id),
+    queryFn: () => unwrap(api.GET("/clients/{id}/stats", { params: { path: { id } } })),
+    enabled: clientId !== undefined,
+  });
+}
+
 export function useUpdateClientNotes(clientId: string) {
   const queryClient = useQueryClient();
   return useMutation({

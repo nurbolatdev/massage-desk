@@ -1,7 +1,9 @@
 import { describe, expect, it } from "@jest/globals";
 
+import { ApiError } from "@/lib/api/errors";
+
 import type { Conversation } from "./conversations";
-import { nextConversationsOffset, toConversations } from "./conversations";
+import { isConversationNotFound, nextConversationsOffset, toConversations } from "./conversations";
 
 function chat(id: string): Conversation {
   return {
@@ -44,5 +46,18 @@ describe("toConversations", () => {
       pageParams: [0, 2],
     });
     expect(rows.map((row) => row.id)).toEqual(["a", "b", "c"]);
+  });
+});
+
+describe("isConversationNotFound", () => {
+  it("is true for a 404 with the conversation code", () => {
+    const error = new ApiError("problem", { status: 404, code: "CONVERSATION_NOT_FOUND" });
+    expect(isConversationNotFound(error)).toBe(true);
+  });
+
+  it("is false for another code, a server error or no error", () => {
+    expect(isConversationNotFound(new ApiError("problem", { status: 404, code: "CLIENT_NOT_FOUND" }))).toBe(false);
+    expect(isConversationNotFound(new ApiError("server", { status: 500 }))).toBe(false);
+    expect(isConversationNotFound(null)).toBe(false);
   });
 });
