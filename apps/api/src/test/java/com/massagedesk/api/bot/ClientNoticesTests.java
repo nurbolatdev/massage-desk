@@ -42,6 +42,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -209,6 +210,64 @@ class ClientNoticesTests {
     }
 
     @Test
+    void aRepeatedMoveToTheSameTimeSendsNothingMore() {
+        UUID appointment = book(clientId, TEN, EventActor.MASTER, null);
+        jdbc.update("delete from events where entity_id = ?", appointment);
+        appointments.reschedule(appointment, ONE, EventActor.MASTER, true);
+        settle();
+        expectText(PHONE, MOVED_TO_ONE);
+        assertThat(notices.sendDue(NOW)).containsExactly(Outcome.SENT);
+
+        appointments.reschedule(appointment, ONE, EventActor.MASTER, true);
+        jdbc.update("""
+                update events set created_at = cast(? as timestamptz)
+                where entity_id = ? and id not in (select event_id from client_notices)""",
+                NOW.minus(Duration.ofMinutes(2)).atOffset(ZoneOffset.UTC), appointment);
+
+        assertThat(notices.sendDue(NOW)).containsExactly(Outcome.SKIPPED);
+        server.verify();
+    }
+
+    @Test
+    void aMoveThereAndBackSendsNothing() {
+        UUID appointment = book(clientId, TEN, EventActor.MASTER, null);
+        jdbc.update("delete from events where entity_id = ?", appointment);
+        appointments.reschedule(appointment, ONE, EventActor.MASTER, true);
+        appointments.reschedule(appointment, TEN, EventActor.MASTER, true);
+        settleInOrder(appointment);
+
+        assertThat(notices.sendDue(NOW)).containsExactly(Outcome.SKIPPED);
+
+        server.verify();
+    }
+
+    @Test
+    void aMoveRepeatedWithinTheMinuteStillGivesOneMessage() {
+        UUID appointment = book(clientId, TEN, EventActor.MASTER, null);
+        jdbc.update("delete from events where entity_id = ?", appointment);
+        appointments.reschedule(appointment, ONE, EventActor.MASTER, true);
+        appointments.reschedule(appointment, ONE, EventActor.MASTER, true);
+        settleInOrder(appointment);
+        expectText(PHONE, MOVED_TO_ONE);
+
+        assertThat(notices.sendDue(NOW)).containsExactly(Outcome.SENT);
+
+        server.verify();
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = EventActor.class, names = {"BOT", "CLIENT"})
+    void skipsAStaffChangeThatTheClientHasMovedSince(EventActor actor) {
+        UUID appointment = book(clientId, TEN, EventActor.MASTER, true);
+        appointments.reschedule(appointment, ONE, actor);
+        settleInOrder(appointment);
+
+        assertThat(notices.sendDue(NOW)).containsExactly(Outcome.SKIPPED);
+
+        server.verify();
+    }
+
+    @Test
     void skipsACancelledAppointment() {
         UUID appointment = book(clientId, TEN, EventActor.MASTER, true);
         appointments.cancel(appointment, EventActor.MASTER);
@@ -338,6 +397,15 @@ class ClientNoticesTests {
                       select id from appointments
                       where client_id in (select id from clients where phone like ?))""",
                 PHONE_PATTERN);
+    }
+
+    /** Like {@link #settle()} for one appointment, keeping its events in the order they happened. */
+    private void settleInOrder(UUID appointment) {
+        jdbc.update("""
+                update events set created_at = cast(? as timestamptz) + (created_at - (
+                    select min(created_at) from events where entity_id = ?))
+                where entity_id = ?""",
+                NOW.minus(Duration.ofMinutes(5)).atOffset(ZoneOffset.UTC), appointment, appointment);
     }
 
     private void date(UUID appointment, Instant createdAt) {

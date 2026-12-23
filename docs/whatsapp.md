@@ -63,9 +63,11 @@ Official **WhatsApp Cloud API** by Meta. Unofficial clients are not used: they v
   - booking: `Мастер записал вас на 3 ноября в 10:00.`
   - move: `Мастер перенёс вашу запись на 3 ноября в 13:00.`
 - **When:** the job runs every 30 seconds and handles an appointment once none of its events is younger than one minute. Several changes within that minute give one message with the current time: the booking text if the changes include the creation, otherwise the move text. The latest staff decision wins. An appointment cancelled within that minute gets no message.
+- **Time unchanged:** a move-only notice is not sent when the appointment is back at the time it had before the first of these moves: a move there and back within the minute, or a repeated move to the same time after its notice.
+- **Moved by the client since:** if the bot or the client moved the appointment after the latest staff change, no notice is sent.
 - **One-hour limit:** events older than one hour are never sent, so an outage does not produce stale messages.
 - **At most once:** events are claimed in `client_notices` before sending, so two instances never send the same notice. A failed send is not retried: after a timeout WhatsApp may already have delivered it.
-- **Outcomes** (`client_notices.outcome`): `sent`; `off` (staff did not ask to notify); `skipped` (the appointment is not `confirmed` or has already started); `window_closed` (the 24-hour window is closed, including a client who never wrote); `failed` (any other error). Outcomes are not exposed by the API.
+- **Outcomes** (`client_notices.outcome`): `sent`; `off` (staff did not ask to notify); `skipped` (the appointment is not `confirmed`, has already started, kept its time, or was moved by the client since); `window_closed` (the 24-hour window is closed, including a client who never wrote); `failed` (any other error). Outcomes are not exposed by the API.
 - **Outside the 24-hour window nothing is sent** yet.
 - `settings.bot_enabled` and `conversations.human_mode` do not apply and are not changed: the notice is the result of a staff action. It is stored with author `bot`.
 - While sending is not configured, the job does nothing and claims no events.

@@ -24,8 +24,9 @@ import org.springframework.stereotype.Component;
  * Tells the client about a booking or a move made by staff, when staff asked for it.
  *
  * <p>An appointment is handled once none of its events is younger than {@link #SETTLE}, so a quick
- * undo sends nothing and several moves give one message. Events older than {@link #MAX_AGE} are
- * never sent. Events are claimed before sending (at most once); a failed send is not retried.
+ * undo sends nothing and several moves give one message. Nothing is sent when staff moves left the
+ * time as it was, or the client has moved the appointment since. Events older than {@link #MAX_AGE}
+ * are never sent. Events are claimed before sending (at most once); a failed send is not retried.
  * Not transactional: sending must happen outside a database transaction.
  */
 @Component
@@ -105,9 +106,15 @@ class ClientNotices {
         if (!due.notifyClient()) {
             return Outcome.OFF;
         }
+        if (due.movedByClient()) {
+            return Outcome.SKIPPED;
+        }
         AppointmentView appointment = appointments.byId(due.appointmentId()).appointment();
         Instant start = appointment.period().start();
         if (appointment.status() != AppointmentStatus.CONFIRMED || !start.isAfter(now)) {
+            return Outcome.SKIPPED;
+        }
+        if (!due.booked() && start.equals(due.previousStart())) {
             return Outcome.SKIPPED;
         }
         OutboundMessage message = due.booked()

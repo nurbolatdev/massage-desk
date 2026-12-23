@@ -57,7 +57,7 @@ class ClientNoticeStoreTests {
         UUID appointment = UUID.randomUUID();
         UUID event = event(appointment, "appointment_created", "master", "{\"notify_client\": true}", EARLIER);
 
-        assertThat(claim()).containsExactly(new Due(appointment, event, true, true));
+        assertThat(claim()).containsExactly(new Due(appointment, event, true, true, null, false));
         assertThat(claim()).isEmpty();
         assertThat(jdbc.queryForObject("select claimed_at = ? from client_notices where event_id = ?",
                 Boolean.class, NOW.atOffset(ZoneOffset.UTC), event)).isTrue();
@@ -83,7 +83,7 @@ class ClientNoticeStoreTests {
         UUID atSettled = event(appointment, "appointment_created", "admin", "{}", SETTLED);
         event(UUID.randomUUID(), "appointment_created", "admin", "{}", SETTLED.plusMillis(1));
 
-        assertThat(claim()).containsExactly(new Due(appointment, atSettled, true, false));
+        assertThat(claim()).containsExactly(new Due(appointment, atSettled, true, false, null, false));
     }
 
     @Test
@@ -117,8 +117,8 @@ class ClientNoticeStoreTests {
                 EARLIER.plusSeconds(2));
 
         assertThat(claim()).containsExactly(
-                new Due(first, moveOfFirst, true, false),
-                new Due(second, moveOfSecond, false, true));
+                new Due(first, moveOfFirst, true, false, null, false),
+                new Due(second, moveOfSecond, false, true, null, false));
     }
 
     @Test
@@ -127,7 +127,20 @@ class ClientNoticeStoreTests {
         event(appointment, "appointment_created", "master", "{\"notify_client\": true}", EARLIER);
         UUID move = event(appointment, "appointment_rescheduled", "master", "{}", EARLIER.plusSeconds(1));
 
-        assertThat(claim()).containsExactly(new Due(appointment, move, true, false));
+        assertThat(claim()).containsExactly(new Due(appointment, move, true, false, null, false));
+    }
+
+    @Test
+    void takesThePreviousTimeOfTheEarliestMoveAndIgnoresAnEarlierClientMove() {
+        UUID appointment = UUID.randomUUID();
+        event(appointment, "appointment_rescheduled", "bot", "{}", EARLIER);
+        event(appointment, "appointment_rescheduled", "master",
+                "{\"previous_start\": \"2001-05-02T05:00:00Z\"}", EARLIER.plusSeconds(1));
+        UUID last = event(appointment, "appointment_rescheduled", "admin",
+                "{\"previous_start\": \"2001-05-02T08:00:00Z\"}", EARLIER.plusSeconds(2));
+
+        assertThat(claim()).containsExactly(
+                new Due(appointment, last, false, false, Instant.parse("2001-05-02T05:00:00Z"), false));
     }
 
     @Test
@@ -136,7 +149,7 @@ class ClientNoticeStoreTests {
         UUID event = event(appointment, "appointment_created", "master", "{}", EARLIER);
 
         CompletableFuture<List<Due>> other = new TransactionTemplate(transactions).execute(status -> {
-            assertThat(claim()).containsExactly(new Due(appointment, event, true, false));
+            assertThat(claim()).containsExactly(new Due(appointment, event, true, false, null, false));
             CompletableFuture<List<Due>> waiting = CompletableFuture.supplyAsync(this::claim);
             assertThatThrownBy(() -> waiting.get(500, TimeUnit.MILLISECONDS)).isInstanceOf(TimeoutException.class);
             return waiting;
