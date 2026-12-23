@@ -915,8 +915,15 @@ Owner step, no code.
     1. `feat(mobile): conversation hooks`
     1. `feat(mobile): conversation texts and view data`
     1. `docs: split of the conversation screen`
+    1. `fix(mobile): keep the open chat fresh`
 - **Then:** `feature/mobile-chat-components` — `feat(mobile): conversation components`
   - The header with the bot or master switch, message bubbles, day labels and notices.
+  - **Commits:**
+    1. `feat(mobile): segment colours and disabled state`
+    1. `feat(mobile): conversation header`
+    1. `feat(mobile): message bubbles`
+    1. `feat(mobile): conversation notices`
+    1. `docs: commits of the conversation components`
 - **Then:** `feature/mobile-chat-screen` — `feat(mobile): conversation screen`
   - Reading a conversation and choosing who answers; chat rows open it.
 - **Then:** `feature/mobile-chat-reply` — `feat(mobile): reply as the master`
