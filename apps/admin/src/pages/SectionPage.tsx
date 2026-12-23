@@ -14,10 +14,12 @@ const OverviewPage = lazy(() => import("./overview/OverviewPage").then((m) => ({
 const SchedulePage = lazy(() => import("./schedule/SchedulePage").then((m) => ({ default: m.SchedulePage })));
 const ClientsPage = lazy(() => import("./clients/ClientsPage").then((m) => ({ default: m.ClientsPage })));
 const SettingsPage = lazy(() => import("./settings/SettingsPage").then((m) => ({ default: m.SettingsPage })));
+const ConversationsPage = lazy(() => import("./conversations/ConversationsPage").then((m) => ({ default: m.ConversationsPage })));
 const pages: Partial<Record<string, ComponentType>> = {
   overview: OverviewPage,
   schedule: SchedulePage,
   clients: ClientsPage,
+  conversations: ConversationsPage,
   settings: SettingsPage,
 };
 

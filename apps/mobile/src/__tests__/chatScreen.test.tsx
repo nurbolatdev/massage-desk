@@ -188,7 +188,7 @@ describe("chat screen", () => {
     if (text !== null) expect(screen.getByText(text)).toBeTruthy();
     expect(tab("Бот")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Выбрать шаблон" })).toBeNull();
-    expect(screen.queryByPlaceholderText(/./)).toBeNull();
+    expect(screen.queryByPlaceholderText(/./) !== null).toBe(text === null);
   });
 
   it("loads older messages before the last one until a short page", async () => {

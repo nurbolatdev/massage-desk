@@ -16,6 +16,9 @@ if (!clients) throw new Error("clients section is missing");
 const settings = sections.find((s) => s.id === "settings");
 if (!settings) throw new Error("settings section is missing");
 
+const conversations = sections.find((s) => s.id === "conversations");
+if (!conversations) throw new Error("conversations section is missing");
+
 beforeEach(() => {
   vi.resetModules();
 });
@@ -26,6 +29,7 @@ afterEach(() => {
   vi.doUnmock("./schedule/SchedulePage");
   vi.doUnmock("./clients/ClientsPage");
   vi.doUnmock("./settings/SettingsPage");
+  vi.doUnmock("./conversations/ConversationsPage");
   vi.restoreAllMocks();
 });
 
@@ -64,6 +68,16 @@ describe("SectionPage", () => {
     const { SectionPage } = await import("./SectionPage");
     render(<SectionPage section={settings} />);
     expect(await screen.findByRole("heading", { name: "Settings page stub" })).not.toBeNull();
+    expect(screen.queryByText("Раздел появится позже")).toBeNull();
+  });
+
+  it("раздел conversations грузит страницу диалогов", async () => {
+    vi.doMock("./conversations/ConversationsPage", () => ({
+      ConversationsPage: () => <h1>Conversations page stub</h1>,
+    }));
+    const { SectionPage } = await import("./SectionPage");
+    render(<SectionPage section={conversations} />);
+    expect(await screen.findByRole("heading", { name: "Conversations page stub" })).not.toBeNull();
     expect(screen.queryByText("Раздел появится позже")).toBeNull();
   });
 

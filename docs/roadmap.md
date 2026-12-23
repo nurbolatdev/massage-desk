@@ -944,6 +944,14 @@ Owner step, no code.
     1. `fix(mobile): keep the unconfirmed reply text in step with the history`
 - **Then:** `feature/mobile-chat-composer` — `feat(mobile): reply as the master`
   - The reply field and quick replies.
+  - **Commits:**
+    1. `feat(mobile): reply panel`
+    1. `feat(mobile): reply from the conversation screen`
+    1. `feat(mobile): keep the reply field above the keyboard`
+    1. `docs: reply as the master`
+    1. `fix(mobile): keep the unconfirmed reply warning after a quick reply`
+    1. `docs: repeat and quick reply rules`
+    1. `fix(mobile): keep the unknown reply after a refused repeat`
 - **Then:** `feature/mobile-chat-templates` — `feat(mobile): whatsapp templates`
   - Choosing and sending a template; depends on templates approved by Meta.
 
@@ -960,8 +968,19 @@ Owner step, no code.
   1. `docs: admin conversations and the split of the section`
 - **Then:** `feature/admin-conversations-page` — `feat(admin): conversations page`
   - The list with the filters, loading more and all page states in the Conversations section.
-- **Then:** `feature/admin-conversation` — `feat(admin): conversation with message history`
-  - Reading a conversation and choosing who answers.
+  - **Commits:**
+    1. `feat(admin): conversations with filters`
+- **Then:** `feature/admin-conversation-view` — `feat(admin): conversation with message history`
+  - The read-only panel with one conversation: header, WhatsApp window and messages with loading of older ones.
+  - **Commits:**
+    1. `feat(admin): conversation messages data`
+    1. `feat(admin): conversation panel with message history`
+    1. `docs: reading a conversation in the admin`
+    1. `fix(admin): keep the reading place when older messages load`
+- **Then:** `feature/admin-conversation-open` — `feat(admin): open a conversation from the list`
+  - Pressing a row shows the conversation next to the list.
+- **Then:** `feature/admin-conversation-mode` — `feat(admin): choose who answers a conversation`
+  - The switch between the bot and the master in the conversation header.
 - **Then:** `feature/admin-conversation-reply` — `feat(admin): reply to a client`
   - The reply field, the client's bookings and the waiting count in the menu.
 - **Then:** `feature/api-webhook-log` — `feat(api): webhook delivery log`
