@@ -79,16 +79,25 @@ class ConversationStore {
                 .optional();
     }
 
+    /** Takes the place of the next message in the order of arrival; an unused number leaves a gap. */
+    long nextSeq() {
+        return jdbc.sql("select nextval(pg_get_serial_sequence('messages', 'seq'))")
+                .query(Long.class)
+                .single();
+    }
+
     Optional<UUID> addOutbound(
             UUID conversationId,
             String author,
             @Nullable String body,
             String waMessageId,
-            Instant at) {
+            Instant at,
+            long seq) {
         return jdbc.sql("""
                 with added as (
-                    insert into messages (conversation_id, direction, author, body, wa_message_id, created_at)
-                    values (:conversationId, 'out', :author, cast(:body as text), :waMessageId, cast(:at as timestamptz))
+                    insert into messages (conversation_id, direction, author, body, wa_message_id, created_at, seq)
+                    values (:conversationId, 'out', :author, cast(:body as text), :waMessageId,
+                            cast(:at as timestamptz), :seq)
                     on conflict (wa_message_id) do nothing
                     returning id
                 ), touched as (
@@ -102,6 +111,7 @@ class ConversationStore {
                 .param("body", body)
                 .param("waMessageId", waMessageId)
                 .param("at", at.atOffset(ZoneOffset.UTC))
+                .param("seq", seq)
                 .query(UUID.class)
                 .optional();
     }
@@ -137,6 +147,13 @@ class ConversationStore {
                     needs_attention = needs_attention and cast(:humanMode as boolean)
                 where id = :id""")
                 .param("humanMode", humanMode)
+                .param("id", id)
+                .update();
+    }
+
+    /** The master answered: the bot stays silent and the request for help is settled. */
+    void takeOver(UUID id) {
+        jdbc.sql("update conversations set human_mode = true, needs_attention = false where id = :id")
                 .param("id", id)
                 .update();
     }

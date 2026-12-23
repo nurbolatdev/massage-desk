@@ -64,6 +64,16 @@ class ConversationService {
         return get(id);
     }
 
+    /** After a reply by the master; writes an event only if the bot was answering before. */
+    @Transactional
+    void takeOver(UUID id, EventActor actor) {
+        boolean previous = store.lockHumanMode(id).orElseThrow(ConversationService::notFound);
+        store.takeOver(id);
+        if (!previous) {
+            recorder.record(DomainEventType.CONVERSATION_MODE_CHANGED, id, actor, Map.of("human_mode", true));
+        }
+    }
+
     @Transactional(readOnly = true)
     long waitingCount() {
         return directory.waitingCount(settings.current().isBotEnabled());

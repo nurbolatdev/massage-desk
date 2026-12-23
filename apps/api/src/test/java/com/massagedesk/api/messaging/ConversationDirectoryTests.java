@@ -61,16 +61,31 @@ class ConversationDirectoryTests {
 
         assertThat(row(id, true).waiting()).isTrue();
 
-        store.addOutbound(id, "master", "Да, конечно", "wamid.dir-3", NOW);
+        store.addOutbound(id, "master", "Да, конечно", "wamid.dir-3", NOW, store.nextSeq());
 
         assertThat(row(id, true).waiting()).isFalse();
         assertThat(row(id, false).waiting()).isFalse();
     }
 
     @Test
+    void clientMessageDeliveredAfterTheReplyStillWaits() {
+        UUID id = newConversation("+998900001417");
+        humanMode(id);
+        inbound(id, "wamid.dir-16", "Вы тут?", NOW.minus(Duration.ofMinutes(10)));
+        store.addOutbound(id, "master", "Да", "wamid.dir-17", NOW, store.nextSeq());
+        Instant writtenAt = NOW.minus(Duration.ofMinutes(5));
+
+        inbound(id, "wamid.dir-18", "Тогда в пять", writtenAt);
+
+        Row row = row(id, true);
+        assertThat(row.waiting()).isTrue();
+        assertThat(row.lastMessage()).isEqualTo(new LastMessage("client", "Тогда в пять", writtenAt));
+    }
+
+    @Test
     void conversationThatNeedsAttentionWaitsEvenAfterABotMessage() {
         UUID id = newConversation("+998900001403");
-        store.addOutbound(id, "bot", "Передаю мастеру", "wamid.dir-4", NOW);
+        store.addOutbound(id, "bot", "Передаю мастеру", "wamid.dir-4", NOW, store.nextSeq());
         needsAttention(id);
 
         assertThat(row(id, true).waiting()).isTrue();
@@ -150,14 +165,14 @@ class ConversationDirectoryTests {
     }
 
     @Test
-    void messagesOfTheSameMomentAreTakenByTheGreaterId() {
+    void messagesOfTheSameMomentAreTakenByTheOrderOfArrival() {
         UUID id = newConversation("+998900001416");
-        store.addOutbound(id, "bot", "Больший id", "wamid.dir-14", NOW);
-        store.addOutbound(id, "bot", "Меньший id", "wamid.dir-15", NOW);
+        store.addOutbound(id, "bot", "Раньше", "wamid.dir-14", NOW, store.nextSeq());
+        store.addOutbound(id, "bot", "Позже", "wamid.dir-15", NOW, store.nextSeq());
         messageId("wamid.dir-14", UUID.fromString("ffffffff-0000-0000-0000-000000000000"));
         messageId("wamid.dir-15", UUID.fromString("00000000-0000-0000-0000-000000000001"));
 
-        assertThat(row(id, true).lastMessage().preview()).isEqualTo("Больший id");
+        assertThat(row(id, true).lastMessage().preview()).isEqualTo("Позже");
     }
 
     @Test

@@ -937,6 +937,154 @@
         "tags" : [ "messaging" ]
       }
     },
+    "/conversations/{id}/messages" : {
+      "get" : {
+        "operationId" : "listMessages",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "id of the oldest message already loaded; older messages are returned",
+          "in" : "query",
+          "name" : "before",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "page size, 1..200",
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 50,
+            "maximum" : 200,
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/MessageResponse"
+                  }
+                }
+              }
+            },
+            "description" : "messages in the reverse order of arrival"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description" : "invalid id or query parameter"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description" : "no such conversation"
+          }
+        },
+        "summary" : "Messages of a conversation, the newest first",
+        "tags" : [ "messaging" ]
+      },
+      "post" : {
+        "operationId" : "sendMessage",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SendMessageRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MessageResponse"
+                }
+              }
+            },
+            "description" : "the sent message"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description" : "invalid id or text"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description" : "no such conversation"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description" : "the 24-hour reply window is closed"
+          },
+          "502" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description" : "WhatsApp did not accept the message"
+          }
+        },
+        "summary" : "Reply to the client as the master; the bot stops answering",
+        "tags" : [ "messaging" ]
+      }
+    },
     "/devices" : {
       "post" : {
         "operationId" : "registerDevice",
@@ -2197,7 +2345,7 @@
       "ErrorCode" : {
         "type" : "string",
         "description" : "machine-readable reason of an error response",
-        "enum" : [ "APPOINTMENT_CONFLICT", "APPOINTMENT_NOT_FOUND", "CLIENT_NOT_FOUND", "CONVERSATION_NOT_FOUND", "IDEMPOTENCY_KEY_REUSED", "INVALID_HOURS", "INVALID_PHONE", "INVALID_REQUEST", "INVALID_TIME_OFF", "NOT_CONFIRMED", "NOT_STARTED", "OUTSIDE_SCHEDULE", "PHONE_TAKEN", "SERVICE_NOT_FOUND", "TIME_OFF_NOT_FOUND", "TIME_TAKEN", "UNKNOWN_TIME_ZONE" ]
+        "enum" : [ "APPOINTMENT_CONFLICT", "APPOINTMENT_NOT_FOUND", "CLIENT_NOT_FOUND", "CONVERSATION_NOT_FOUND", "IDEMPOTENCY_KEY_REUSED", "INVALID_HOURS", "INVALID_PHONE", "INVALID_REQUEST", "INVALID_TIME_OFF", "MESSAGE_NOT_SENT", "NOT_CONFIRMED", "NOT_STARTED", "OUTSIDE_SCHEDULE", "PHONE_TAKEN", "REPLY_WINDOW_CLOSED", "SERVICE_NOT_FOUND", "TIME_OFF_NOT_FOUND", "TIME_TAKEN", "UNKNOWN_TIME_ZONE" ]
       },
       "FirstResponseTimeResponse" : {
         "type" : "object",
@@ -2233,6 +2381,29 @@
           }
         },
         "required" : [ "at", "author", "preview" ]
+      },
+      "MessageResponse" : {
+        "type" : "object",
+        "properties" : {
+          "at" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "ISO-8601 with the master's UTC offset"
+          },
+          "author" : {
+            "type" : "string",
+            "enum" : [ "client", "bot", "master" ]
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "text" : {
+            "type" : [ "string", "null" ],
+            "description" : "null for media and templates"
+          }
+        },
+        "required" : [ "at", "author", "id", "text" ]
       },
       "OverviewStatsResponse" : {
         "type" : "object",
@@ -2375,6 +2546,18 @@
           }
         },
         "required" : [ "start" ]
+      },
+      "SendMessageRequest" : {
+        "type" : "object",
+        "properties" : {
+          "text" : {
+            "type" : "string",
+            "description" : "surrounding whitespace is removed",
+            "maxLength" : 4096,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "text" ]
       },
       "ServiceResponse" : {
         "type" : "object",

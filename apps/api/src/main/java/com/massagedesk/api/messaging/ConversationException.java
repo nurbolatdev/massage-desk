@@ -9,13 +9,20 @@ public class ConversationException extends RuntimeException {
 
     /** Why a conversation command was refused. */
     public enum Reason {
-        CONVERSATION_NOT_FOUND
+        CONVERSATION_NOT_FOUND,
+        REPLY_WINDOW_CLOSED,
+        MESSAGE_NOT_SENT
     }
 
     private final Reason reason;
 
     public ConversationException(Reason reason, String message) {
         super(message);
+        this.reason = Objects.requireNonNull(reason, "reason");
+    }
+
+    public ConversationException(Reason reason, String message, Throwable cause) {
+        super(message, cause);
         this.reason = Objects.requireNonNull(reason, "reason");
     }
 

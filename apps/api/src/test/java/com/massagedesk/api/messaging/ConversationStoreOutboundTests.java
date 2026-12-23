@@ -57,8 +57,8 @@ class ConversationStoreOutboundTests {
         UUID openId = conversation(clients, store, jdbc, "+998900001103", inboundAt);
         UUID nullInboundId = conversation(clients, store, jdbc, "+998900001104", null);
 
-        Optional<UUID> firstId = store.addOutbound(openId, "bot", "Здравствуйте", "wamid.out-1", NOW);
-        Optional<UUID> secondId = store.addOutbound(nullInboundId, "bot", "Напоминание", "wamid.out-2", NOW);
+        Optional<UUID> firstId = store.addOutbound(openId, "bot", "Здравствуйте", "wamid.out-1", NOW, store.nextSeq());
+        Optional<UUID> secondId = store.addOutbound(nullInboundId, "bot", "Напоминание", "wamid.out-2", NOW, store.nextSeq());
 
         assertThat(firstId).isPresent();
         assertThat(messagesOf(jdbc, openId)).containsExactly(new MessageRow(
@@ -79,7 +79,7 @@ class ConversationStoreOutboundTests {
     void addOutboundStoresMasterAuthorAndNullBody() {
         UUID id = conversation(clients, store, jdbc, "+998900001105", null);
 
-        Optional<UUID> messageId = store.addOutbound(id, "master", null, "wamid.out-3", NOW);
+        Optional<UUID> messageId = store.addOutbound(id, "master", null, "wamid.out-3", NOW, store.nextSeq());
 
         assertThat(messageId).isPresent();
         assertThat(messagesOf(jdbc, id)).containsExactly(new MessageRow(
@@ -91,7 +91,7 @@ class ConversationStoreOutboundTests {
         UUID id = conversation(clients, store, jdbc, "+998900001106", NOW);
         Instant earlier = NOW.minus(Duration.ofMinutes(30));
 
-        Optional<UUID> messageId = store.addOutbound(id, "bot", "Раннее", "wamid.out-4", earlier);
+        Optional<UUID> messageId = store.addOutbound(id, "bot", "Раннее", "wamid.out-4", earlier, store.nextSeq());
 
         assertThat(messageId).isPresent();
         ConversationRow row = conversationRow(jdbc, id);
@@ -104,9 +104,9 @@ class ConversationStoreOutboundTests {
         UUID id = conversation(clients, store, jdbc, "+998900001107", NOW.minus(Duration.ofHours(1)));
         Instant later = NOW.plus(Duration.ofMinutes(10));
 
-        Optional<UUID> first = store.addOutbound(id, "bot", "Первое", "wamid.out-dup", NOW);
+        Optional<UUID> first = store.addOutbound(id, "bot", "Первое", "wamid.out-dup", NOW, store.nextSeq());
         long messagesAfterFirst = count(jdbc, "messages");
-        Optional<UUID> duplicate = store.addOutbound(id, "bot", "Повтор", "wamid.out-dup", later);
+        Optional<UUID> duplicate = store.addOutbound(id, "bot", "Повтор", "wamid.out-dup", later, store.nextSeq());
 
         assertThat(first).isPresent();
         assertThat(duplicate).isEmpty();
@@ -121,7 +121,7 @@ class ConversationStoreOutboundTests {
     void messageIdOfFindsOnlyOutboundMessageInSameConversation() {
         UUID firstConv = conversation(clients, store, jdbc, "+998900001108", NOW);
         UUID otherConv = conversation(clients, store, jdbc, "+998900001109", NOW);
-        Optional<UUID> outboundId = store.addOutbound(firstConv, "bot", "Исходящее", "wamid.out-scope", NOW);
+        Optional<UUID> outboundId = store.addOutbound(firstConv, "bot", "Исходящее", "wamid.out-scope", NOW, store.nextSeq());
         store.addInbound(firstConv, "wamid.in-scope", "Входящее", NOW);
 
         assertThat(store.messageIdOf(firstConv, "wamid.out-scope")).isEqualTo(outboundId);

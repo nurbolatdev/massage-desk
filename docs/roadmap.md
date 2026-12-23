@@ -880,6 +880,11 @@ Owner step, no code.
   1. `docs: conversations api and human mode`
 - **Then:** `feature/api-conversation-messages` — `feat(api): messages and master replies`
   - Message history and text replies from the master; a reply switches the conversation to the master.
+  - **Commits:**
+    1. `feat(messaging): order messages by arrival`
+    1. `feat(api): message history of a conversation`
+    1. `feat(api): reply to a client as the master`
+    1. `docs: messages api and message order`
 - **Then:** `feature/mobile-chats-data` — `feat(mobile): waiting banner and chats badge`
   - Conversation data with live updates, the banner on Today and the badge on the Chats tab.
 - **Then:** `feature/mobile-chats-list` — `feat(mobile): chat list`

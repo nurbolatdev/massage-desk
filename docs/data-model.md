@@ -55,6 +55,7 @@ erDiagram
     text direction "in, out"
     text author "client, bot, master"
     text wa_message_id
+    bigint seq "order of arrival"
   }
   bot_sessions {
     uuid conversation_id
@@ -69,7 +70,8 @@ erDiagram
 
 Also: `working_hours` (ISO weekday 1–7, several blocks per day for breaks), `time_off`, `settings` (single row), `profiles` (roles `master` / `admin`), `devices` (push tokens).
 Incoming WhatsApp messages are written by the webhook (`direction = 'in'`, `author = 'client'`): one `conversations` row per client, `messages.wa_message_id` is unique, and `conversations.last_inbound_at` marks the start of the 24-hour reply window (advanced only by newly stored messages).
-`conversations.human_mode` is changed by staff through `PATCH /conversations/{id}`; while it is `true` the bot is silent in that conversation. `conversations.needs_attention` means the conversation needs the master's help: nothing sets it yet (planned with the AI assistant in M3), and handing the conversation back to the bot clears it.
+`messages.seq` (`V9`, identity) is the order in which the server saw the messages; the history, `lastMessage` and `waiting` of a conversation follow it. An incoming message gets its number when it is stored, an outgoing one takes it before the request to WhatsApp, so a client message that arrives during the send counts as newer than the reply. A failed send leaves a gap in the numbers. `created_at` is a different thing: the time shown to staff, taken from WhatsApp for incoming messages and from the API clock for outgoing ones, and used by the statistics. Messages stored before `V9` were numbered by `(created_at, id)`.
+`conversations.human_mode` is changed by staff through `PATCH /conversations/{id}`; while it is `true` the bot is silent in that conversation. `conversations.needs_attention` means the conversation needs the master's help: nothing sets it yet (planned with the AI assistant in M3), and handing the conversation back to the bot clears it. A reply of the master (`POST /conversations/{id}/messages`) turns `human_mode` on and clears `needs_attention`.
 `bot_sessions` (`V5`) stores one row per conversation (`conversation_id` primary key referencing `conversations(id) on delete cascade`) with the client's current step in the button booking flow (`step` in `menu`, `service`, `day`, `time`, `confirm`, `move_pick`, `cancel_pick`, `cancel_confirm`), optional `service_id`, local `day` (in `settings.time_zone`), `start_at`, `appointment_id`, and `updated_at` written from the API clock (sessions aged 24 hours or older restart from `menu`). There are no foreign keys to `services` or `appointments`: domain services re-check the ids on every use, and foreign keys would block deleting appointments in tests.
 `daily_summaries` (`V6`) stores one row per local day (`day` primary key, in `settings.time_zone`) with `sent_at` written from the API clock, inserted once per day by the morning summary and never updated.
 `V8` adds three default services (Классический массаж 60 min, Массаж спины 30 min, Массаж всего тела 90 min, placeholder prices) only when `services` is empty; a database that already has any service, active or hidden, is unchanged.

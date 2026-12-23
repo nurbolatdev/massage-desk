@@ -53,6 +53,8 @@ public class OutboundMessages {
             throw new OutsideWindowException();
         }
 
+        // Taken before the request: a client message that arrives while we send must stay newer than this reply.
+        long seq = conversations.nextSeq();
         String waMessageId;
         try {
             waMessageId = client.send(recipient.phone(), message);
@@ -69,7 +71,8 @@ public class OutboundMessages {
                         column(author),
                         bodyOf(message),
                         waMessageId,
-                        at)
+                        at,
+                        seq)
                 .or(() -> conversations.messageIdOf(conversationId, waMessageId))
                 .orElseThrow(() -> new IllegalStateException(
                         "WhatsApp message id is already stored for another message"));

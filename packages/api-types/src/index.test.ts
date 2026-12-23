@@ -332,6 +332,30 @@ describe("generated /conversations types", () => {
   });
 });
 
+describe("generated /conversations/{id}/messages types", () => {
+  type History = paths["/conversations/{id}/messages"]["get"];
+  type Message = History["responses"][200]["content"]["application/json"][number];
+
+  it("types a message", () => {
+    expectTypeOf<Message["text"]>().toEqualTypeOf<string | null>();
+    expectTypeOf<Message["author"]>().toEqualTypeOf<"client" | "bot" | "master">();
+    expect(true).toBe(true);
+  });
+
+  it("types the history cursor", () => {
+    type Query = NonNullable<History["parameters"]["query"]>;
+    expectTypeOf<Query["before"]>().toEqualTypeOf<string | undefined>();
+    expect(true).toBe(true);
+  });
+
+  it("types the reply body and the 201 response", () => {
+    type Reply = paths["/conversations/{id}/messages"]["post"];
+    expectTypeOf<Reply["requestBody"]["content"]["application/json"]>().toEqualTypeOf<{ text: string }>();
+    expectTypeOf<Reply["responses"][201]["content"]["application/json"]>().toEqualTypeOf<Message>();
+    expect(true).toBe(true);
+  });
+});
+
 describe("error types", () => {
   type Problem<Op extends { responses: object }, S extends number> = Op["responses"] extends Record<
     S,
@@ -351,10 +375,12 @@ describe("error types", () => {
       | "INVALID_PHONE"
       | "INVALID_REQUEST"
       | "INVALID_TIME_OFF"
+      | "MESSAGE_NOT_SENT"
       | "NOT_CONFIRMED"
       | "NOT_STARTED"
       | "OUTSIDE_SCHEDULE"
       | "PHONE_TAKEN"
+      | "REPLY_WINDOW_CLOSED"
       | "SERVICE_NOT_FOUND"
       | "TIME_OFF_NOT_FOUND"
       | "TIME_TAKEN"

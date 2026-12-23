@@ -13,7 +13,8 @@ import org.springframework.stereotype.Repository;
 
 /**
  * Read model of the conversations. Reads {@code clients} directly in SQL; the rule that tells whether
- * a conversation waits for the master lives only here.
+ * a conversation waits for the master lives only here. The last message is the last one in the order
+ * of arrival at the server, which may differ from the order of the message times.
  */
 @Repository
 class ConversationDirectory {
@@ -44,7 +45,7 @@ class ConversationDirectory {
                 select author, left(body, 200) as preview, created_at
                 from messages
                 where conversation_id = v.id
-                order by created_at desc, id desc
+                order by seq desc
                 limit 1
             ) m on true
             """;
