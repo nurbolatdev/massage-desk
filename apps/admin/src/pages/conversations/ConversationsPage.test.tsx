@@ -89,7 +89,12 @@ function goOffline() {
   window.dispatchEvent(new Event("offline"));
 }
 
+const scrollIntoView = vi.fn<(options?: boolean | ScrollIntoViewOptions) => void>();
+
 beforeEach(() => {
+  // jsdom has no layout, so it does not implement scrolling.
+  Element.prototype.scrollIntoView = scrollIntoView;
+  scrollIntoView.mockReset();
   listReply.mockReset();
   listReply.mockImplementation(async () => Response.json([conversation("a")]));
   summaryReply.mockReset();
@@ -300,6 +305,20 @@ describe("ConversationsPage", () => {
     expect(row("Клиент b").getAttribute("aria-current")).toBe("true");
     expect(await within(panel()).findByText("Сообщение b")).not.toBeNull();
     expect(within(panel()).queryByText("Сообщение a")).toBeNull();
+  });
+
+  it("shows the conversation again when its row is pressed once more", async () => {
+    renderPage();
+    await screen.findByText("Клиент a");
+    fireEvent.click(row("Клиент a"));
+    await within(panel()).findByText("Сообщение a");
+    expect(scrollIntoView.mock.contexts).toEqual([panel()]);
+    expect(scrollIntoView).toHaveBeenLastCalledWith({ block: "nearest" });
+
+    row("Клиент a").focus();
+    fireEvent.click(row("Клиент a"));
+    expect(document.activeElement).toBe(panelName());
+    expect(scrollIntoView.mock.contexts).toEqual([panel(), panel()]);
   });
 
   it("keeps the conversation open when the filter drops its row", async () => {

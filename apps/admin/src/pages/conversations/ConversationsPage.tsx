@@ -32,6 +32,12 @@ import { useOnline } from "@/lib/useOnline";
 import { ConversationList } from "./ConversationList";
 import { ConversationView } from "./ConversationView";
 
+/** Focuses the name and brings the whole panel on screen: in a narrow window it is below the list. */
+function showPicked(name: HTMLHeadingElement | null) {
+  name?.focus({ preventScroll: true });
+  name?.closest("section")?.scrollIntoView({ block: "nearest" });
+}
+
 /** Conversations with filters, paging and empty/offline/error states, the picked one alongside. */
 export function ConversationsPage() {
   const [filter, setFilter] = useState<ConversationFilter>("all");
@@ -40,8 +46,13 @@ export function ConversationsPage() {
   const selectedId = selected?.id ?? null;
   const nameRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    if (selectedId) nameRef.current?.focus();
+    if (selectedId) showPicked(nameRef.current);
   }, [selectedId]);
+  // The effect does not run for the same row, so pressing it again shows the conversation here.
+  const select = (conversation: Conversation) => {
+    if (conversation.id === selectedId) showPicked(nameRef.current);
+    else setSelected(conversation);
+  };
   const conversations = useConversations(filter);
   const summary = useConversationsSummary();
   const online = useOnline();
@@ -121,7 +132,7 @@ export function ConversationsPage() {
             conversations={rows}
             today={today}
             selectedId={selectedId}
-            onSelect={setSelected}
+            onSelect={select}
           />
         )}
       </>
