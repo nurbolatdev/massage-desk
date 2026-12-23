@@ -2,7 +2,13 @@ import { describe, expect, it } from "@jest/globals";
 
 import { ApiError } from "@/lib/api/errors";
 
-import { REPLY_FAILED_TEXT, REPLY_UNKNOWN_TEXT, REPLY_WINDOW_CLOSED_TEXT } from "./conversationView";
+import {
+  QUICK_FAILED_TEXT,
+  QUICK_WINDOW_CLOSED_TEXT,
+  REPLY_FAILED_TEXT,
+  REPLY_UNKNOWN_TEXT,
+  REPLY_WINDOW_CLOSED_TEXT,
+} from "./conversationView";
 import type { Conversation } from "./conversations";
 import type { Message } from "./messages";
 import {
@@ -11,6 +17,7 @@ import {
   repeatRisk,
   replyFieldText,
   replyNotice,
+  replyNotices,
   replyOutcome,
   sendRisk,
   windowRefused,
@@ -119,22 +126,55 @@ describe("sendRisk", () => {
     ["sent", other(succeeded)],
     ["failed", other(failedWith(new ApiError("server", { status: 400 })))],
   ])("asks about an unknown reply after a later one is %s", (_, later) => {
-    expect(sendRisk(TEXT, [network(), later], [OLD])).toBe("unknown");
+    expect(sendRisk(TEXT, false, [network(), later], [OLD])).toBe("unknown");
   });
 
   const refused = failedWith(new ApiError("server", { status: 400 }));
 
   it("asks about an unknown reply even after a retry of it is refused", () => {
-    expect(sendRisk(TEXT, [network(), refused, other(succeeded)], [OLD])).toBe("unknown");
+    expect(sendRisk(TEXT, false, [network(), refused, other(succeeded)], [OLD])).toBe("unknown");
   });
 
   it("does not ask once a later send of the same text succeeds", () => {
-    expect(sendRisk(TEXT, [network(), succeeded, other(succeeded)], [OLD])).toBeNull();
+    expect(sendRisk(TEXT, false, [network(), succeeded, other(succeeded)], [OLD])).toBeNull();
   });
 
   it("does not ask once the reply is found in the history", () => {
     const messages = [message("later", "client", "Ок"), message("new", "master"), OLD];
-    expect(sendRisk(TEXT, [network(), other(succeeded)], messages)).toBeNull();
+    expect(sendRisk(TEXT, false, [network(), other(succeeded)], messages)).toBeNull();
+  });
+});
+
+describe("sendRisk for a corrected text", () => {
+  const corrected = "Да, приходите к пяти";
+  const quickSent: ReplyState = { ...succeeded, variables: attempt({ text: "Перезвоню", quick: true }) };
+
+  it("asks about typed text while the last typed reply is unknown, even after a quick one", () => {
+    expect(sendRisk(corrected, false, [network(), quickSent], [OLD])).toBe("unknown");
+  });
+
+  it("does not ask about a quick reply with another text", () => {
+    expect(sendRisk(corrected, true, [network(), quickSent], [OLD])).toBeNull();
+  });
+});
+
+describe("replyNotices", () => {
+  it.each<[ReplyOutcome, boolean, string | null]>([
+    ["sent", false, null],
+    ["unknown", false, null],
+    ["failed", false, QUICK_FAILED_TEXT],
+    ["failed", true, QUICK_WINDOW_CLOSED_TEXT],
+    ["windowClosed", true, QUICK_WINDOW_CLOSED_TEXT],
+  ])("keeps the warning of an unknown typed reply after a later one is %s", (outcome, closed, quickNotice) => {
+    expect(replyNotices(outcome, "unknown", closed)).toEqual({ notice: REPLY_UNKNOWN_TEXT, quickNotice });
+  });
+
+  it("says nothing while sending", () => {
+    expect(replyNotices("sending", "unknown")).toEqual({ notice: null, quickNotice: null });
+  });
+
+  it("words only the last reply otherwise", () => {
+    expect(replyNotices("failed", "sent")).toEqual({ notice: REPLY_FAILED_TEXT, quickNotice: null });
   });
 });
 

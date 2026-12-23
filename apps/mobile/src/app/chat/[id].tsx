@@ -36,7 +36,7 @@ import {
   messageRows,
   windowNotice,
 } from "@/lib/data/conversationView";
-import { replyNotice } from "@/lib/data/reply";
+import { replyNotices } from "@/lib/data/reply";
 import { useReply } from "@/lib/data/replyHooks";
 import { RETRY_LABEL } from "@/lib/data/todayState";
 import { formatTime } from "@/lib/format";
@@ -87,7 +87,10 @@ export default function ChatScreen() {
   const hasPanel = conversation !== undefined && state.view === "list";
   // A reply on its way keeps the panel: it shows that the sending is not over.
   const closedNotice = hasPanel && !reply.sending ? windowNotice(conversation, now, reply.windowRefused) : null;
-  const closedOutcomeText = replyNotice(reply.outcome, true);
+  const canReply = hasPanel && closedNotice === null;
+  // A question that can no longer be answered is dropped, so that it does not come back later.
+  if (!canReply && reply.repeat !== null) reply.cancelRepeat();
+  const notices = replyNotices(reply.outcome, reply.typedOutcome, closedNotice !== null);
 
   const goBack = () => {
     if (router.canGoBack()) router.back();
@@ -186,14 +189,16 @@ export default function ChatScreen() {
           {hasPanel &&
             (closedNotice !== null ? (
               <View style={styles.panel}>
-                {closedOutcomeText !== null && <ErrorBanner message={closedOutcomeText} />}
+                {notices.notice !== null && <ErrorBanner message={notices.notice} />}
+                {notices.quickNotice !== null && <ErrorBanner message={notices.quickNotice} />}
                 <WindowClosedNotice notice={closedNotice} />
               </View>
             ) : (
               <ReplyPanel
                 text={reply.fieldText}
                 onChangeText={reply.setDraft}
-                notice={replyNotice(reply.outcome)}
+                notice={notices.notice}
+                quickNotice={notices.quickNotice}
                 online={online}
                 botAnswers={!humanMode && chat.botEnabled !== false}
                 sending={reply.sending}
@@ -208,7 +213,7 @@ export default function ChatScreen() {
             ))}
         </SafeAreaView>
         {/* Mounted only with a question: its text would vanish while the sheet closes. */}
-        {reply.repeat !== null && (
+        {canReply && reply.repeat !== null && (
           <ConfirmSheet
             visible
             title={REPEAT_TITLE}

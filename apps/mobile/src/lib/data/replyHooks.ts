@@ -8,7 +8,7 @@ import type { Conversation } from "./conversations";
 import type { Message } from "./messages";
 import { sendMessage, toMessages, withMessage } from "./messages";
 import { queryKeys } from "./queryKeys";
-import { isHistoryFresh, replyFieldText, replyOutcome, sendRisk, windowRefused } from "./reply";
+import { isHistoryFresh, lastTyped, replyFieldText, replyOutcome, sendRisk, windowRefused } from "./reply";
 import type { RepeatRisk, ReplyAttempt, ReplyState } from "./reply";
 
 interface Question {
@@ -67,7 +67,8 @@ export function useReply(id: string, conversation: Conversation | undefined, mes
   const last = attempts[attempts.length - 1];
   const outcome = replyOutcome(last, messages);
   // The field follows the last typed reply: a quick one after it must not settle its text.
-  const typed = [...attempts].reverse().find((attempt) => attempt.variables?.quick === false);
+  const typed = lastTyped(attempts);
+  const typedOutcome = replyOutcome(typed, messages);
 
   // Sending decisions read the caches: the last render may be behind them.
   const current = () => {
@@ -97,7 +98,7 @@ export function useReply(id: string, conversation: Conversation | undefined, mes
     const trimmed = text.trim();
     if (trimmed === "" || conversation === undefined || busy()) return;
     const now = current();
-    const risk = sendRisk(trimmed, now.attempts, now.history);
+    const risk = sendRisk(trimmed, quick, now.attempts, now.history);
     if (risk === null) submit(trimmed, quick, conversation.windowClosesAt);
     else setQuestion({ risk, text: trimmed, quick });
   };
@@ -106,7 +107,7 @@ export function useReply(id: string, conversation: Conversation | undefined, mes
     if (question === null || conversation === undefined || busy()) return;
     const now = current();
     // The message has been found in the history since the question was asked.
-    if (question.risk === "unknown" && sendRisk(question.text, now.attempts, now.history) !== "unknown") {
+    if (question.risk === "unknown" && sendRisk(question.text, question.quick, now.attempts, now.history) !== "unknown") {
       setQuestion(null);
     }
     else submit(question.text, question.quick, conversation.windowClosesAt);
@@ -114,12 +115,13 @@ export function useReply(id: string, conversation: Conversation | undefined, mes
 
   const cancelRepeat = () => setQuestion(null);
 
-  const resolved = question?.risk === "unknown" && sendRisk(question.text, attempts, messages) !== "unknown";
+  const resolved = question?.risk === "unknown" && sendRisk(question.text, question.quick, attempts, messages) !== "unknown";
 
   return {
-    fieldText: replyFieldText(draft, typed, replyOutcome(typed, messages)),
+    fieldText: replyFieldText(draft, typed, typedOutcome),
     setDraft: (text: string) => setDraft(text),
     outcome,
+    typedOutcome,
     sending: outcome === "sending",
     windowRefused: windowRefused(last, outcome, conversation),
     repeat: question === null || resolved ? null : question.risk,

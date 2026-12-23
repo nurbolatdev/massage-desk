@@ -329,6 +329,99 @@ describe("chat screen: reply", () => {
     expect(screen.queryByText(FAILED)).toBeNull();
   });
 
+  async function leaveUnknown(user: ReturnType<typeof userEvent.setup>) {
+    mockPost.mockResolvedValueOnce(failure(502));
+    await renderLoaded();
+    await type("Добрый день");
+    await user.press(button("Отправить"));
+    await screen.findByText(UNKNOWN);
+  }
+
+  // While the last reply is unknown, a quick one is also confirmed first.
+  async function sendQuickAnyway(user: ReturnType<typeof userEvent.setup>) {
+    await user.press(button(QUICK));
+    await user.press(button(YES));
+  }
+
+  it("keeps the warning after a quick reply is sent and asks about the corrected text", async () => {
+    const user = userEvent.setup();
+    await leaveUnknown(user);
+
+    await sendQuickAnyway(user);
+    await screen.findByLabelText(/^Вы, .*: Да, приходите$/);
+
+    expect(screen.getByText(UNKNOWN)).toBeTruthy();
+    expect(field().props.value).toBe("Добрый день");
+    await type("Добрый день!");
+    await user.press(button("Отправить"));
+    expect(screen.getByText(QUESTION)).toBeTruthy();
+    expect(mockPost).toHaveBeenCalledTimes(2);
+  });
+
+  it("words a refused quick reply apart from the unknown one", async () => {
+    const user = userEvent.setup();
+    await leaveUnknown(user);
+    mockPost.mockResolvedValueOnce(failure(400));
+
+    await sendQuickAnyway(user);
+
+    expect(await screen.findByText("Быстрый ответ не отправлен. Попробуйте ещё раз.")).toBeTruthy();
+    expect(screen.getByText(UNKNOWN)).toBeTruthy();
+    expect(screen.queryByText(FAILED)).toBeNull();
+  });
+
+  it("keeps the warning above the window closed by a quick reply", async () => {
+    const user = userEvent.setup();
+    await leaveUnknown(user);
+    mockPost.mockResolvedValueOnce(failure(409, "REPLY_WINDOW_CLOSED"));
+
+    await sendQuickAnyway(user);
+
+    expect(await screen.findByText(WINDOW_EXPLAINED)).toBeTruthy();
+    expect(screen.getByText(UNKNOWN)).toBeTruthy();
+    expect(screen.getByText("Быстрый ответ не отправлен.")).toBeTruthy();
+    expect(screen.queryByText(NOT_SENT)).toBeNull();
+  });
+
+  it.each<[string, () => void, string | RegExp]>([
+    [
+      "the window closes",
+      () => {
+        stored = { ...chat, windowClosesAt: CLOSED_SINCE };
+      },
+      WINDOW_EXPLAINED,
+    ],
+    [
+      "the chat is gone",
+      () => {
+        const get = mockGet.getMockImplementation() as Call;
+        mockGet.mockImplementation(async (path, init) =>
+          path === "/conversations/{id}" ? failure(404, "CONVERSATION_NOT_FOUND") : get(path, init),
+        );
+      },
+      "Чат не найден",
+    ],
+  ])("drops the open question when %s", async (_, arrange, shown) => {
+    const user = userEvent.setup();
+    await leaveUnknown(user);
+    await user.press(button("Отправить"));
+    expect(screen.getByText(QUESTION)).toBeTruthy();
+    const get = mockGet.getMockImplementation() as Call;
+
+    arrange();
+    await refresh();
+
+    expect(await screen.findByText(shown)).toBeTruthy();
+    expect(screen.queryByText(QUESTION)).toBeNull();
+
+    stored = chat;
+    mockGet.mockImplementation(get);
+    await refresh();
+
+    await waitFor(() => expect(field()).toBeTruthy());
+    expect(screen.queryByText(QUESTION)).toBeNull();
+  });
+
   it("cannot send offline", async () => {
     await renderLoaded();
     await type("Добрый день");
