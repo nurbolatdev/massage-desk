@@ -63,7 +63,7 @@ Official **WhatsApp Cloud API** by Meta. Unofficial clients are not used: they v
   - booking: `Мастер записал вас на 3 ноября в 10:00.`
   - move: `Мастер перенёс вашу запись на 3 ноября в 13:00.`
 - **When:** the job runs every 30 seconds and handles an appointment once none of its events is younger than one minute. Several changes within that minute give one message with the current time: the booking text if the changes include the creation, otherwise the move text. The latest staff decision wins. An appointment cancelled within that minute gets no message.
-- **Time unchanged:** a move-only notice is not sent when the appointment is back at the time it had before the first of these moves: a move there and back within the minute, or a repeated move to the same time after its notice.
+- **Time unchanged:** a move-only notice is not sent when the appointment is back at the time it had before the first of these moves: a move there and back within the minute, or a repeated move to the same time after its notice. If the bot or the client moved the appointment in between, only the staff moves after theirs are compared.
 - **Moved by the client since:** if the bot or the client moved the appointment after the latest staff change, no notice is sent.
 - **One-hour limit:** events older than one hour are never sent, so an outage does not produce stale messages.
 - **At most once:** events are claimed in `client_notices` before sending, so two instances never send the same notice. A failed send is not retried: after a timeout WhatsApp may already have delivered it.

@@ -19,7 +19,8 @@ class ClientNoticeStore {
     /**
      * Claimed events of one appointment: {@code booked} if any of them created it,
      * {@code lastEventId} and {@code notifyClient} come from the latest one. {@code previousStart} is
-     * the time before the earliest claimed move (null without a move); {@code movedByClient} means the
+     * the time before the earliest claimed move that follows the client's last move (null without such
+     * a move); {@code movedByClient} means the
      * client moved the appointment, in the chat or through the bot, after the latest claimed event.
      */
     record Due(
@@ -72,7 +73,14 @@ class ClientNoticeStore {
                        (array_agg(coalesce((due.payload ->> 'notify_client')::boolean, false)
                                   order by due.created_at desc, due.id desc))[1] as notify_client,
                        (array_agg(due.payload ->> 'previous_start' order by due.created_at, due.id)
-                            filter (where due.type = 'appointment_rescheduled'))[1] as previous_start,
+                            filter (where due.type = 'appointment_rescheduled'
+                                and not exists (
+                                    select 1 from events later
+                                    where later.entity_type = 'appointment'
+                                      and later.entity_id = due.entity_id
+                                      and later.type = 'appointment_rescheduled'
+                                      and later.actor in ('bot', 'client')
+                                      and later.created_at > due.created_at)))[1] as previous_start,
                        exists (
                            select 1 from events moved
                            where moved.entity_type = 'appointment'

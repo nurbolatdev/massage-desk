@@ -69,9 +69,11 @@ class ClientNoticesTests {
     private static final Instant TEN = Instant.parse("2026-11-03T05:00:00Z");
     private static final Instant ELEVEN = Instant.parse("2026-11-03T06:00:00Z");
     private static final Instant ONE = Instant.parse("2026-11-03T08:00:00Z");
+    private static final Instant THREE = Instant.parse("2026-11-03T10:00:00Z");
 
     private static final String BOOKED_AT_TEN = "Мастер записал вас на 3 ноября в 10:00.";
     private static final String BOOKED_AT_ONE = "Мастер записал вас на 3 ноября в 13:00.";
+    private static final String MOVED_TO_TEN = "Мастер перенёс вашу запись на 3 ноября в 10:00.";
     private static final String MOVED_TO_ONE = "Мастер перенёс вашу запись на 3 ноября в 13:00.";
 
     @Autowired
@@ -237,6 +239,21 @@ class ClientNoticesTests {
         settleInOrder(appointment);
 
         assertThat(notices.sendDue(NOW)).containsExactly(Outcome.SKIPPED);
+
+        server.verify();
+    }
+
+    @Test
+    void aMoveBackAfterTheBotMovedTheAppointmentIsSent() {
+        UUID appointment = book(clientId, TEN, EventActor.MASTER, null);
+        jdbc.update("delete from events where entity_id = ?", appointment);
+        appointments.reschedule(appointment, ONE, EventActor.MASTER, true);
+        appointments.reschedule(appointment, THREE, EventActor.BOT);
+        appointments.reschedule(appointment, TEN, EventActor.MASTER, true);
+        settleInOrder(appointment);
+        expectText(PHONE, MOVED_TO_TEN);
+
+        assertThat(notices.sendDue(NOW)).containsExactly(Outcome.SENT);
 
         server.verify();
     }
