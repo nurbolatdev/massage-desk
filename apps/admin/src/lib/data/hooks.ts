@@ -25,6 +25,7 @@ import {
   nextHistoryOffset,
 } from "./clientVisits";
 import {
+  type Conversation,
   type ConversationFilter,
   CONVERSATIONS_REFRESH_MS,
   fetchConversation,
@@ -33,6 +34,7 @@ import {
   fetchMessages,
   nextConversationsOffset,
   nextMessagesCursor,
+  updateHumanMode,
 } from "./conversations";
 import { saveSettings, type SettingsUpdate } from "./businessSettings";
 import { queryKeys } from "./queryKeys";
@@ -317,6 +319,28 @@ export function useConversation(id: string) {
     queryKey: queryKeys.conversations.one(id),
     queryFn: () => fetchConversation(api, id),
     refetchInterval: CONVERSATIONS_REFRESH_MS,
+  });
+}
+
+/** No optimistic update here: the caller shows the requested mode while the request runs. */
+export function useChangeHumanMode(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    networkMode: "always",
+    mutationFn: (humanMode: boolean) => updateHumanMode(api, id, humanMode),
+    onSuccess: async (conversation) => {
+      // A request started before the change would bring the old mode back.
+      await queryClient.cancelQueries({ queryKey: queryKeys.conversations.one(id) });
+      queryClient.setQueryData<Conversation>(queryKeys.conversations.one(id), conversation);
+    },
+    // Not returned: the switch must not wait for the reload. Messages stay as they are.
+    onSettled: () => {
+      void Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.conversations.one(id) }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.conversations.lists }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.conversations.summary }),
+      ]);
+    },
   });
 }
 

@@ -49,6 +49,12 @@ export const MESSAGES_REFRESH_FAILED =
 export const MESSAGES_MORE_FAILED =
   "Не удалось загрузить старые сообщения. Нажмите «Показать раньше», чтобы попробовать снова.";
 
+export const ANSWERS_LABEL = "Отвечает";
+export const ANSWERS_GROUP_LABEL = "Кто отвечает";
+export const MODE_FAILED =
+  "Не получилось переключить. Проверьте интернет и попробуйте ещё раз.";
+export const BOT_DISABLED = "Бот выключен в настройках. Отвечает мастер.";
+
 export const AUTHOR_LABEL: Record<Message["author"], string> = {
   client: "Клиент",
   bot: "Бот",
@@ -144,6 +150,20 @@ export function messagePreview({ lastMessage }: Pick<Conversation, "lastMessage"
 
 export function fetchConversation(api: Api, id: string): Promise<Conversation> {
   return unwrap(api.GET("/conversations/{id}", { params: { path: { id } } }));
+}
+
+export function updateHumanMode(api: Api, id: string, humanMode: boolean): Promise<Conversation> {
+  return unwrap(
+    api.PATCH("/conversations/{id}", { params: { path: { id } }, body: { humanMode } }),
+  );
+}
+
+/** The bot cannot answer while it is turned off in the settings; unknown settings say nothing. */
+export function botDisabledNotice(
+  humanMode: boolean,
+  botEnabled: boolean | undefined,
+): string | null {
+  return !humanMode && botEnabled === false ? BOT_DISABLED : null;
 }
 
 /** One page of the history, newest first; `before` is the id of the oldest loaded message. */

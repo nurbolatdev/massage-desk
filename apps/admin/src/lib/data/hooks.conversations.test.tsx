@@ -8,6 +8,7 @@ import { createApi, unwrap } from "@/lib/api/client";
 
 import type { ConversationFilter } from "./conversations";
 import {
+  useChangeHumanMode,
   useConversation,
   useConversationMessages,
   useConversations,
@@ -166,5 +167,107 @@ describe("conversation view hooks", () => {
 
     expect(result.current.isError).toBe(true);
     expect(respond).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("useChangeHumanMode", () => {
+  function renderAll() {
+    return renderHook(
+      () => ({
+        one: useConversation("c1"),
+        list: useConversations("all"),
+        summary: useConversationsSummary(),
+        messages: useConversationMessages("c1"),
+        change: useChangeHumanMode("c1"),
+      }),
+      { wrapper: wrapper() },
+    );
+  }
+
+  const conversation = (humanMode: boolean) => ({ id: "c1", humanMode });
+  const count = (method: string, path: string) =>
+    respond.mock.calls.filter(
+      ([request]) => request.method === method && new URL(request.url).pathname === path,
+    ).length;
+
+  /** `patchStatus` 200 switches the mode on the server, anything else fails. */
+  function serve(patchStatus = 200) {
+    let humanMode = false;
+    respond.mockImplementation(async (request) => {
+      const { pathname } = new URL(request.url);
+      if (request.method === "PATCH") {
+        if (patchStatus !== 200) return new Response(null, { status: patchStatus });
+        humanMode = true;
+        return jsonResponse(conversation(humanMode));
+      }
+      return jsonResponse(pathname === "/conversations/c1" ? conversation(humanMode) : []);
+    });
+  }
+
+  it("sends one PATCH and shows the answer at once", async () => {
+    serve();
+    const { result } = renderAll();
+    await waitFor(() => expect(result.current.one.isSuccess).toBe(true));
+
+    await act(() => result.current.change.mutateAsync(true));
+
+    await waitFor(() => expect(result.current.one.data?.humanMode).toBe(true));
+    const sent = respond.mock.calls
+      .map(([request]) => request)
+      .filter((request) => request.method === "PATCH");
+    expect(sent).toHaveLength(1);
+    expect(new URL(sent[0]!.url).pathname).toBe("/conversations/c1");
+    expect(await sent[0]!.json()).toEqual({ humanMode: true });
+  });
+
+  it("is not overwritten by a request started before the change", async () => {
+    let answerOld: (response: Response) => void = () => {};
+    respond.mockImplementation(async (request) => {
+      if (request.method === "PATCH") return jsonResponse(conversation(true));
+      // The reload after the change never answers, so only the old request could.
+      return new Promise<Response>((resolve) => {
+        if (count("GET", "/conversations/c1") === 1) answerOld = resolve;
+      });
+    });
+    const { result } = renderHook(
+      () => ({ one: useConversation("c1"), change: useChangeHumanMode("c1") }),
+      { wrapper: wrapper() },
+    );
+    await waitFor(() => expect(count("GET", "/conversations/c1")).toBe(1));
+
+    await act(() => result.current.change.mutateAsync(true));
+    await act(async () => answerOld(jsonResponse(conversation(false))));
+
+    await waitFor(() => expect(result.current.one.data?.humanMode).toBe(true));
+  });
+
+  it.each([200, 500])(
+    "asks for the conversation, the list and the count again after %s",
+    async (status) => {
+      serve(status);
+      const { result } = renderAll();
+      await waitFor(() => expect(result.current.messages.isSuccess).toBe(true));
+      await waitFor(() => expect(result.current.one.isSuccess).toBe(true));
+      await waitFor(() => expect(result.current.list.isSuccess).toBe(true));
+      await waitFor(() => expect(result.current.summary.isSuccess).toBe(true));
+
+      act(() => result.current.change.mutate(true));
+
+      await waitFor(() => expect(count("GET", "/conversations/c1")).toBe(2));
+      await waitFor(() => expect(count("GET", "/conversations")).toBe(2));
+      await waitFor(() => expect(count("GET", "/conversations/summary")).toBe(2));
+      expect(count("GET", "/conversations/c1/messages")).toBe(1);
+    },
+  );
+
+  it("fails offline instead of waiting for the network", async () => {
+    onlineManager.setOnline(false);
+    respond.mockRejectedValue(new TypeError("Failed to fetch"));
+    const { result } = renderHook(() => useChangeHumanMode("c1"), { wrapper: wrapper() });
+
+    act(() => result.current.mutate(true));
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.isPaused).toBe(false);
   });
 });

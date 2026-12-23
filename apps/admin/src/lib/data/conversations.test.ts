@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  BOT_DISABLED,
+  botDisabledNotice,
   type Conversation,
   conversationFilters,
   conversationSubtitle,
@@ -185,5 +187,16 @@ describe("conversationSubtitle", () => {
     expect(conversationSubtitle({ ...conversation, clientName: null }, now)).toBe(
       "клиент ещё не писал",
     );
+  });
+});
+
+describe("botDisabledNotice", () => {
+  it.each<[boolean, boolean | undefined, string | null]>([
+    [false, true, null],
+    [false, false, BOT_DISABLED],
+    [false, undefined, null],
+    [true, false, null],
+  ])("for humanMode %s and botEnabled %s gives %s", (humanMode, botEnabled, notice) => {
+    expect(botDisabledNotice(humanMode, botEnabled)).toBe(notice);
   });
 });

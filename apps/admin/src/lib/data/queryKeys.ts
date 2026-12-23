@@ -32,6 +32,7 @@ export const queryKeys = {
   },
   conversations: {
     all: ["conversations"] as const,
+    lists: ["conversations", "list"] as const,
     list: (filter: ConversationFilter) => ["conversations", "list", filter] as const,
     summary: ["conversations", "summary"] as const,
     one: (id: string) => ["conversations", "one", id] as const,
