@@ -314,6 +314,13 @@ describe("generated /conversations types", () => {
     expect(true).toBe(true);
   });
 
+  it("types the optional filters of the list", () => {
+    type Query = NonNullable<paths["/conversations"]["get"]["parameters"]["query"]>;
+    expectTypeOf<Query["waiting"]>().toEqualTypeOf<boolean | undefined>();
+    expectTypeOf<Query["humanMode"]>().toEqualTypeOf<boolean | undefined>();
+    expect(true).toBe(true);
+  });
+
   it("types the optional last message", () => {
     expectTypeOf<Item["lastMessage"]>().toEqualTypeOf<components["schemas"]["LastMessage"] | undefined>();
     expectTypeOf<NonNullable<Item["lastMessage"]>["author"]>().toEqualTypeOf<"client" | "bot" | "master">();

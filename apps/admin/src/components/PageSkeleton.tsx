@@ -2,13 +2,25 @@ import { cn } from "@/lib/utils";
 
 const rows = [0, 1, 2, 3];
 
-export function PageSkeleton({ fullPage = false }: { fullPage?: boolean }) {
+export function PageSkeleton({
+  fullPage = false,
+  bare = false,
+}: {
+  fullPage?: boolean;
+  /** Drops the card frame when the skeleton already sits inside a card. */
+  bare?: boolean;
+}) {
   return (
     <div
       aria-busy="true"
       className={cn(fullPage && "flex min-h-screen flex-col justify-center bg-bg-page px-32 py-28")}
     >
-      <div className="flex flex-col gap-12 rounded-16 border border-line bg-surface p-24">
+      <div
+        className={cn(
+          "flex flex-col gap-12 p-24",
+          !bare && "rounded-16 border border-line bg-surface",
+        )}
+      >
         {rows.map((row) => (
           <div key={row} className="flex items-center gap-12" aria-hidden="true">
             <div className="size-skeleton-avatar rounded-full bg-segment-bg" />

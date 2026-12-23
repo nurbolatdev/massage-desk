@@ -1,12 +1,25 @@
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { icon } from "@/components/icon";
+import { cn } from "@/lib/utils";
 
-type StateCardProps = { icon: LucideIcon; title: string; text: string; action?: ReactNode };
+type StateCardProps = {
+  icon: LucideIcon;
+  title: string;
+  text: string;
+  action?: ReactNode;
+  /** Drops the card frame when the state already sits inside a card. */
+  bare?: boolean;
+};
 
-export function StateCard({ icon: Icon, title, text, action }: StateCardProps) {
+export function StateCard({ icon: Icon, title, text, action, bare = false }: StateCardProps) {
   return (
-    <div className="flex flex-col justify-center gap-12 rounded-16 border border-line bg-surface p-24">
+    <div
+      className={cn(
+        "flex flex-col justify-center gap-12 p-24",
+        !bare && "rounded-16 border border-line bg-surface",
+      )}
+    >
       <div className="flex flex-col items-center gap-10 text-center">
         <span className="flex size-56 items-center justify-center rounded-16 bg-bg-page text-primary">
           <Icon size={icon.state} strokeWidth={icon.stroke} aria-hidden="true" />

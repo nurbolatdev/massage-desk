@@ -940,12 +940,28 @@ Owner step, no code.
 ### M2-6 · Admin: conversations and webhook diagnostics
 
 - **Branch:** `feature/admin-conversations`
-- **Pull request:** `feat(admin): conversations and webhook diagnostics`
+- **Pull request:** `feat(admin): conversations with filters`
 - **Depends on:** M2-2, M1-16
 - **Commits:**
-  1. `feat(admin): conversations with filters`
-  1. `feat(admin): message templates`
-  1. `feat(admin): webhook delivery log`
+  1. `feat(api): filter conversations by waiting and human mode`
+  1. `refactor(admin): shared filter chips and bare page states`
+  1. `feat(admin): conversation list data`
+  1. `feat(admin): conversation list rows`
+  1. `docs: admin conversations and the split of the section`
+- **Then:** `feature/admin-conversations-page` — `feat(admin): conversations page`
+  - The list with the filters, loading more and all page states in the Conversations section.
+- **Then:** `feature/admin-conversation` — `feat(admin): conversation with message history`
+  - Reading a conversation and choosing who answers.
+- **Then:** `feature/admin-conversation-reply` — `feat(admin): reply to a client`
+  - The reply field, the client's bookings and the waiting count in the menu.
+- **Then:** `feature/api-webhook-log` — `feat(api): webhook delivery log`
+  - Deliveries with their status and duration, without message contents; admin only.
+- **Then:** `feature/admin-webhook-log` — `feat(admin): webhook delivery log`
+  - The webhook card on the System page and the webhook status in the menu.
+- **Then:** `feature/admin-message-templates` — `feat(admin): message templates`
+  - Templates in Settings and in a conversation; depends on templates approved by Meta.
+- **Then:** `feature/api-delivery-errors` — `feat(api): delivery errors of messages`
+  - Saving delivery statuses, then showing failed messages in the admin.
 
 ## M3 · AI assistant <a id="m3"></a>
 

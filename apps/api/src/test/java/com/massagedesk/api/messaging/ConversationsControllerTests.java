@@ -113,6 +113,27 @@ class ConversationsControllerTests {
     }
 
     @Test
+    void filtersTheListByWaitingAndHumanMode() throws Exception {
+        UUID waiting = newConversation("+998900001425");
+        jdbc.update("update conversations set needs_attention = true where id = ?", waiting);
+        UUID human = newConversation("+998900001426");
+        jdbc.update("update conversations set human_mode = true where id = ?", human);
+
+        assertThat(listedIds("waiting=true")).contains(waiting.toString()).doesNotContain(human.toString());
+        assertThat(listedIds("humanMode=true")).contains(human.toString()).doesNotContain(waiting.toString());
+        assertThat(listedIds("")).contains(waiting.toString(), human.toString());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"waiting=abc", "humanMode=abc"})
+    void invalidFilterIsBadRequest(String query) throws Exception {
+        send(get("/conversations?" + query))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith("application/problem+json"))
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+    }
+
+    @Test
     void readsOneConversationAsTheListShowsIt() throws Exception {
         UUID id = newConversation("+998900001424");
         inbound(id, "wamid.api-3", NOW.minus(Duration.ofHours(1)));
@@ -154,6 +175,10 @@ class ConversationsControllerTests {
                 JsonPath.read(body("/conversations?limit=200"), "$[?(@.id == '" + id + "')]");
         assertThat(found).hasSize(1);
         return found.getFirst();
+    }
+
+    private List<String> listedIds(String filter) throws Exception {
+        return JsonPath.read(body("/conversations?limit=200&" + filter), "$[*].id");
     }
 
     private long waiting() throws Exception {
