@@ -3,6 +3,7 @@ import type { InfiniteData } from "@tanstack/react-query";
 
 import type { createApi } from "@/lib/api/client";
 import { unwrap } from "@/lib/api/client";
+import { ApiError } from "@/lib/api/errors";
 
 export type Conversation = components["schemas"]["ConversationResponse"];
 
@@ -14,6 +15,24 @@ type Api = ReturnType<typeof createApi>;
 export function fetchConversations(api: Api, offset: number): Promise<Conversation[]> {
   return unwrap(
     api.GET("/conversations", { params: { query: { limit: CONVERSATIONS_PAGE_SIZE, offset } } }),
+  );
+}
+
+export function fetchConversation(api: Api, id: string): Promise<Conversation> {
+  return unwrap(api.GET("/conversations/{id}", { params: { path: { id } } }));
+}
+
+/** Switches who answers the chat: the master (`true`) or the bot. */
+export function updateHumanMode(api: Api, id: string, humanMode: boolean): Promise<Conversation> {
+  return unwrap(
+    api.PATCH("/conversations/{id}", { params: { path: { id } }, body: { humanMode } }),
+  );
+}
+
+/** The API answered 404 for this conversation id. */
+export function isConversationNotFound(error: unknown): boolean {
+  return (
+    error instanceof ApiError && error.status === 404 && error.code === "CONVERSATION_NOT_FOUND"
   );
 }
 
