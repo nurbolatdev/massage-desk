@@ -14,8 +14,10 @@ import { OfflineBanner } from "@/components/OfflineBanner";
 import { RefreshFailedBanner } from "@/components/RefreshFailedBanner";
 import { TodayHeader } from "@/components/TodayHeader";
 import { TodaySkeleton } from "@/components/TodaySkeleton";
+import { WaitingBanner } from "@/components/WaitingBanner";
 import { appointmentRouteParams } from "@/lib/data/appointmentCard";
 import { BOOK_CLIENT_LABEL, clearBookingNotice } from "@/lib/data/bookingNotice";
+import { useWaitingCount } from "@/lib/data/conversationHooks";
 import { useTodayAppointments, useTomorrowAppointments } from "@/lib/data/hooks";
 import { todaySchedule, tomorrowSummary } from "@/lib/data/todaySchedule";
 import { EMPTY_TITLE, FINISHED_TITLE, RETRY_LABEL, moreClientsTitle, todayState } from "@/lib/data/todayState";
@@ -29,6 +31,7 @@ export default function TodayScreen() {
   const router = useRouter();
   const now = useNow();
   const online = useOnline();
+  const waiting = useWaitingCount();
   const today = useTodayAppointments(now);
   const hasData = today.appointments !== undefined;
   const state = todayState({ online, hasData, error: today.error, appointmentsError: today.refreshError });
@@ -73,6 +76,9 @@ export default function TodayScreen() {
             {state.showOfflineBanner && <OfflineBanner savedAt={savedAt} />}
             {state.refreshFailed && <RefreshFailedBanner savedAt={savedAt} onRetry={today.refetch} />}
             {today.botEnabled === false && <BotOffBanner online={online} />}
+            {online && today.botEnabled !== false && waiting > 0 && (
+              <WaitingBanner count={waiting} onPress={() => router.push("/chats")} />
+            )}
 
             {schedule.kind === "schedule" && schedule.next !== null && (
               <>

@@ -6,8 +6,9 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import TodayScreen from "@/app/(tabs)/index";
 import { NOTICE_MS, clearBookingNotice, getBookingNotice, noticeText, showBookingNotice } from "@/lib/data/bookingNotice";
+import { WAITING_HINT, waitingTitle } from "@/lib/data/chats";
 import { queryKeys } from "@/lib/data/queryKeys";
-import { EMPTY_TITLE, breakText, freeTimeText } from "@/lib/data/todayState";
+import { BOT_OFF_TITLE, EMPTY_TITLE, breakText, freeTimeText } from "@/lib/data/todayState";
 
 type Call = (path: string, init?: unknown) => Promise<unknown>;
 
@@ -226,6 +227,96 @@ describe("today screen", () => {
       await waitFor(() => expect(queryClient.getQueryState(queryKeys.workingHours)?.status).toBe("success"));
       expect(screen.queryByText(/^Свободно/)).toBeNull();
       expect(screen.queryByText(/^Перерыв/)).toBeNull();
+    });
+  });
+
+  describe("waiting banner", () => {
+    const visit = item("a1", "Айгуль Сапарова", "2026-11-04T10:30:00+05:00", "2026-11-04T11:30:00+05:00");
+
+    function mockWaiting(summary: () => Promise<unknown>, { botEnabled = true, appointments = [visit] } = {}) {
+      mockGet.mockImplementation(async (path) => {
+        if (path === "/settings") return ok({ timeZone: "Asia/Tashkent", botEnabled, address: null });
+        if (path === "/appointments") return ok(appointments);
+        if (path === "/working-hours") return ok({ blocks: [] });
+        if (path === "/conversations/summary") return summary();
+        throw new Error(`unexpected GET ${path}`);
+      });
+    }
+
+    const two = async () => ok({ waiting: 2 });
+    const summaryState = () => queryClient.getQueryState(queryKeys.conversations.summary);
+
+    it("shows how many clients wait and opens the chats", async () => {
+      const user = userEvent.setup();
+      mockWaiting(two);
+      await renderScreen();
+
+      expect(await screen.findByText(waitingTitle(2))).toBeOnTheScreen();
+      expect(screen.getByText(WAITING_HINT)).toBeOnTheScreen();
+      await user.press(screen.getByRole("button", { name: new RegExp(waitingTitle(2)) }));
+
+      expect(mockPush).toHaveBeenCalledWith("/chats");
+    });
+
+    it("is hidden when nobody waits", async () => {
+      mockWaiting(async () => ok({ waiting: 0 }));
+      await renderScreen();
+
+      expect(await screen.findByText("Айгуль Сапарова")).toBeOnTheScreen();
+      await waitFor(() => expect(summaryState()?.status).toBe("success"));
+      expect(screen.queryByText(WAITING_HINT)).toBeNull();
+    });
+
+    it("is hidden while the number is loading", async () => {
+      mockWaiting(() => new Promise(() => {}));
+      await renderScreen();
+
+      expect(await screen.findByText("Айгуль Сапарова")).toBeOnTheScreen();
+      expect(summaryState()?.status).toBe("pending");
+      expect(screen.queryByText(WAITING_HINT)).toBeNull();
+    });
+
+    it("is hidden without an error text when the number fails to load", async () => {
+      const { ApiError } = jest.requireActual<typeof import("@/lib/api/errors")>("@/lib/api/errors");
+      mockWaiting(async () => {
+        throw new ApiError("server", { status: 500 });
+      });
+      await renderScreen();
+
+      expect(await screen.findByText("Айгуль Сапарова")).toBeOnTheScreen();
+      await waitFor(() => expect(summaryState()?.status).toBe("error"));
+      expect(screen.queryByText(WAITING_HINT)).toBeNull();
+      expect(screen.queryByText(/^Не получилось/)).toBeNull();
+    });
+
+    it("gives way to the bot off banner", async () => {
+      mockWaiting(two, { botEnabled: false });
+      await renderScreen();
+
+      expect(await screen.findByText(BOT_OFF_TITLE)).toBeOnTheScreen();
+      await waitFor(() => expect(summaryState()?.data).toEqual({ waiting: 2 }));
+      expect(screen.queryByText(WAITING_HINT)).toBeNull();
+    });
+
+    it("gives way to the offline banner", async () => {
+      mockWaiting(two);
+      await renderScreen();
+      expect(await screen.findByText(waitingTitle(2))).toBeOnTheScreen();
+
+      await act(async () => {
+        onlineManager.setOnline(false);
+      });
+
+      expect(await screen.findByText("Нет интернета")).toBeOnTheScreen();
+      expect(screen.queryByText(WAITING_HINT)).toBeNull();
+    });
+
+    it("is shown on an empty day", async () => {
+      mockWaiting(two, { appointments: [] });
+      await renderScreen();
+
+      expect(await screen.findByText(EMPTY_TITLE)).toBeOnTheScreen();
+      expect(await screen.findByText(waitingTitle(2))).toBeOnTheScreen();
     });
   });
 });
