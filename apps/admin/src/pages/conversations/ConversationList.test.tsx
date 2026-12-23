@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from "vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 
 import type { Conversation } from "@/lib/data/conversations";
 
@@ -29,7 +29,14 @@ function conversation(over: Partial<Conversation> = {}): Conversation {
 }
 
 function renderRows(...conversations: Conversation[]) {
-  render(<ConversationList conversations={conversations} today={TODAY} />);
+  render(
+    <ConversationList
+      conversations={conversations}
+      today={TODAY}
+      selectedId={null}
+      onSelect={() => {}}
+    />,
+  );
   return within(screen.getByRole("list", { name: "Список диалогов" })).getAllByRole("listitem");
 }
 
@@ -99,10 +106,24 @@ describe("ConversationList", () => {
     expect(within(handedOver!).getByText("АС").classList.contains("bg-accent")).toBe(false);
   });
 
-  it("does not offer rows to press", () => {
-    renderRows(conversation({ waiting: true }));
+  it("offers each row as a button that gives its conversation", () => {
+    const first = conversation({ id: "c1" });
+    const second = conversation({ id: "c2", clientName: "Марат" });
+    const onSelect = vi.fn();
+    render(
+      <ConversationList
+        conversations={[first, second]}
+        today={TODAY}
+        selectedId="c2"
+        onSelect={onSelect}
+      />,
+    );
+    const buttons = screen.getAllByRole("button");
 
-    expect(screen.queryByRole("button")).toBeNull();
-    expect(screen.queryByRole("link")).toBeNull();
+    expect(buttons).toHaveLength(2);
+    expect(buttons[0]!.getAttribute("aria-current")).toBeNull();
+    expect(buttons[1]!.getAttribute("aria-current")).toBe("true");
+    fireEvent.click(buttons[0]!);
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith(first);
   });
 });

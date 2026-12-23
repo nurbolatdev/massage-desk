@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createApi, unwrap } from "@/lib/api/client";
@@ -13,6 +13,7 @@ import {
   CONVERSATIONS_REFRESH_FAILED,
   CONVERSATIONS_REFRESH_MS,
   type Conversation,
+  PICK_CONVERSATION,
 } from "@/lib/data/conversations";
 import { queryKeys } from "@/lib/data/queryKeys";
 
@@ -20,6 +21,8 @@ import { ConversationsPage } from "./ConversationsPage";
 
 const listReply = vi.hoisted(() => vi.fn<(r: Request) => Promise<Response>>());
 const summaryReply = vi.hoisted(() => vi.fn<() => Promise<Response>>());
+const oneReply = vi.hoisted(() => vi.fn<(id: string) => Promise<Response>>());
+const messagesReply = vi.hoisted(() => vi.fn<(id: string) => Promise<Response>>());
 
 vi.mock("@/lib/api", () => ({
   api: createApi({
@@ -32,6 +35,8 @@ vi.mock("@/lib/api", () => ({
       if (path === "/settings") {
         return Promise.resolve(Response.json({ timeZone: "Asia/Almaty" }));
       }
+      const [, , id, part] = path.split("/");
+      if (id) return part === "messages" ? messagesReply(id) : oneReply(id);
       return listReply(r);
     },
   }),
@@ -74,6 +79,9 @@ function requested(): URLSearchParams[] {
 const chip = (name: string | RegExp) => screen.getByRole("button", { name });
 const more = () => screen.getByRole("button", { name: SHOW_MORE });
 const card = () => screen.getByRole("region", { name: "Диалоги" });
+const row = (name: string) => within(card()).getByRole("button", { name: new RegExp(name) });
+const panel = () => screen.getByRole("region", { name: "Переписка" });
+const panelName = () => within(panel()).getByRole("heading", { level: 2 });
 
 function goOffline() {
   vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
@@ -86,6 +94,19 @@ beforeEach(() => {
   listReply.mockImplementation(async () => Response.json([conversation("a")]));
   summaryReply.mockReset();
   summaryReply.mockImplementation(async () => Response.json({ waiting: 2 }));
+  oneReply.mockReset();
+  oneReply.mockImplementation(async (id) => Response.json(conversation(id)));
+  messagesReply.mockReset();
+  messagesReply.mockImplementation(async (id) =>
+    Response.json([
+      {
+        id: `message-${id}`,
+        author: "client",
+        text: `Сообщение ${id}`,
+        at: "2026-01-10T09:12:00+05:00",
+      },
+    ]),
+  );
 });
 
 afterEach(() => {
@@ -247,5 +268,75 @@ describe("ConversationsPage", () => {
     fireEvent.click(chip("Передано"));
     await act(async () => finish(Response.json([])));
     expect(document.activeElement).toBe(chip("Передано"));
+  });
+
+  it("asks to pick a conversation until a row is pressed", async () => {
+    renderPage();
+    await screen.findByText("Клиент a");
+
+    expect(within(panel()).getByText(PICK_CONVERSATION)).not.toBeNull();
+    expect(row("Клиент a").getAttribute("aria-current")).toBeNull();
+    expect(oneReply).not.toHaveBeenCalled();
+    expect(messagesReply).not.toHaveBeenCalled();
+  });
+
+  it("opens the pressed conversation, marks the row and focuses the name", async () => {
+    listReply.mockImplementation(async () =>
+      Response.json([conversation("a"), conversation("b")]),
+    );
+    renderPage();
+    await screen.findByText("Клиент a");
+
+    fireEvent.click(row("Клиент a"));
+    expect(document.activeElement).toBe(panelName());
+    expect(panelName().textContent).toBe("Клиент a");
+    expect(row("Клиент a").getAttribute("aria-current")).toBe("true");
+    expect(await within(panel()).findByText("Сообщение a")).not.toBeNull();
+
+    fireEvent.click(row("Клиент b"));
+    expect(document.activeElement).toBe(panelName());
+    expect(panelName().textContent).toBe("Клиент b");
+    expect(row("Клиент a").getAttribute("aria-current")).toBeNull();
+    expect(row("Клиент b").getAttribute("aria-current")).toBe("true");
+    expect(await within(panel()).findByText("Сообщение b")).not.toBeNull();
+    expect(within(panel()).queryByText("Сообщение a")).toBeNull();
+  });
+
+  it("keeps the conversation open when the filter drops its row", async () => {
+    renderPage();
+    await screen.findByText("Клиент a");
+    fireEvent.click(row("Клиент a"));
+    await within(panel()).findByText("Сообщение a");
+
+    listReply.mockImplementation(async () => Response.json([]));
+    fireEvent.click(chip("Передано"));
+    expect(await screen.findByText(CONVERSATIONS_EMPTY.handedOver.title)).not.toBeNull();
+    expect(panelName().textContent).toBe("Клиент a");
+    expect(within(panel()).getByText("Сообщение a")).not.toBeNull();
+  });
+
+  it("keeps the conversation open when a refresh no longer has its row", async () => {
+    const client = renderPage();
+    await screen.findByText("Клиент a");
+    fireEvent.click(row("Клиент a"));
+    await within(panel()).findByText("Сообщение a");
+
+    listReply.mockImplementation(async () => Response.json([conversation("b")]));
+    await act(() => client.refetchQueries({ queryKey: queryKeys.conversations.list("all") }));
+    expect(await screen.findByText("Клиент b")).not.toBeNull();
+    expect(panelName().textContent).toBe("Клиент a");
+    expect(within(panel()).getByText("Сообщение a")).not.toBeNull();
+  });
+
+  it.each([
+    ["an empty list", async () => Response.json([]), CONVERSATIONS_EMPTY.all.title],
+    ["a failed load", async () => failure(), CONVERSATIONS_LOAD_FAILED],
+  ])("has no panel for %s with nothing picked", async (_, reply, title) => {
+    listReply.mockImplementation(reply);
+    renderPage();
+    expect(screen.queryByText(PICK_CONVERSATION)).toBeNull();
+    expect(await screen.findByText(title)).not.toBeNull();
+    expect(screen.queryByRole("region", { name: "Переписка" })).toBeNull();
+    expect(screen.queryByText(PICK_CONVERSATION)).toBeNull();
   });
 });
