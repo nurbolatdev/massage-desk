@@ -97,7 +97,7 @@ insert into profiles (user_id, role, display_name) values ('<auth user id>', 'ma
 | DELETE | `/time-off/{id}` | ✅ M1 | Remove time off |
 | GET | `/settings` | ✅ M1 | Time zone, address, bot switch |
 | PATCH | `/settings` | ✅ M1 | Change settings |
-| GET | `/conversations?limit&offset` | ✅ M2 | List conversations, the waiting ones first |
+| GET | `/conversations?waiting&humanMode&limit&offset` | ✅ M2 | List conversations, the waiting ones first |
 | GET | `/conversations/summary` | ✅ M2 | Number of conversations waiting for the master |
 | GET | `/conversations/{id}` | ✅ M2 | One conversation |
 | PATCH | `/conversations/{id}` | ✅ M2 | Choose who answers: the master or the bot |
@@ -259,7 +259,9 @@ A conversation is the WhatsApp chat with one client. `GET /conversations` return
 
 While the bot is on and answers the conversation, a new client message does not make it wait.
 
-**List.** Waiting conversations come first, then by the latest message time, conversations without messages last, then by id. Paging: `limit` 1..200 (default 50), `offset` from 0 (default 0); there is no total count and no filter.
+**List.** Waiting conversations come first, then by the latest message time, conversations without messages last, then by id. Paging: `limit` 1..200 (default 50), `offset` from 0 (default 0); there is no total count.
+
+Two optional boolean filters narrow the list and keep its order; `limit` and `offset` apply to the filtered list. `waiting=true` returns only the conversations that wait for the master, `waiting=false` only the others. `humanMode=true` returns only the conversations the master answers, including the waiting ones; `humanMode=false` only those the bot answers. With both, a conversation must match both. A value that is not a boolean gives `400` (`INVALID_REQUEST`).
 
 **Summary.** `GET /conversations/summary` returns the number of waiting conversations among all of them, regardless of paging.
 

@@ -932,7 +932,17 @@ Owner step, no code.
     1. `feat(mobile): conversation screen`
     1. `feat(mobile): open a conversation from the chat list`
     1. `docs: conversation screen`
-- **Then:** `feature/mobile-chat-reply` — `feat(mobile): reply as the master`
+- **Then:** `feature/mobile-chat-reply` — `feat(mobile): reply sending`
+  - Sending a reply, its outcome and no accidental repeats.
+  - **Commits:**
+    1. `feat(mobile): send a message request`
+    1. `feat(mobile): reply outcome and repeat rules`
+    1. `feat(mobile): reply hook without accidental repeats`
+    1. `docs: split of the reply`
+    1. `fix(mobile): ask before resending an unconfirmed reply`
+    1. `fix(mobile): keep asking while a reply is unconfirmed`
+    1. `fix(mobile): keep the unconfirmed reply text in step with the history`
+- **Then:** `feature/mobile-chat-composer` — `feat(mobile): reply as the master`
   - The reply field and quick replies.
 - **Then:** `feature/mobile-chat-templates` — `feat(mobile): whatsapp templates`
   - Choosing and sending a template; depends on templates approved by Meta.
@@ -940,12 +950,28 @@ Owner step, no code.
 ### M2-6 · Admin: conversations and webhook diagnostics
 
 - **Branch:** `feature/admin-conversations`
-- **Pull request:** `feat(admin): conversations and webhook diagnostics`
+- **Pull request:** `feat(admin): conversations with filters`
 - **Depends on:** M2-2, M1-16
 - **Commits:**
-  1. `feat(admin): conversations with filters`
-  1. `feat(admin): message templates`
-  1. `feat(admin): webhook delivery log`
+  1. `feat(api): filter conversations by waiting and human mode`
+  1. `refactor(admin): shared filter chips and bare page states`
+  1. `feat(admin): conversation list data`
+  1. `feat(admin): conversation list rows`
+  1. `docs: admin conversations and the split of the section`
+- **Then:** `feature/admin-conversations-page` — `feat(admin): conversations page`
+  - The list with the filters, loading more and all page states in the Conversations section.
+- **Then:** `feature/admin-conversation` — `feat(admin): conversation with message history`
+  - Reading a conversation and choosing who answers.
+- **Then:** `feature/admin-conversation-reply` — `feat(admin): reply to a client`
+  - The reply field, the client's bookings and the waiting count in the menu.
+- **Then:** `feature/api-webhook-log` — `feat(api): webhook delivery log`
+  - Deliveries with their status and duration, without message contents; admin only.
+- **Then:** `feature/admin-webhook-log` — `feat(admin): webhook delivery log`
+  - The webhook card on the System page and the webhook status in the menu.
+- **Then:** `feature/admin-message-templates` — `feat(admin): message templates`
+  - Templates in Settings and in a conversation; depends on templates approved by Meta.
+- **Then:** `feature/api-delivery-errors` — `feat(api): delivery errors of messages`
+  - Saving delivery statuses, then showing failed messages in the admin.
 
 ### M2-7 · Notify the client about a booking by the master
 

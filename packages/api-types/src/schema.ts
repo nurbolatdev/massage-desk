@@ -1607,6 +1607,10 @@ export interface operations {
     listConversations: {
         parameters: {
             query?: {
+                /** @description only conversations that wait (true) or do not wait (false) for the master */
+                waiting?: boolean;
+                /** @description only conversations answered by the master (true) or by the bot (false) */
+                humanMode?: boolean;
                 /** @description page size, 1..200 */
                 limit?: number;
                 /** @description rows to skip */

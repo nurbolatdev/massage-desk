@@ -43,9 +43,13 @@ class ConversationsController {
                     schema = @Schema(implementation = ApiProblem.class)))
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
     List<ConversationResponse> listConversations(
+            @Parameter(description = "only conversations that wait (true) or do not wait (false) for the master")
+            @RequestParam(required = false) Boolean waiting,
+            @Parameter(description = "only conversations answered by the master (true) or by the bot (false)")
+            @RequestParam(required = false) Boolean humanMode,
             @Parameter(description = "page size, 1..200") @RequestParam(defaultValue = "50") @Min(1) @Max(200) int limit,
             @Parameter(description = "rows to skip") @RequestParam(defaultValue = "0") @Min(0) int offset) {
-        return conversations.list(limit, offset)
+        return conversations.list(waiting, humanMode, limit, offset)
                 .stream()
                 .map(ConversationResponse::from)
                 .toList();
