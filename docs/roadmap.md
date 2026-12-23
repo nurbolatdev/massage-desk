@@ -979,6 +979,10 @@ Owner step, no code.
     1. `fix(admin): keep the reading place when older messages load`
 - **Then:** `feature/admin-conversation-open` — `feat(admin): open a conversation from the list`
   - Pressing a row shows the conversation next to the list.
+  - **Commits:**
+    1. `feat(admin): open a conversation from the list`
+    1. `docs: opening a conversation in the admin`
+    1. `fix(admin): show the picked conversation in a narrow window`
 - **Then:** `feature/admin-conversation-mode` — `feat(admin): choose who answers a conversation`
   - The switch between the bot and the master in the conversation header.
 - **Then:** `feature/admin-conversation-reply` — `feat(admin): reply to a client`
