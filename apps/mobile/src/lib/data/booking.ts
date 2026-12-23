@@ -65,17 +65,19 @@ export interface BookInput {
   start: string;
   /** The same value for every retry of one booking form, so a retry after a lost response is not booked twice. */
   idempotencyKey: string;
+  /** Whether the client is told about the booking. */
+  notifyClient: boolean;
 }
 
 export async function bookAppointment(
   api: Api,
-  { client, serviceId, start, idempotencyKey }: BookInput,
+  { client, serviceId, start, idempotencyKey, notifyClient }: BookInput,
 ): Promise<{ appointment: AppointmentResponse; clientId: string; clientName: string }> {
   const resolved = await resolveClient(api, client);
   const appointment = await unwrap(
     api.POST("/appointments", {
       params: { header: { "Idempotency-Key": idempotencyKey } },
-      body: { clientId: resolved.id, serviceId, start },
+      body: { clientId: resolved.id, serviceId, start, notifyClient },
     }),
   );
   return { appointment, clientId: resolved.id, clientName: resolved.name };

@@ -9,6 +9,7 @@ import { clearBookingNotice, getBookingNotice } from "@/lib/data/bookingNotice";
 import { addDays, localDay } from "@/lib/data/days";
 import { ALREADY_BOOKED_TEXT, BOOK_FAILED, CHOOSE_TIME, conflictTitle, takenA11y } from "@/lib/data/newBooking";
 import { INVALID_PHONE_TEXT, NAME_LABEL, NEW_CLIENT_INFO_BOLD, NEW_CLIENT_LINK, PHONE_STEP } from "@/lib/data/clientPicker";
+import { NOTIFY_LABEL, NOTIFY_LOCKED_HINT, notifyText } from "@/lib/data/notifyClient";
 import { queryKeys } from "@/lib/data/queryKeys";
 
 type Call = (path: string, init?: unknown) => Promise<unknown>;
@@ -209,7 +210,7 @@ describe("new appointment screen", () => {
 
     await user.press(screen.getByRole("button", { name: /^Записать ·/ }));
     await waitFor(() => expect(mockPost).toHaveBeenCalledTimes(1));
-    expect(mockPost).toHaveBeenCalledWith("/appointments", { params: { header: { "Idempotency-Key": expect.any(String) } }, body: { clientId: "c1", serviceId: "s1", start: busy } });
+    expect(mockPost).toHaveBeenCalledWith("/appointments", { params: { header: { "Idempotency-Key": expect.any(String) } }, body: { clientId: "c1", serviceId: "s1", start: busy, notifyClient: true } });
 
     expect(await screen.findByText(conflictTitle("10:00"))).toBeOnTheScreen();
     const takenChip = screen.getByRole("button", { name: takenA11y("10:00") });
@@ -225,7 +226,7 @@ describe("new appointment screen", () => {
     await waitFor(() => expect(mockPost).toHaveBeenCalledTimes(2));
     expect(keyOf(0)).toMatch(/^key-/);
     expect(keyOf(1)).toBe(keyOf(0));
-    expect(mockPost).toHaveBeenLastCalledWith("/appointments", { params: { header: { "Idempotency-Key": expect.any(String) } }, body: { clientId: "c1", serviceId: "s1", start: free } });
+    expect(mockPost).toHaveBeenLastCalledWith("/appointments", { params: { header: { "Idempotency-Key": expect.any(String) } }, body: { clientId: "c1", serviceId: "s1", start: free, notifyClient: true } });
 
     await waitFor(() => expect(mockBack).toHaveBeenCalled());
     expect(getBookingNotice()?.appointmentId).toBe("a-new");
@@ -397,7 +398,7 @@ describe("new appointment screen", () => {
     await user.press(screen.getByRole("button", { name: /^Записать ·/ }));
 
     await waitFor(() => expect(mockBack).toHaveBeenCalled());
-    expect(mockPost).toHaveBeenCalledWith("/appointments", { params: { header: { "Idempotency-Key": expect.any(String) } }, body: { clientId: "c2", serviceId: "s1", start: free } });
+    expect(mockPost).toHaveBeenCalledWith("/appointments", { params: { header: { "Idempotency-Key": expect.any(String) } }, body: { clientId: "c2", serviceId: "s1", start: free, notifyClient: true } });
     expect(getBookingNotice()?.clientName).toBe("Гульнара");
   });
 
@@ -549,5 +550,72 @@ describe("new appointment screen", () => {
     await second.press(screen.getByRole("button", { name: /^Записать ·/ }));
     await waitFor(() => expect(mockPost).toHaveBeenCalledTimes(2));
     expect(keyOf(1)).not.toBe(keyOf(0));
+  });
+
+  function bodyOfBooking(index: number): unknown {
+    const calls = mockPost.mock.calls.filter(([path]) => path === "/appointments");
+    return (calls[index]?.[1] as { body?: unknown } | undefined)?.body;
+  }
+
+  function notifyBox() {
+    return screen.getByRole("checkbox", { name: NOTIFY_LABEL });
+  }
+
+  async function chooseClientAndTime() {
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText(PHONE_STEP), "901234567");
+    await user.press(await screen.findByText("Анна"));
+    await user.press(await screen.findByText("10:00"));
+    return user;
+  }
+
+  it("notifies the client unless unticked", async () => {
+    mockPost.mockReset();
+    mockPost.mockResolvedValue(ok(booked, 201));
+    await renderScreen();
+    expect(notifyBox().props.accessibilityState).toMatchObject({ checked: true, disabled: false });
+
+    const user = await chooseClientAndTime();
+    await user.press(screen.getByRole("button", { name: /^Записать ·/ }));
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    expect(bodyOfBooking(0)).toMatchObject({ notifyClient: true });
+    expect(getBookingNotice()?.notifyClient).toBe(true);
+  });
+
+  it("keeps the unticked choice through a taken time and another time", async () => {
+    await renderScreen();
+    const user = await chooseClientAndTime();
+    await user.press(notifyBox());
+    await user.press(screen.getByRole("button", { name: /^Записать ·/ }));
+    expect(await screen.findByText(conflictTitle("10:00"))).toBeOnTheScreen();
+    expect(notifyBox().props.accessibilityState).toMatchObject({ checked: false, disabled: false });
+
+    await user.press(screen.getByText("11:30"));
+    expect(notifyBox().props.accessibilityState).toMatchObject({ checked: false, disabled: false });
+    await user.press(screen.getByRole("button", { name: /^Записать ·/ }));
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    expect(bodyOfBooking(0)).toMatchObject({ notifyClient: false });
+    expect(bodyOfBooking(1)).toMatchObject({ notifyClient: false });
+    expect(getBookingNotice()?.notifyClient).toBe(false);
+  });
+
+  it("locks the choice after a lost response and repeats it with the same key", async () => {
+    mockPost.mockReset();
+    mockPost.mockRejectedValueOnce(new TypeError("Network request failed")).mockResolvedValueOnce(ok(booked, 201));
+    await renderScreen();
+    const user = await chooseClientAndTime();
+    await user.press(notifyBox());
+    await user.press(screen.getByRole("button", { name: /^Записать ·/ }));
+    expect(await screen.findByText(BOOK_FAILED)).toBeOnTheScreen();
+
+    expect(notifyBox().props.accessibilityState).toMatchObject({ checked: false, disabled: true });
+    expect(screen.getByText(NOTIFY_LOCKED_HINT)).toBeOnTheScreen();
+    expect(screen.queryByText(notifyText(false))).toBeNull();
+    await user.press(notifyBox());
+
+    await user.press(screen.getByRole("button", { name: /^Записать ·/ }));
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    expect(bodyOfBooking(1)).toMatchObject({ notifyClient: false });
+    expect(keyOf(1)).toBe(keyOf(0));
   });
 });

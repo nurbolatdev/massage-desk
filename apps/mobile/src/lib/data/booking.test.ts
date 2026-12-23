@@ -78,9 +78,10 @@ describe("bookAppointment", () => {
       serviceId: "s1",
       start: START,
       idempotencyKey: KEY,
+      notifyClient: true,
     });
     expect(sent()).toEqual(["POST https://api.test/appointments"]);
-    expect(await bodyOf(0)).toEqual({ clientId: "c1", serviceId: "s1", start: START });
+    expect(await bodyOf(0)).toEqual({ clientId: "c1", serviceId: "s1", start: START, notifyClient: true });
     expect(result).toEqual({ appointment, clientId: "c1", clientName: "Айгуль" });
   });
 
@@ -94,6 +95,7 @@ describe("bookAppointment", () => {
       serviceId: "s1",
       start: START,
       idempotencyKey: KEY,
+      notifyClient: true,
     });
     const clientsRequest = fetch.mock.calls[0]?.[0];
     const appointmentsRequest = fetch.mock.calls[1]?.[0];
@@ -112,10 +114,27 @@ describe("bookAppointment", () => {
       serviceId: "s1",
       start: START,
       idempotencyKey: KEY,
+      notifyClient: true,
     });
     expect(sent()).toEqual(["POST https://api.test/clients", "POST https://api.test/appointments"]);
     expect(await bodyOf(0)).toEqual({ phone: PHONE, name: "Айгуль" });
-    expect(await bodyOf(1)).toEqual({ clientId: "c1", serviceId: "s1", start: START });
+    expect(await bodyOf(1)).toEqual({ clientId: "c1", serviceId: "s1", start: START, notifyClient: true });
+  });
+
+  it("sends the choice not to notify with the appointment only", async () => {
+    const { api, bodyOf } = setup({
+      "POST /clients": { status: 201, body: client },
+      "POST /appointments": { status: 201, body: appointment },
+    });
+    await bookAppointment(api, {
+      client: { kind: "new", phone: PHONE, name: "Айгуль" },
+      serviceId: "s1",
+      start: START,
+      idempotencyKey: KEY,
+      notifyClient: false,
+    });
+    expect(await bodyOf(0)).not.toHaveProperty("notifyClient");
+    expect(await bodyOf(1)).toEqual({ clientId: "c1", serviceId: "s1", start: START, notifyClient: false });
   });
 
   it("finds the client by phone when the phone is taken", async () => {
@@ -129,13 +148,14 @@ describe("bookAppointment", () => {
       serviceId: "s1",
       start: START,
       idempotencyKey: KEY,
+      notifyClient: true,
     });
     expect(sent()).toEqual([
       "POST https://api.test/clients",
       "GET https://api.test/clients?q=%2B998901234567&limit=5",
       "POST https://api.test/appointments",
     ]);
-    expect(await bodyOf(2)).toEqual({ clientId: "c1", serviceId: "s1", start: START });
+    expect(await bodyOf(2)).toEqual({ clientId: "c1", serviceId: "s1", start: START, notifyClient: true });
   });
 
   it("returns the name of the client found by phone, not the typed one", async () => {
@@ -149,6 +169,7 @@ describe("bookAppointment", () => {
       serviceId: "s1",
       start: START,
       idempotencyKey: KEY,
+      notifyClient: true,
     });
     expect(result.clientName).toBe("Гульнара");
   });
@@ -163,6 +184,7 @@ describe("bookAppointment", () => {
       serviceId: "s1",
       start: START,
       idempotencyKey: KEY,
+      notifyClient: true,
     });
     expect(result.clientName).toBe("Айгуль Сапарова");
   });
@@ -178,6 +200,7 @@ describe("bookAppointment", () => {
       serviceId: "s1",
       start: START,
       idempotencyKey: KEY,
+      notifyClient: true,
     });
     expect(result.clientName).toBe(PHONE);
   });
@@ -192,6 +215,7 @@ describe("bookAppointment", () => {
       serviceId: "s1",
       start: START,
       idempotencyKey: KEY,
+      notifyClient: true,
     }).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(ApiError);
     expect((error as ApiError).code).toBe("PHONE_TAKEN");
@@ -204,6 +228,7 @@ describe("bookAppointment", () => {
       serviceId: "s1",
       start: START,
       idempotencyKey: KEY,
+      notifyClient: true,
     }).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(ApiError);
     expect(error).toMatchObject({ status: 409, code: "TIME_TAKEN" });

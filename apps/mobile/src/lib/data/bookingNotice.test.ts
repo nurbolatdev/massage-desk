@@ -13,6 +13,7 @@ const notice = {
   appointmentId: "a1",
   clientName: "Айгуль Сапарова",
   start: new Date("2026-11-03T10:00:00Z"),
+  notifyClient: false,
 };
 
 afterEach(() => {
@@ -20,6 +21,12 @@ afterEach(() => {
 });
 
 describe("noticeText", () => {
+  it("names the client, the time and when the message goes", () => {
+    expect(noticeText({ ...notice, notifyClient: true }, "Asia/Tashkent")).toBe(
+      "Айгуль, вт 3 нояб., 15:00. Клиенту придёт сообщение, если он писал в WhatsApp за последние сутки.",
+    );
+  });
+
   it("names the client, the time and that no message is sent", () => {
     expect(noticeText(notice, "Asia/Tashkent")).toBe(
       "Айгуль, вт 3 нояб., 15:00. Клиенту сообщение не придёт.",

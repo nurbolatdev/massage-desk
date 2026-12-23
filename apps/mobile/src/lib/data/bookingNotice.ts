@@ -2,13 +2,14 @@ import { useSyncExternalStore } from "react";
 
 import { formatTime } from "../format";
 import { shortDayParts } from "./newBooking";
+import { notifyText } from "./notifyClient";
 
 export const BOOK_CLIENT_LABEL = "Записать клиента";
 export const NOTICE_TITLE = "Записано";
 /** How long the «Записано» notice stays on Today and Calendar. */
 export const NOTICE_MS = 15_000;
 
-export type BookingNotice = { appointmentId: string; clientName: string; start: Date };
+export type BookingNotice = { appointmentId: string; clientName: string; start: Date; notifyClient: boolean };
 
 /** The first word of a name; a phone (no letters) stays whole. */
 export function firstName(name: string): string {
@@ -17,11 +18,11 @@ export function firstName(name: string): string {
   return trimmed.split(/\s+/)[0] ?? trimmed;
 }
 
-/** "Айгуль, вт 3 нояб., 15:00. Клиенту сообщение не придёт." */
+/** "Айгуль, вт 3 нояб., 15:00. Клиенту сообщение не придёт." The last sentence follows the choice made when booking. */
 export function noticeText(notice: BookingNotice, timeZone: string): string {
   const { weekday, day, month } = shortDayParts(notice.start, timeZone);
   const time = formatTime(notice.start, timeZone);
-  return `${firstName(notice.clientName)}, ${weekday} ${day} ${month}, ${time}. Клиенту сообщение не придёт.`;
+  return `${firstName(notice.clientName)}, ${weekday} ${day} ${month}, ${time}. ${notifyText(notice.notifyClient)}`;
 }
 
 let current: BookingNotice | null = null;
