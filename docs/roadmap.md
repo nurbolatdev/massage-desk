@@ -952,8 +952,16 @@ Owner step, no code.
   - The list with the filters, loading more and all page states in the Conversations section.
   - **Commits:**
     1. `feat(admin): conversations with filters`
-- **Then:** `feature/admin-conversation` — `feat(admin): conversation with message history`
-  - Reading a conversation and choosing who answers.
+- **Then:** `feature/admin-conversation-view` — `feat(admin): conversation with message history`
+  - The read-only panel with one conversation: header, WhatsApp window and messages with loading of older ones.
+  - **Commits:**
+    1. `feat(admin): conversation messages data`
+    1. `feat(admin): conversation panel with message history`
+    1. `docs: reading a conversation in the admin`
+- **Then:** `feature/admin-conversation-open` — `feat(admin): open a conversation from the list`
+  - Pressing a row shows the conversation next to the list.
+- **Then:** `feature/admin-conversation-mode` — `feat(admin): choose who answers a conversation`
+  - The switch between the bot and the master in the conversation header.
 - **Then:** `feature/admin-conversation-reply` — `feat(admin): reply to a client`
   - The reply field, the client's bookings and the waiting count in the menu.
 - **Then:** `feature/api-webhook-log` — `feat(api): webhook delivery log`
