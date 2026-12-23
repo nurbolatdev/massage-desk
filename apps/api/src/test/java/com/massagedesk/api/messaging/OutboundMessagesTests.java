@@ -136,6 +136,35 @@ class OutboundMessagesTests {
     }
 
     @Test
+    void clientMessageArrivingDuringTheSendIsOrderedAfterTheReply() {
+        UUID id = conversation(clients, store, jdbc, "+998900001117", NOW.minus(Duration.ofHours(1)));
+
+        server.expect(requestTo(MESSAGES_URL))
+                .andExpect(method(POST))
+                .andRespond(request -> {
+                    store.addInbound(id, "wamid.in-during", "Пока отправляли", NOW);
+                    return withSuccess(accepted("wamid.send-3"), APPLICATION_JSON).createResponse(request);
+                });
+
+        outbound.send(id, Author.MASTER, new Text("Ответ"));
+
+        assertThat(seqOf("wamid.in-during")).isGreaterThan(seqOf("wamid.send-3"));
+        server.verify();
+    }
+
+    @Test
+    void closedWindowStoresNothing() {
+        UUID id = conversation(clients, store, jdbc, "+998900001118", NOW.minus(Duration.ofHours(25)));
+        long messagesBefore = count(jdbc, "messages");
+
+        assertThatThrownBy(() -> outbound.send(id, Author.MASTER, new Text("Поздно")))
+                .isInstanceOf(OutsideWindowException.class);
+
+        assertThat(count(jdbc, "messages")).isEqualTo(messagesBefore);
+        server.verify();
+    }
+
+    @Test
     void meta503ThrowsUnavailableWithoutStoringOrTouchingConversation() {
         Instant inboundAt = NOW.minus(Duration.ofHours(1));
         UUID id = conversation(clients, store, jdbc, "+998900001113", inboundAt);
@@ -224,5 +253,9 @@ class OutboundMessagesTests {
         assertThat(count(jdbc, "messages")).isEqualTo(messagesBefore);
         assertThat(conversationRow(jdbc, id).lastMessageAt()).isEqualTo(inboundAt);
         server.verify();
+    }
+
+    private long seqOf(String waMessageId) {
+        return jdbc.queryForObject("select seq from messages where wa_message_id = ?", Long.class, waMessageId);
     }
 }
