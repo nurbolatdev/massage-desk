@@ -90,10 +90,12 @@ export function useConversation(id: string) {
     enabled,
   });
 
-  // Until the chat itself is loaded, its row of the chat list already has the name and the phone.
-  const list = queryClient.getQueryData<InfiniteData<Conversation[]>>(queryKeys.conversations.list);
+  // The row of the chat list has the name and the phone before the chat itself is loaded,
+  // and it is the newer of the two when only the list could be refreshed.
+  const list = queryClient.getQueryState<InfiniteData<Conversation[]>>(queryKeys.conversations.list);
+  const row = list?.data === undefined ? undefined : toConversations(list.data).find((c) => c.id === id);
   const conversation =
-    one.data ?? (list === undefined ? undefined : toConversations(list).find((c) => c.id === id));
+    row !== undefined && (list?.dataUpdatedAt ?? 0) > one.dataUpdatedAt ? row : (one.data ?? row);
   // The next appointment is an extra: its loading and errors never block the screen.
   const stats = useClientStats(conversation?.clientId);
 
@@ -109,6 +111,9 @@ export function useConversation(id: string) {
   const refetch = () => {
     void settings.refetch();
     void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.all });
+    if (conversation !== undefined) {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.clients.stats(conversation.clientId) });
+    }
   };
 
   const loadMore = () => loadNextPage(queryClient, queryKeys.conversations.messages(id), history);

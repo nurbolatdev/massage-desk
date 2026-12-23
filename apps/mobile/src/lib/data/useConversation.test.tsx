@@ -225,6 +225,33 @@ describe("useConversation", () => {
     expect(mockGet).not.toHaveBeenCalled();
   });
 
+  function cacheBoth(oneUpdatedAt: number, listUpdatedAt: number) {
+    queryClient.setQueryData(queryKeys.conversations.one(ID), chat, { updatedAt: oneUpdatedAt });
+    queryClient.setQueryData(
+      queryKeys.conversations.list,
+      { pages: [[{ ...chat, humanMode: true }]], pageParams: [0] },
+      { updatedAt: listUpdatedAt },
+    );
+  }
+
+  it("takes the list row when it is newer than the cached chat", async () => {
+    cacheBoth(Date.now() - 60_000, Date.now() - 1_000);
+    onlineManager.setOnline(false);
+    const result = await renderChat();
+    expect(result.current.conversation?.humanMode).toBe(true);
+  });
+
+  it("keeps a mode changed after the list was loaded", async () => {
+    cacheBoth(Date.now() - 60_000, Date.now() - 1_000);
+    onlineManager.setOnline(false);
+    const result = await renderChat();
+    await act(async () => {
+      queryClient.setQueryData(queryKeys.conversations.one(ID), { ...chat, waiting: false });
+    });
+    await waitFor(() => expect(result.current.conversation?.waiting).toBe(false));
+    expect(result.current.conversation?.humanMode).toBe(false);
+  });
+
   it.each<[string, Answers]>([
     ["chat", { conversation: gone }],
     ["history", { history: gone }],
@@ -249,6 +276,19 @@ describe("useConversation", () => {
     const result = await renderChat();
     await waitFor(() => expect(result.current.error).not.toBeNull());
     expect(result.current.notFound).toBe(false);
+  });
+
+  it("asks for the next appointment again on refetch", async () => {
+    serve();
+    const result = await renderLoaded();
+    await waitFor(() => expect(result.current.nextAppointmentAt).toBe(nextAt));
+    const later = "2026-09-23T10:00:00+05:00";
+    serve({ stats: () => ok({ nextAppointmentAt: later }) });
+    await act(async () => {
+      result.current.refetch();
+    });
+    await waitFor(() => expect(result.current.nextAppointmentAt).toBe(later));
+    expect(calls("/clients/{id}/stats")).toHaveLength(2);
   });
 
   it("reports a failed refresh and keeps the messages", async () => {
