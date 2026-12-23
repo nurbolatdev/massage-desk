@@ -36,7 +36,7 @@ Every documented error response is an `ApiProblem` (`application/problem+json`):
 
 Client errors raised by the framework (malformed body, wrong type, missing field or parameter, unknown path, wrong method or media type) carry the code `INVALID_REQUEST` and the framework's `detail`.
 
-`401` and `403` come from the security layer with an empty body and no `code`; handle them by status. `5xx` are not part of the contract: show a generic error and retry later. The one exception is `502` with `MESSAGE_NOT_SENT` from `POST /conversations/{id}/messages`; do not repeat that request automatically (see [Messages](#messages)).
+`401` and `403` come from the security layer with an empty body and no `code`; handle them by status. `5xx` are not part of the contract: show a generic error and retry later. The exception is `POST /conversations/{id}/messages`: never retry it automatically after any `5xx`. Its `502` with `MESSAGE_NOT_SENT` is part of the contract (see [Messages](#messages)).
 
 | `code` | Status | `detail` |
 |---|---|---|
@@ -301,6 +301,7 @@ Known limits:
 
 - No response from the API (timeout, lost connection): the message may have been sent. Read the history before sending it again.
 - `502`: the message is not in the history. If WhatsApp did not answer in time or its answer could not be read, the client may still have received it, so sending again can deliver it twice.
+- Any other `5xx`: the message may have been sent and the mode may not have changed. Read the history and the conversation before doing anything else. A message missing from the history does not prove that the client did not get it.
 
 Errors (`application/problem+json`):
 
