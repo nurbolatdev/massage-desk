@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, jest } from "@jest/globals";
 import { cleanup, render, screen } from "@testing-library/react-native";
 import type { ReactElement, ReactNode } from "react";
-import type { ViewStyle } from "react-native";
+import type { TextStyle, ViewStyle } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import TabsLayout from "@/app/(tabs)/_layout";
@@ -23,8 +23,20 @@ type TabsProps = {
 
 type ScreenProps = {
   name: string;
-  options?: { title?: string };
+  options?: {
+    title?: string;
+    tabBarBadge?: number;
+    tabBarAccessibilityLabel?: string;
+    tabBarBadgeStyle?: TextStyle;
+    tabBarAllowFontScaling?: boolean;
+  };
 };
+
+let mockWaiting = 0;
+
+jest.mock("@/lib/data/conversationHooks", () => ({
+  useWaitingCount: () => mockWaiting,
+}));
 
 const mockCaptured: {
   screenOptions?: ScreenOptions;
@@ -63,6 +75,7 @@ describe("tabs layout", () => {
   afterEach(async () => {
     mockCaptured.screenOptions = undefined;
     mockCaptured.screens = [];
+    mockWaiting = 0;
     await cleanup();
   });
 
@@ -121,5 +134,42 @@ describe("tabs layout", () => {
     // Only checks that the (iOS) setting is present; it is not a size guarantee.
     expect(text.props.minimumFontScale).toBeGreaterThanOrEqual(0.77);
     expect(text.props.style).toEqual([typography.label, { color: colors.muted }]);
+  });
+
+  const chatsOptions = () => mockCaptured.screens.find((s) => s.name === "chats")?.options;
+
+  it("shows the number of waiting clients on the chats tab only", async () => {
+    mockWaiting = 2;
+    await renderTabs(0);
+
+    expect(chatsOptions()?.tabBarBadge).toBe(2);
+    expect(chatsOptions()?.tabBarAccessibilityLabel).toBe("Чаты, 2 ждут ответа");
+    expect(chatsOptions()?.tabBarAllowFontScaling).toBe(false);
+    for (const other of mockCaptured.screens.filter((s) => s.name !== "chats")) {
+      expect(other.options?.tabBarBadge).toBeUndefined();
+      expect(other.options?.tabBarAllowFontScaling).toBeUndefined();
+    }
+  });
+
+  it("shows no badge and no special label when nobody is waiting", async () => {
+    await renderTabs(0);
+
+    expect(chatsOptions()?.tabBarBadge).toBeUndefined();
+    expect(chatsOptions()?.tabBarAccessibilityLabel).toBeUndefined();
+  });
+
+  it("styles the badge from the theme and lets it widen for two digits", async () => {
+    mockWaiting = 12;
+    await renderTabs(0);
+
+    const style = chatsOptions()?.tabBarBadgeStyle;
+    expect(style).toMatchObject({
+      backgroundColor: colors.accent,
+      color: colors.onAccent,
+      height: 22,
+      minWidth: 22,
+      lineHeight: 22,
+    });
+    expect(style?.width).toBeUndefined();
   });
 });

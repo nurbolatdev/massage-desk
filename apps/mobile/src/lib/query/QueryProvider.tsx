@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 
 import { useSession } from "@/lib/auth/session";
 import { AppointmentsRealtime } from "@/lib/realtime/AppointmentsRealtime";
+import { ConversationsRealtime } from "@/lib/realtime/ConversationsRealtime";
 
 import { connectFocusManager, connectOnlineManager } from "./online";
 import { CACHE_MAX_AGE, CACHE_VERSION, createPersister, createQueryClient } from "./queryClient";
@@ -45,6 +46,7 @@ export function QueryProvider({ children }: { children: ReactNode }) {
     >
       <CacheGuard persister={persister} />
       <AppointmentsRealtime />
+      <ConversationsRealtime />
       {children}
     </PersistQueryClientProvider>
   );

@@ -141,6 +141,8 @@ export function useEnableBot() {
     mutationFn: () => unwrap(api.PATCH("/settings", { body: { botEnabled: true } })),
     onSuccess: (settings) => {
       queryClient.setQueryData(queryKeys.settings, settings);
+      // Who is waiting for the master depends on whether the bot is on.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.all });
     },
   });
 }

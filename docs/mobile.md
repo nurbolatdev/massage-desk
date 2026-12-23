@@ -17,9 +17,14 @@ Expo SDK 58, Expo Router (`apps/mobile/src/app`), installed as an APK via EAS Bu
 
 Done: next client in large type with call and WhatsApp buttons; the rest of the day with free time; empty, bot-off, loading, offline and error states; a warning with «Обновить» when a refresh fails; the «Записать клиента» button and the «Записано» notice with «Отменить» after a booking (M1-13). Breaks between working blocks are shown as «Перерыв до …», and free time is shown only inside the working hours (none while the hours are unknown or on a day without hours) (M1-23).
 
+Done ([M2-5](roadmap.md#m2), part 3): when clients wait for the master's answer, Today shows a banner («2 клиента ждут вашего ответа») and the Chats tab shows the number on a badge. A tap on the banner opens Chats; the screen there is still a placeholder, the chat list comes in the next pull request.
+
+- The banner is shown with the day list or the empty day, while the phone is online, the bot is not switched off and at least one client waits. Offline and with the bot off, their own banners stay and the waiting banner is hidden.
+- The badge does not depend on the state of Today: it shows the last known number, also offline and with the bot off.
+- While the number is loading, or if it was never loaded because of an error, there is no banner and no badge, and no error text.
+
 Later:
 
-- the «ждут вашего ответа» banner and the badge on Chats ([M2-5](roadmap.md#m2))
 - free time on Today does not subtract partial time off yet
 
 ## Calendar
@@ -109,7 +114,7 @@ Opened from the row «Услуги и цены» in Settings. The second line of
 - The day is the master's day: it is computed in the time zone from the settings.
 - The last loaded data is kept on the device for 7 days and cleared at sign-out.
 - Offline, the app shows the saved schedule with a banner; edits are blocked.
-- Live updates: a change in `appointments` makes the app reload the list from the API.
+- Live updates: a change in `appointments` makes the app reload the list from the API; a change in `conversations` or `messages` makes it reload the number of waiting clients. Known limit: switching the bot on or off in the admin panel is not a live update, so the number reflects it only at the next data refresh.
 
 ## Sign-in
 

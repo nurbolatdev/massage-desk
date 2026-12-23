@@ -3,7 +3,9 @@ import { Tabs } from "expo-router";
 import type { ComponentProps } from "react";
 import { type ColorValue, Text } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { colors, fontSize, size, space, typography } from "@/theme";
+import { chatsTabLabel } from "@/lib/data/chats";
+import { useWaitingCount } from "@/lib/data/conversationHooks";
+import { colors, fontSize, radii, size, space, typography } from "@/theme";
 
 type IconName = ComponentProps<typeof Ionicons>["name"];
 
@@ -28,8 +30,25 @@ function tabLabel({ children, color }: { children: string; color: ColorValue }) 
   );
 }
 
+const BADGE_SIZE = 22; // from the Main mockup
+
+// No fixed width: a two-digit number widens the badge.
+const badgeStyle = {
+  ...typography.label,
+  fontWeight: "800",
+  color: colors.onAccent,
+  backgroundColor: colors.accent,
+  height: BADGE_SIZE,
+  minWidth: BADGE_SIZE,
+  lineHeight: BADGE_SIZE,
+  borderRadius: radii[10],
+  top: -space[6],
+  end: -space[12],
+} as const;
+
 export default function TabsLayout() {
   const insets = useSafeAreaInsets();
+  const waiting = useWaitingCount();
 
   return (
     <Tabs
@@ -50,7 +69,19 @@ export default function TabsLayout() {
     >
       <Tabs.Screen name="index" options={{ title: "Сегодня", headerShown: false, tabBarIcon: icon("today-outline") }} />
       <Tabs.Screen name="calendar" options={{ title: "Календарь", headerShown: false, tabBarIcon: icon("calendar-outline") }} />
-      <Tabs.Screen name="chats" options={{ title: "Чаты", tabBarIcon: icon("chatbubbles-outline") }} />
+      <Tabs.Screen
+        name="chats"
+        options={{
+          title: "Чаты",
+          tabBarIcon: icon("chatbubbles-outline"),
+          tabBarBadge: waiting > 0 ? waiting : undefined,
+          tabBarAccessibilityLabel: waiting > 0 ? chatsTabLabel(waiting) : undefined,
+          tabBarBadgeStyle: badgeStyle,
+          // The badge keeps its size at a large system font, so scaled text would be cut.
+          // The tab label is not affected: tabLabel renders it.
+          tabBarAllowFontScaling: false,
+        }}
+      />
       <Tabs.Screen name="settings" options={{ title: "Настройки", tabBarIcon: icon("settings-outline") }} />
     </Tabs>
   );
