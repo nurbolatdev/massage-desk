@@ -1,10 +1,20 @@
-import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { InfiniteData } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, unwrap } from "@/lib/api";
 
 import { cardLoad } from "./appointmentCard";
-import { fetchConversations, nextConversationsOffset, toConversations } from "./conversations";
-import { useSettings } from "./hooks";
+import type { Conversation } from "./conversations";
+import {
+  fetchConversation,
+  fetchConversations,
+  isConversationNotFound,
+  nextConversationsOffset,
+  toConversations,
+  updateHumanMode,
+} from "./conversations";
+import { useClientStats, useSettings } from "./hooks";
+import { fetchMessages, nextMessagesCursor, toMessages } from "./messages";
 import { loadNextPage, pagedListErrors } from "./pagedList";
 import { queryKeys } from "./queryKeys";
 
@@ -59,4 +69,85 @@ export function useConversations() {
     moreFailed,
     fetching: list.isFetching,
   };
+}
+
+/** One chat with its history, page by page, and the client's next appointment. */
+export function useConversation(id: string) {
+  const queryClient = useQueryClient();
+  const settings = useSettings();
+  const enabled = id !== "";
+  const one = useQuery({
+    queryKey: queryKeys.conversations.one(id),
+    queryFn: () => fetchConversation(api, id),
+    enabled,
+  });
+  const history = useInfiniteQuery({
+    queryKey: queryKeys.conversations.messages(id),
+    queryFn: ({ pageParam }: { pageParam: string | null }) => fetchMessages(api, id, pageParam),
+    initialPageParam: null,
+    getNextPageParam: nextMessagesCursor,
+    select: toMessages,
+    enabled,
+  });
+
+  // Until the chat itself is loaded, its row of the chat list already has the name and the phone.
+  const list = queryClient.getQueryData<InfiniteData<Conversation[]>>(queryKeys.conversations.list);
+  const conversation =
+    one.data ?? (list === undefined ? undefined : toConversations(list).find((c) => c.id === id));
+  // The next appointment is an extra: its loading and errors never block the screen.
+  const stats = useClientStats(conversation?.clientId);
+
+  const gone = isConversationNotFound(one.error) || isConversationNotFound(history.error);
+  const { refreshError, moreFailed } = pagedListErrors(history);
+  const load = cardLoad({
+    appointmentsLoaded: conversation !== undefined && history.data !== undefined,
+    settingsLoaded: settings.data !== undefined,
+    settingsError: settings.error,
+    appointmentsError: gone ? null : (one.error ?? refreshError),
+  });
+
+  const refetch = () => {
+    void settings.refetch();
+    void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.all });
+  };
+
+  const loadMore = () => loadNextPage(queryClient, queryKeys.conversations.messages(id), history);
+
+  return {
+    conversation,
+    messages: history.data,
+    timeZone: settings.data?.timeZone,
+    botEnabled: settings.data?.botEnabled,
+    nextAppointmentAt: stats.data?.nextAppointmentAt ?? null,
+    hasData: load.hasData,
+    notFound: id === "" || gone,
+    error: load.error,
+    refreshError: load.refreshError,
+    dataUpdatedAt: history.dataUpdatedAt,
+    refetch,
+    hasMore: history.hasNextPage,
+    loadMore,
+    loadingMore: history.isFetchingNextPage,
+    moreFailed,
+    fetching: history.isFetching,
+  };
+}
+
+/** Switches who answers the chat: the master (`true`) or the bot. */
+export function useChangeHumanMode(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (humanMode: boolean) => updateHumanMode(api, id, humanMode),
+    // Fail fast when offline instead of pausing the request with the switch stuck.
+    networkMode: "always",
+    onSuccess: async (saved) => {
+      // A request started before the switch would bring the old mode back.
+      await queryClient.cancelQueries({ queryKey: queryKeys.conversations.one(id) });
+      queryClient.setQueryData(queryKeys.conversations.one(id), saved);
+    },
+    // Waiting chats, their order and the count change too; the screen does not wait for them.
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.all });
+    },
+  });
 }
