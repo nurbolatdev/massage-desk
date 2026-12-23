@@ -10,6 +10,11 @@ import { queryKeys } from "@/lib/data/queryKeys";
 type Call = (path: string, init?: unknown) => Promise<unknown>;
 
 const mockGet = jest.fn<Call>();
+const mockPush = jest.fn();
+
+jest.mock("expo-router", () => ({
+  useRouter: () => ({ push: mockPush }),
+}));
 
 jest.mock("@/lib/api", () => ({
   api: { GET: (path: string, init?: unknown) => mockGet(path, init) },
@@ -95,6 +100,7 @@ describe("chats screen", () => {
   beforeEach(() => {
     onlineManager.setOnline(true);
     mockGet.mockReset();
+    mockPush.mockReset();
     list([]);
   });
 
@@ -118,6 +124,19 @@ describe("chats screen", () => {
     expect(screen.getByText("«Текст w1»")).toBeTruthy();
     expect(screen.getByText("Текст r1")).toBeTruthy();
     expect(moreButton()).toBeNull();
+  });
+
+  it("opens the pressed chat, waiting or not", async () => {
+    list([gulnara, aigul]);
+    const user = userEvent.setup();
+    await renderScreen();
+
+    await user.press(await screen.findByRole("button", { name: /^Гульнара Тлеуова/ }));
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/chat/[id]", params: { id: "w1" } });
+
+    await user.press(screen.getByRole("button", { name: /^Айгуль Сапарова/ }));
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/chat/[id]", params: { id: "r1" } });
+    expect(mockPush).toHaveBeenCalledTimes(2);
   });
 
   it("hides the other chats in the help filter and brings them back", async () => {

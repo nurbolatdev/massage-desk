@@ -1,3 +1,4 @@
+import { useRouter } from "expo-router";
 import { useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -9,6 +10,7 @@ import { ErrorBanner } from "@/components/ErrorBanner";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { RefreshFailedBanner } from "@/components/RefreshFailedBanner";
 import { SegmentedControl } from "@/components/SegmentedControl";
+import { ShowMore } from "@/components/ShowMore";
 import { Surface } from "@/components/Surface";
 import { LOADING_LABEL } from "@/lib/data/appointmentCard";
 import { useConversations } from "@/lib/data/conversationHooks";
@@ -44,6 +46,7 @@ const SKELETON_ROWS = [0, 1, 2, 3, 4];
 const SKELETON_HEIGHT = 72;
 
 export default function ChatsScreen() {
+  const router = useRouter();
   const [filter, setFilter] = useState<Filter>("all");
   const now = useNow();
   const online = useOnline();
@@ -62,6 +65,7 @@ export default function ChatsScreen() {
     timeZone === undefined
       ? []
       : conversations.filter((c) => c.waiting === waiting).map((c) => chatRow(c, now, timeZone));
+  const open = (id: string) => router.push({ pathname: "/chat/[id]", params: { id } });
   const waiting = view(true);
   const rest = view(false);
   const empty = filter === "all" ? conversations.length === 0 : waiting.length === 0;
@@ -114,7 +118,7 @@ export default function ChatsScreen() {
                   {WAITING_HEADING}
                 </Text>
                 {waiting.map((chat) => (
-                  <WaitingChatCard key={chat.id} chat={chat} />
+                  <WaitingChatCard key={chat.id} chat={chat} onPress={() => open(chat.id)} />
                 ))}
               </>
             )}
@@ -127,7 +131,7 @@ export default function ChatsScreen() {
                 )}
                 <Surface style={styles.card}>
                   {rest.map((chat, index) => (
-                    <ChatRow key={chat.id} chat={chat} divider={index > 0} />
+                    <ChatRow key={chat.id} chat={chat} divider={index > 0} onPress={() => open(chat.id)} />
                   ))}
                 </Surface>
               </>
@@ -135,19 +139,13 @@ export default function ChatsScreen() {
             {empty && filter === "all" && <ChatsEmpty title={CHATS_EMPTY_TITLE} text={CHATS_EMPTY_TEXT} />}
             {empty && filter === "help" && <ChatsEmpty title={NO_WAITING_TITLE} text={NO_WAITING_TEXT} />}
             {showMore && (
-              <View style={styles.more}>
-                {chats.moreFailed && (
-                  <Text accessibilityLiveRegion="polite" style={styles.moreFailed}>
-                    {MORE_FAILED_TEXT}
-                  </Text>
-                )}
-                <Button
-                  label={chats.loadingMore ? LOADING_LABEL : SHOW_MORE_LABEL}
-                  variant="outline"
-                  disabled={!online || chats.fetching}
-                  onPress={() => void chats.loadMore()}
-                />
-              </View>
+              <ShowMore
+                label={SHOW_MORE_LABEL}
+                failedText={chats.moreFailed ? MORE_FAILED_TEXT : null}
+                loading={chats.loadingMore}
+                disabled={!online || chats.fetching}
+                onPress={() => void chats.loadMore()}
+              />
             )}
           </>
         )}
@@ -168,6 +166,4 @@ const styles = StyleSheet.create({
   waitingHeading: { marginTop: space[4], color: colors.accentStrong },
   restHeading: { marginTop: space[10], color: colors.ink },
   card: { borderRadius: radii[18], overflow: "hidden" },
-  more: { gap: space[8] },
-  moreFailed: { ...typography.secondary, color: colors.dangerStrong, textAlign: "center" },
 });

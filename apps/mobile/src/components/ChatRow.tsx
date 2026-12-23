@@ -1,9 +1,12 @@
 import { Feather } from "@expo/vector-icons";
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { StyleProp, TextStyle, ViewStyle } from "react-native";
 
+import { OPEN_CHAT_HINT } from "@/lib/data/chatsList";
 import type { ChatRowView } from "@/lib/data/chatsList";
 import { colors, radii, space, typography } from "@/theme";
+
+import { PRESSED_OPACITY } from "./pressed";
 
 // from the Chats mockup
 const WAITING_AVATAR_SIZE = 48;
@@ -46,9 +49,15 @@ function ChatHeading({ title, time, timeStyle }: { title: string; time: string |
 }
 
 /** A conversation that waits for the master's answer. */
-export function WaitingChatCard({ chat }: { chat: ChatRowView }) {
+export function WaitingChatCard({ chat, onPress }: { chat: ChatRowView; onPress: () => void }) {
   return (
-    <View accessible accessibilityLabel={chat.label} style={styles.card}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={chat.label}
+      accessibilityHint={OPEN_CHAT_HINT}
+      onPress={onPress}
+      style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+    >
       <ChatAvatar
         text={chat.avatar}
         circleStyle={styles.cardAvatar}
@@ -63,14 +72,20 @@ export function WaitingChatCard({ chat }: { chat: ChatRowView }) {
           </Text>
         )}
       </View>
-    </View>
+    </Pressable>
   );
 }
 
 /** Any other conversation: a row inside the screen's card, with a line above all but the first. */
-export function ChatRow({ chat, divider }: { chat: ChatRowView; divider: boolean }) {
+export function ChatRow({ chat, divider, onPress }: { chat: ChatRowView; divider: boolean; onPress: () => void }) {
   return (
-    <View accessible accessibilityLabel={chat.label} style={[styles.row, divider && styles.divider]}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={chat.label}
+      accessibilityHint={OPEN_CHAT_HINT}
+      onPress={onPress}
+      style={({ pressed }) => [styles.row, divider && styles.divider, pressed && styles.pressed]}
+    >
       <ChatAvatar
         text={chat.avatar}
         circleStyle={styles.rowAvatar}
@@ -94,7 +109,7 @@ export function ChatRow({ chat, divider }: { chat: ChatRowView; divider: boolean
           </View>
         )}
       </View>
-    </View>
+    </Pressable>
   );
 }
 
@@ -116,6 +131,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space[14],
   },
   divider: { borderTopWidth: 1, borderTopColor: colors.divider },
+  pressed: { opacity: PRESSED_OPACITY },
   avatar: { borderRadius: radii.full, alignItems: "center", justifyContent: "center" },
   cardAvatar: { minWidth: WAITING_AVATAR_SIZE, minHeight: WAITING_AVATAR_SIZE, backgroundColor: colors.accent },
   cardAvatarText: { ...typography.body, fontWeight: "800", color: colors.onAccent },
