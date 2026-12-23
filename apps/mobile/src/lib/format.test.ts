@@ -70,8 +70,8 @@ describe("formatDayMonthShort", () => {
 });
 
 describe("formatPhone", () => {
-  it("groups a +7 number with non-breaking spaces", () => {
-    expect(formatPhone("+77774102209")).toBe("+7\u00a0777\u00a0410\u00a022\u00a009");
+  it("groups a +7 number with spaces a line can wrap at", () => {
+    expect(formatPhone("+77774102209")).toBe("+7 777 410 22 09");
   });
 
   it("leaves other strings as they are", () => {

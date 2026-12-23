@@ -1,7 +1,6 @@
 import { describe, expect, it } from "@jest/globals";
 
 import { ApiError } from "@/lib/api/errors";
-import { NBSP } from "@/lib/format";
 
 import {
   CHATS_LOAD_ERROR_TEXT,
@@ -97,7 +96,7 @@ describe("chatRow", () => {
 
   it("uses the phone for a client without a name", () => {
     const view = row({ clientName: null });
-    expect(view.title).toBe(["+7", "777", "410", "22", "09"].join(NBSP));
+    expect(view.title).toBe("+7 777 410 22 09");
     expect(view.avatar).toBe("+7");
   });
 
@@ -110,7 +109,7 @@ describe("chatRow", () => {
   it("treats a name of spaces as no name", () => {
     const view = row({ clientName: "   " });
     expect(view.avatar).toBe("+7");
-    expect(view.title).toBe(["+7", "777", "410", "22", "09"].join(NBSP));
+    expect(view.title).toBe("+7 777 410 22 09");
   });
 
   it("keeps the preview on one line", () => {

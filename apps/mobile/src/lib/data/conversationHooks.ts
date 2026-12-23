@@ -28,12 +28,13 @@ export function useConversations() {
     select: toConversations,
   });
 
+  // While pages are being fetched, or after a failed next page, the kept error says nothing about a refresh.
+  const stale = list.data !== undefined && (list.isFetching || list.isFetchNextPageError);
   const load = cardLoad({
     appointmentsLoaded: list.data !== undefined,
     settingsLoaded: settings.data !== undefined,
     settingsError: settings.error,
-    // A failed next page is reported by `moreFailed`, not as a failed refresh.
-    appointmentsError: list.isFetchNextPageError ? null : list.error,
+    appointmentsError: stale ? null : list.error,
   });
 
   const refetch = () => {
@@ -42,10 +43,12 @@ export function useConversations() {
     void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.all });
   };
 
-  const loadMore = () => {
+  const loadMore = async () => {
     // `fetchNextPage` cancels a running refresh, and a new message could then stay unseen.
     if (list.isFetching) return;
-    void list.fetchNextPage();
+    // A next page on top of pages that failed to refresh would hide the failure and leave them old.
+    if (list.isRefetchError && (await list.refetch()).isError) return;
+    await list.fetchNextPage();
   };
 
   return {
@@ -59,7 +62,7 @@ export function useConversations() {
     hasMore: list.hasNextPage,
     loadMore,
     loadingMore: list.isFetchingNextPage,
-    moreFailed: list.isFetchNextPageError,
+    moreFailed: list.isFetchNextPageError && !list.isFetching,
     fetching: list.isFetching,
   };
 }

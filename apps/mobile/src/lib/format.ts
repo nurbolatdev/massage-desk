@@ -77,8 +77,8 @@ export function formatDayMonthShort(date: Date, timeZone?: string): string {
   }).format(date);
 }
 
-/** "+7 777 410 22 09" for a +7 number; any other string stays as it is. */
+/** "+7 777 410 22 09" for a +7 number, so a narrow line wraps between the groups; other strings stay as they are. */
 export function formatPhone(phone: string): string {
   const parts = /^\+7(\d{3})(\d{3})(\d{2})(\d{2})$/.exec(phone);
-  return parts === null ? phone : ["+7", ...parts.slice(1)].join(NBSP);
+  return parts === null ? phone : ["+7", ...parts.slice(1)].join(" ");
 }

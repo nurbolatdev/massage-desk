@@ -219,6 +219,75 @@ describe("useConversations", () => {
     expect(result.current.conversations).toHaveLength(50);
   });
 
+  async function renderAfterFailedRefresh() {
+    serve(twoPages);
+    const result = await renderList();
+    serve(() => failure());
+    await act(async () => {
+      result.current.refetch();
+    });
+    await waitFor(() => expect(result.current.refreshError).not.toBeNull());
+    return result;
+  }
+
+  async function renderAfterFailedNextPage() {
+    serve((offset) => (offset === 0 ? ok(chats(0, 50)) : failure()));
+    const result = await renderList();
+    await act(async () => {
+      result.current.loadMore();
+    });
+    await waitFor(() => expect(result.current.moreFailed).toBe(true));
+    return result;
+  }
+
+  function offsets() {
+    return listCalls().map(([, init]) => (init as { params: { query: { offset: number } } }).params.query.offset);
+  }
+
+  it("refreshes the loaded pages before the next one after a failed refresh", async () => {
+    const result = await renderAfterFailedRefresh();
+    serve((offset) => ok(offset === 0 ? chats(100, 50) : chats(50, 10)));
+    await act(async () => {
+      result.current.loadMore();
+    });
+    await waitFor(() => expect(result.current.conversations).toHaveLength(60));
+    expect(result.current.conversations?.[0]?.id).toBe("chat-100");
+    expect(result.current.refreshError).toBeNull();
+  });
+
+  it("does not ask for the next page when that refresh fails again", async () => {
+    const result = await renderAfterFailedRefresh();
+    const before = offsets().length;
+    await act(async () => {
+      result.current.loadMore();
+    });
+    await waitFor(() => expect(result.current.fetching).toBe(false));
+    expect(offsets().slice(before)).toEqual([0]);
+    expect(result.current.refreshError).not.toBeNull();
+  });
+
+  it("shows no failed refresh while refreshing after a failed next page", async () => {
+    const result = await renderAfterFailedNextPage();
+    serve(() => new Promise(() => undefined));
+    await act(async () => {
+      result.current.refetch();
+    });
+    await waitFor(() => expect(result.current.fetching).toBe(true));
+    expect(result.current.refreshError).toBeNull();
+    expect(result.current.moreFailed).toBe(false);
+  });
+
+  it("drops the next page error while the next page is asked for again", async () => {
+    const result = await renderAfterFailedNextPage();
+    serve(() => new Promise(() => undefined));
+    await act(async () => {
+      result.current.loadMore();
+    });
+    await waitFor(() => expect(result.current.loadingMore).toBe(true));
+    expect(result.current.moreFailed).toBe(false);
+    expect(result.current.refreshError).toBeNull();
+  });
+
   it("does not ask for the next page while the list is refreshing", async () => {
     serve(twoPages);
     const result = await renderList();

@@ -76,7 +76,7 @@ describe("WaitingChatCard", () => {
   it("shows the phone and +7 for a client without a name", async () => {
     await render(<WaitingChatCard chat={chat({ clientName: null })} />);
     expect(screen.getByText("+7")).toBeOnTheScreen();
-    expect(screen.getByText("+7 777 410 22 09", { normalizer: (text) => text.replace(/\u00a0/g, " ") })).toBeOnTheScreen();
+    expect(screen.getByText("+7 777 410 22 09", { normalizer: (text) => text })).toBeOnTheScreen();
   });
 
   it("shows an icon when there are no letters for the avatar", async () => {
