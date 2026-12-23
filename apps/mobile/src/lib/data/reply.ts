@@ -24,8 +24,11 @@ export type ReplyOutcome = "none" | "sending" | "sent" | "failed" | "windowClose
 
 export type RepeatRisk = "unknown" | "same";
 
-/** How long a loaded history counts as up to date. */
-export const REPLY_HISTORY_FRESH_MS = 60_000;
+/**
+ * How long a loaded history counts as up to date. Long enough to read and type a reply:
+ * nothing reloads it meanwhile, and a known change already marks it as outdated.
+ */
+export const REPLY_HISTORY_FRESH_MS = 10 * 60_000;
 
 export function isHistoryFresh(
   state: Pick<QueryState, "dataUpdatedAt" | "fetchStatus" | "isInvalidated"> | undefined,

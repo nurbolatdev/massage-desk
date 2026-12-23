@@ -66,6 +66,8 @@ export function useReply(id: string, conversation: Conversation | undefined, mes
   const attempts = replies(states);
   const last = attempts[attempts.length - 1];
   const outcome = replyOutcome(last, messages);
+  // The field follows the last typed reply: a quick one after it must not settle its text.
+  const typed = [...attempts].reverse().find((attempt) => attempt.variables?.quick === false);
 
   // Sending decisions read the caches: the last render may be behind them.
   const current = () => {
@@ -77,8 +79,7 @@ export function useReply(id: string, conversation: Conversation | undefined, mes
     );
     const data = queryClient.getQueryData<InfiniteData<Message[], string | null>>(queryKeys.conversations.messages(id));
     const history = data && toMessages(data);
-    const attempt = sent[sent.length - 1];
-    return { attempts: sent, attempt, history, outcome: replyOutcome(attempt, history) };
+    return { attempts: sent, history };
   };
   const busy = () => queryClient.isMutating({ mutationKey }) > 0;
 
@@ -86,7 +87,7 @@ export function useReply(id: string, conversation: Conversation | undefined, mes
     const now = current();
     setQuestion(null);
     // A quick reply leaves the field as it is.
-    setDraft((typed) => (quick ? (typed ?? replyFieldText(null, now.attempt, now.outcome)) : null));
+    if (!quick) setDraft(null);
     const state = queryClient.getQueryState(queryKeys.conversations.messages(id));
     const freshHistory = isHistoryFresh(state, Date.now());
     mutate({ text, quick, windowClosesAt, after: now.history?.[0]?.id ?? null, freshHistory });
@@ -116,7 +117,7 @@ export function useReply(id: string, conversation: Conversation | undefined, mes
   const resolved = question?.risk === "unknown" && sendRisk(question.text, attempts, messages) !== "unknown";
 
   return {
-    fieldText: replyFieldText(draft, last, outcome),
+    fieldText: replyFieldText(draft, typed, replyOutcome(typed, messages)),
     setDraft: (text: string) => setDraft(text),
     outcome,
     sending: outcome === "sending",

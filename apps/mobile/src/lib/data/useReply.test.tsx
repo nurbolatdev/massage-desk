@@ -8,6 +8,7 @@ import { useConversation } from "./conversationHooks";
 import type { Conversation } from "./conversations";
 import type { Message } from "./messages";
 import { queryKeys } from "./queryKeys";
+import { REPLY_HISTORY_FRESH_MS } from "./reply";
 import { useReply } from "./replyHooks";
 
 type Call = (path: string, init?: unknown) => Promise<unknown>;
@@ -409,10 +410,25 @@ describe("useReply with an earlier unconfirmed reply", () => {
     expect(mockPost).toHaveBeenCalledTimes(5);
   });
 
+  it("trusts a match after a few minutes of typing", async () => {
+    mockPost.mockResolvedValue(failure(502));
+    const { result } = await renderLoaded();
+    await type(result, TEXT);
+    const later = Date.now() + 2 * 60_000;
+    const clock = jest.spyOn(Date, "now").mockReturnValue(later);
+    await send(result);
+    clock.mockRestore();
+    serverHistory = [saved, greeting];
+    await refetch(result);
+
+    await expectOutcome(result, "sent");
+    expect(result.current.reply.fieldText).toBe("");
+  });
+
   it("does not trust a match when the history was old at the press", async () => {
     mockPost.mockResolvedValue(failure(502));
     const { result } = await renderLoaded();
-    const later = Date.now() + 10 * 60_000;
+    const later = Date.now() + REPLY_HISTORY_FRESH_MS + 60_000;
     const clock = jest.spyOn(Date, "now").mockReturnValue(later);
     await send(result);
     clock.mockRestore();
@@ -492,6 +508,28 @@ describe("useReply with a quick reply", () => {
     await send(result, QUICK, true);
 
     expect(result.current.reply.fieldText).toBe(TEXT);
+  });
+
+  it("drops the text of an unknown reply once the history has it", async () => {
+    mockPost.mockResolvedValue(failure(502));
+    const { result } = await renderLoaded();
+    await type(result, TEXT);
+    await send(result);
+    accept();
+    await send(result, QUICK, true);
+    await run(() => result.current.reply.confirmRepeat());
+    await settled();
+    await expectOutcome(result, "sent");
+    expect(result.current.reply.fieldText).toBe(TEXT);
+
+    // The server numbers a message before sending it, so the unknown one is below.
+    const [quickReply, ...older] = serverHistory;
+    serverHistory = [quickReply as Message, message("message-9", "master", TEXT), ...older];
+    await refetch(result);
+
+    await waitFor(() => expect(result.current.reply.fieldText).toBe(""));
+    await send(result, result.current.reply.fieldText);
+    expect(mockPost).toHaveBeenCalledTimes(2);
   });
 });
 
