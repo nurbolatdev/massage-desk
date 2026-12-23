@@ -1,3 +1,4 @@
+import { useRouter } from "expo-router";
 import { useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -45,6 +46,7 @@ const SKELETON_ROWS = [0, 1, 2, 3, 4];
 const SKELETON_HEIGHT = 72;
 
 export default function ChatsScreen() {
+  const router = useRouter();
   const [filter, setFilter] = useState<Filter>("all");
   const now = useNow();
   const online = useOnline();
@@ -63,6 +65,7 @@ export default function ChatsScreen() {
     timeZone === undefined
       ? []
       : conversations.filter((c) => c.waiting === waiting).map((c) => chatRow(c, now, timeZone));
+  const open = (id: string) => router.push({ pathname: "/chat/[id]", params: { id } });
   const waiting = view(true);
   const rest = view(false);
   const empty = filter === "all" ? conversations.length === 0 : waiting.length === 0;
@@ -115,7 +118,7 @@ export default function ChatsScreen() {
                   {WAITING_HEADING}
                 </Text>
                 {waiting.map((chat) => (
-                  <WaitingChatCard key={chat.id} chat={chat} />
+                  <WaitingChatCard key={chat.id} chat={chat} onPress={() => open(chat.id)} />
                 ))}
               </>
             )}
@@ -128,7 +131,7 @@ export default function ChatsScreen() {
                 )}
                 <Surface style={styles.card}>
                   {rest.map((chat, index) => (
-                    <ChatRow key={chat.id} chat={chat} divider={index > 0} />
+                    <ChatRow key={chat.id} chat={chat} divider={index > 0} onPress={() => open(chat.id)} />
                   ))}
                 </Surface>
               </>

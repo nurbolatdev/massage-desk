@@ -11,6 +11,7 @@ export const CHATS_FILTER_LABEL = "Фильтр";
 export const ALL_CHATS_LABEL = "Все";
 export const WAITING_HEADING = "Ждут вашего ответа";
 export const REST_HEADING = "Остальные чаты";
+export const OPEN_CHAT_HINT = "Открыть чат";
 export const NO_TEXT_MESSAGE = "Сообщение без текста";
 export const SHOW_MORE_LABEL = "Показать ещё";
 export const MORE_FAILED_TEXT = "Не получилось загрузить ещё чаты. Попробуйте ещё раз.";
