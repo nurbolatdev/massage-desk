@@ -6,7 +6,7 @@ Expo SDK 58, Expo Router (`apps/mobile/src/app`), installed as an APK via EAS Bu
 |---|---|---|
 | Today | Next client in large type, call and WhatsApp buttons, day list | Done in M1-11; see [Today](#today) |
 | Calendar | Week and month | Week and month views, days off done in M1-14; see [Calendar](#calendar) |
-| Chats | Conversations and "I'll answer" take-over | Conversation list, conversation screen and the choice of who answers done in M2-5; replying from the app still to come; see [Chats](#chats) and [Conversation](#conversation) |
+| Chats | Conversations and "I'll answer" take-over | Conversation list, conversation screen, the choice of who answers and replying done in M2-5; templates still to come; see [Chats](#chats) and [Conversation](#conversation) |
 | Settings | Days off and vacation; services | Days off done in M1-15; services done in M1-24; see [Days off and vacation](#days-off-and-vacation), [Services](#services) and [Add and edit a service](#add-and-edit-a-service) |
 
 **UX for an elderly user:** text 18–34, touch targets ≥ 56dp, high contrast, verbs on buttons, confirmation for destructive actions, plain wording. Tokens only from `src/theme`.
@@ -58,20 +58,39 @@ Done ([M2-5](roadmap.md#m2)): the list of conversations.
 - The list loads 50 conversations at a time; «Показать ещё» loads the next ones. In «Нужна помощь» the button appears only while every loaded conversation is waiting. It is disabled offline and while the list is loading.
 - States: loading skeleton, no conversations, nobody waiting, offline without saved data, offline with the saved list and a banner, load error with «Обновить», a warning with «Обновить» when a refresh fails, and a message above the button when the next page fails.
 - A tap on a row or a waiting card opens the conversation, see [Conversation](#conversation).
-- Known gaps: replying from the app is not possible yet, and the reason why a client waits is not shown.
+- Known gap: the reason why a client waits is not shown.
 
 ### Conversation
 
-Done ([M2-5](roadmap.md#m2)): reading one conversation and choosing who answers it. The route is `/chat/<id>`.
+Done ([M2-5](roadmap.md#m2)): reading one conversation, choosing who answers it and replying as the master. The route is `/chat/<id>`.
 
 - The header has «Назад», the client's name (the phone number if there is no name), the phone, the next appointment («запись вт, 9:00») and the call button. When the 24-hour window is closed, the time of the last message is shown instead of the appointment.
-- The switch «Отвечает: Бот / Я» changes who answers, without a confirmation. It is disabled offline and while a change is being sent. If the change fails, the previous value returns with an error message.
+- The switch «Отвечает: Бот / Я» changes who answers, without a confirmation. It is disabled offline, while a change is being sent and while a reply is being sent. If the change fails, the previous value returns with an error message.
 - A banner says when the master is the one to answer: «Бот молчит. Отвечаете вы.», or «Бот выключен в настройках. Отвечаете вы.» when the bot is switched off.
 - The newest message is at the bottom. Messages are marked «Клиент», «Бот» or «Вы», with day marks («Сегодня», «Вчера», a date). A message without text is shown as «Сообщение без текста».
 - The history loads 50 messages at a time; «Показать раньше» above the oldest one loads the previous ones.
-- When WhatsApp's 24-hour window is closed, a panel at the bottom explains that only an approved template can be sent. The switch stays available.
+- When WhatsApp's 24-hour window is closed, or the server refuses a reply because of it, an explanation that only an approved template can be sent replaces the reply field and the quick replies. The switch stays available.
 - States: loading skeleton, no messages, «Чат не найден», offline without saved data, offline with the saved conversation and a banner, load error with «Обновить» (no button when access is denied), a warning with «Обновить» when a refresh fails, and a message above «Показать раньше» when older messages fail to load.
-- Known gaps: no reply field and no templates yet; if a new message arrives while older ones are being read, the list moves.
+- Known gaps: no templates yet; a text that was not sent is lost when the master leaves the chat (only the text of a typed reply that failed or has an unknown result comes back); the sending state does not survive closing the app; the layout with the keyboard open is not verified on a device; if a new message arrives while older ones are being read, the list moves.
+
+#### Replying
+
+- The panel at the bottom has three quick replies, the field «Сообщение» and the «Отправить» button. The field takes several lines, and Enter starts a new one.
+- A quick reply is sent at once and leaves the field as it is. A reply, typed or quick, hands the chat to the master.
+- While the bot answers, the field and the button are disabled and the field asks to press «Я»; quick replies stay available. When the bot is switched off in the settings, the field is enabled.
+- Offline, the button and the quick replies are disabled and a line says why; the field can still be edited.
+- While the switch is changing who answers, the button and the quick replies are disabled. While a reply is being sent, the field, the button and the quick replies are disabled, and the button shows a spinner. The button is also disabled when the field is empty.
+- A reply is being sent, is not sent, or has an unknown result. The text of a typed reply that did not go through stays in the field.
+  - Not sent: the server refused it. The master can send it again. If the refusal is the closed window, the explanation replaces the field.
+  - Unknown: a server error, a lost connection or no answer within 90 seconds. The client may have received the message. If it shows up in the history, it counts as sent, but only when the history was up to date at the moment of the press: loaded at most 10 minutes before, not being reloaded and not marked as outdated.
+- The warning about a typed reply with an unknown result stays until a later typed reply is sent or the history has it. A refused repeat adds its own «Сообщение не отправлено» message next to the warning. A later quick reply does not remove the warning either; if that quick reply is refused, a second message names it: «Быстрый ответ не отправлен. Попробуйте ещё раз.», or «Быстрый ответ не отправлен.» when the 24-hour window is closed.
+- The app never repeats a reply on its own, also not after the connection returns: the client would get every request that reaches the server. The question «Отправить ещё раз?» is asked:
+  - before the next reply, when the result of the last one is unknown;
+  - before sending an unconfirmed text again, also after other replies, until the history has it or a later send of the same text succeeds;
+  - before any typed reply while an earlier typed one is unconfirmed, even after a refused repeat, since it may be the same text corrected;
+  - before sending the text of the master's latest message again.
+- The question is dropped when replying becomes impossible: the chat is not found or the 24-hour window is closed.
+- While the keyboard is open, the field and the button stay above it, and the quick replies and the banner about who answers are hidden. «Отправить» and the switch close the keyboard.
 
 ## Appointment card
 
@@ -88,7 +107,10 @@ Opened from «Перенести» on the card of a confirmed appointment. The m
 - The app asks for confirmation first; no request is sent before «Да, перенести».
 - Only free times are offered. If the time was taken meanwhile (409), the master sees an alert and the list of times is refreshed.
 - Offline, the button is disabled.
-- The client gets no message about the move.
+- The checkbox «Уведомить клиента» decides whether the client is told in WhatsApp about the move. It is ticked every time the screen opens. The hint under it says «Клиенту придёт сообщение, если он писал в WhatsApp за последние сутки.», or «Клиенту сообщение не придёт.» when it is unticked.
+- The confirmation repeats the choice: the first hint when ticked, «Клиенту сообщение не придёт — если нужно, напишите ему сами.» when unticked.
+- A message goes, one to two minutes after saving, only to a client who wrote in the last 24 hours.
+- Known gap: the app does not show whether the message was delivered.
 - Times that overlap the current appointment are offered too: the free-time list is asked without the appointment being moved (`excludeAppointmentId`).
 
 ## New appointment
@@ -100,7 +122,10 @@ Done in M1-13. Opened from «Записать клиента» on Today. Three s
 - Each opened form sends one `Idempotency-Key` with every try, so a retry after a lost connection returns the first booking instead of booking twice or showing a false «taken» alert. The key is kept after errors and a new one is made when the form is opened again.
 - If an earlier try from the same form was already saved and the time, service or client was then changed, the master sees «Похоже, запись уже сохранилась, когда пропадал интернет. Закройте это окно и проверьте расписание.»; the schedule is refreshed.
 - Offline, a banner explains that booking needs the internet, and the button is disabled.
-- The client gets no message about the booking yet.
+- The checkbox «Уведомить клиента» decides whether the client is told in WhatsApp about the booking. It is ticked every time the form opens. The hint under it says «Клиенту придёт сообщение, если он писал в WhatsApp за последние сутки.», or «Клиенту сообщение не придёт.» when it is unticked; the «Записано» notice ends with a shorter form: «Сообщение придёт, если клиент писал за сутки.», or «Клиенту сообщение не придёт.».
+- A message goes, one to two minutes after saving, only to a client who wrote in the last 24 hours.
+- When the booking request was sent but its answer is unknown (lost connection or server error), the checkbox is locked, because the first try may already have been saved with its choice: «Выбор уже отправлен. Чтобы изменить его, закройте это окно и проверьте расписание.»
+- Known gap: the app does not show whether the message was delivered.
 
 ## Days off and vacation
 

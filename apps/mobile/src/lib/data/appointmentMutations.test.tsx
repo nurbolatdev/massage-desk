@@ -74,7 +74,7 @@ describe("appointment mutations refresh the single appointment", () => {
   it("reschedule invalidates the day list, the appointment and slots", async () => {
     const { result } = await renderHook(() => useRescheduleAppointment(), { wrapper });
     await act(async () => {
-      await result.current.mutateAsync({ id: "a1", start: "2026-11-03T11:00:00+05:00" });
+      await result.current.mutateAsync({ id: "a1", start: "2026-11-03T11:00:00+05:00", notifyClient: true });
     });
     expect(invalidated(queryKeys.appointments.range(DAY, DAY))).toBe(true);
     expect(invalidated(queryKeys.appointment.one("a1"))).toBe(true);

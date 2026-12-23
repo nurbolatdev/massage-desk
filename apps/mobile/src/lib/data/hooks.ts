@@ -171,8 +171,8 @@ export function useAppointmentAction() {
 export function useRescheduleAppointment() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, start }: { id: string; start: string }) =>
-      rescheduleAppointment(api, id, start),
+    mutationFn: ({ id, start, notifyClient }: { id: string; start: string; notifyClient: boolean }) =>
+      rescheduleAppointment(api, id, start, notifyClient),
     networkMode: "always",
     onSettled: () =>
       Promise.all([

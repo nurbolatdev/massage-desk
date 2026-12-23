@@ -13,7 +13,7 @@ Official **WhatsApp Cloud API** by Meta. Unofficial clients are not used: they v
 - `POST /webhook/whatsapp` ✅ — verifies `X-Hub-Signature-256` (`sha256=` + HMAC-SHA256 of the raw body keyed by `WHATSAPP_APP_SECRET`, constant-time comparison):
   - missing or wrong signature, or an empty `WHATSAPP_APP_SECRET` → `403` without parsing the body;
   - body larger than 3 MiB → `413`;
-  - every delivery attempt writes a row to `webhook_logs` (signed JSON object → `received` with `payload`; refused → `rejected` without `payload`; signed body that is not a JSON object or contains `\u0000` → `200` and `failed`);
+  - every delivery attempt writes a row to `webhook_logs` (signed JSON object → `received` with `payload`; refused → `rejected` without `payload`; signed body that is not a JSON object or contains `\u0000` → `200` and `failed`); admins read the log without contents through [`GET /admin/webhook-deliveries`](api.md#webhook-deliveries);
   - a signed JSON object (`received`) is then processed in a separate transaction and updated with `processed_at` to `processed`, `duplicate` (every storeable message in the delivery was already stored), or `failed` (`error` holds the exception class name, `payload` is kept for replay, and the HTTP response is still `200`);
   - only `entry[].changes[]` with `field = "messages"` and `value.messages[]` of types `text`, `image`, `audio`, `video`, `document`, `sticker`, `location`, `contacts`, `interactive`, `button`, `unsupported` are stored (`body` is kept for `text` and for the title of a tapped button or list row — `interactive.button_reply.title`, `interactive.list_reply.title`, `button.text` — otherwise `null`; the reply id from `interactive.button_reply.id`, `interactive.list_reply.id`, or `button.payload`, trimmed; blank or longer than 256 code points means no reply id (`null`), otherwise it is forwarded in the `ClientMessageReceived` event; `reaction`, `system`, unknown types and `statuses` are ignored; messages without non-blank string `id`, `from` or `type` are skipped);
   - client and conversation: a digits-only `from` (`1..15` digits) is normalized as `"+" + from` with the default region (or kept if already E.164); on the first message the client (`client_created` with actor `client`) and their single `conversations` row are created with the trimmed WhatsApp `contacts[].profile.name` (up to 100 code points; an existing client's name is never overwritten);
@@ -45,6 +45,7 @@ Official **WhatsApp Cloud API** by Meta. Unofficial clients are not used: they v
 ### Window and stored messages
 
 - `OutboundMessages.send(conversationId, author, message)` ✅ — the only entry point for outgoing messages (`Author`: `BOT`, `MASTER`; returns `Sent(messageId, waMessageId)` with the stored `messages.id` and `wa_message_id`).
+- `OutboundMessages.sendToClient(clientId, author, message)` ✅ — the same send addressed by client: it looks up the client's conversation and calls `send`; a client without a conversation gets `OutsideWindowException` (no HTTP request, no conversation is created). `OutboundMessages.enabled()` is `false` while sending is not configured.
 - Recipient: read from the conversation's client phone (`clients.phone`); an unknown `conversationId` throws `IllegalArgumentException` before any HTTP request.
 - 24-hour window (`WhatsAppWindow`): open while `now < last_inbound_at + 24 h` (`Clock`); at exactly 24 h or later, or when `last_inbound_at` is `null` (no client message yet), the window is closed and only `OutboundMessage.Template` is allowed.
 - `OutsideWindowException`: thrown for non-template messages outside the window before any HTTP request or database write, and also when WhatsApp rejects a send with Meta error code `131047` (with the `WhatsAppSendException` as cause).
@@ -54,6 +55,24 @@ Official **WhatsApp Cloud API** by Meta. Unofficial clients are not used: they v
 - Failed sends (`WhatsAppSendException` or `OutsideWindowException`) are not stored and not retried; a send accepted by WhatsApp (`200`) whose database write fails afterwards propagates the error and is not resent.
 - `conversations.human_mode` (checked by `BookingBot`) and delivery status webhooks (`statuses`) are not handled in `OutboundMessages`.
 
+## Notices about staff bookings
+
+`ClientNotices` ✅ tells the client about a booking or a move made by staff, when the request asked for it (`notifyClient: true`, see [api.md](api.md#appointments)). Changes made by the bot are not included: the bot answers them in the chat.
+
+- **Texts** (plain `Text`, no buttons; date and time in `settings.time_zone`):
+  - booking: `Мастер записал вас на 3 ноября в 10:00.`
+  - move: `Мастер перенёс вашу запись на 3 ноября в 13:00.`
+- **When:** the job runs every 30 seconds and handles an appointment once none of its events is younger than one minute. Several changes within that minute give one message with the current time: the booking text if the changes include the creation, otherwise the move text. The latest staff decision wins. An appointment cancelled within that minute gets no message.
+- **Time unchanged:** a move-only notice is not sent when the appointment is back at the time it had before the first of these moves: a move there and back within the minute, or a repeated move to the same time after its notice. If the bot or the client moved the appointment in between, only the staff moves after theirs are compared.
+- **Moved by the client since:** if the bot or the client moved the appointment after the latest staff change, no notice is sent.
+- **One-hour limit:** events older than one hour are never sent, so an outage does not produce stale messages.
+- **At most once:** events are claimed in `client_notices` before sending, so two instances never send the same notice. A failed send is not retried: after a timeout WhatsApp may already have delivered it.
+- **Outcomes** (`client_notices.outcome`): `sent`; `off` (staff did not ask to notify); `skipped` (the appointment is not `confirmed`, has already started, kept its time, or was moved by the client since); `window_closed` (the 24-hour window is closed, including a client who never wrote); `failed` (any other error). Outcomes are not exposed by the API.
+- **Outside the 24-hour window nothing is sent** yet.
+- `settings.bot_enabled` and `conversations.human_mode` do not apply and are not changed: the notice is the result of a staff action. It is stored with author `bot`.
+- While sending is not configured, the job does nothing and claims no events.
+- Logs contain the outcome, the appointment id and the exception class name, never a name, phone or message text.
+
 ## Bot (button booking)
 
 - `ClientMessageReceived(conversationId, clientId, waMessageId, text, replyId)` ✅ — published by `WebhookDeliveries` after `InboundMessages.store` commits and `webhook_logs` is saved, outside any database transaction, in delivery order, only for newly stored messages (never for duplicates or failed deliveries). Each listener call is wrapped in `try/catch`: a runtime exception is logged at `WARN` (exception class name only) without blocking subsequent events, and the webhook response is always `200`.
@@ -61,7 +80,7 @@ Official **WhatsApp Cloud API** by Meta. Unofficial clients are not used: they v
   - checks `settings.bot_enabled` and `conversations.human_mode`: silent when the bot is disabled, the conversation does not exist, or `human_mode` is `true` (staff change it with `PATCH /conversations/{id}`; a reply through `POST /conversations/{id}/messages` turns it on);
   - stores conversation state in `bot_sessions` (steps `menu`, `service`, `day`, `time`, `confirm`, `move_pick`, `cancel_pick`, `cancel_confirm`); a session lives for 24 hours (`updated_at + 24 h > now` from the API clock; at 24 h or older it restarts from `menu`);
   - saves the next state to `bot_sessions` before sending replies, so a failed send leaves the conversation on that step and the next client message repeats the prompt;
-  - sends replies only through `OutboundMessages.send(..., Author.BOT, ...)` (`Author.BOT` is used only by `BookingBot`, `Author.MASTER` by `POST /conversations/{id}/messages`), which refuses to run inside a database transaction (`IllegalStateException`);
+  - sends replies only through `OutboundMessages.send(..., Author.BOT, ...)` (`Author.BOT` is used by `BookingBot` and by the [notices about staff bookings](#notices-about-staff-bookings), `Author.MASTER` by `POST /conversations/{id}/messages`), which refuses to run inside a database transaction (`IllegalStateException`);
   - delegates service, day and time list turns to `BotLists`, upcoming-appointment menu and cancellation turns to `AppointmentChanges`, and rescheduling turns to `Rescheduling`;
   - builds and parses all reply ids and message payloads in `BotReplies` (canonical `UUID`, `LocalDate`, `Instant`, `IdAndStart` (`<uuid>:<Instant>`), and a non-negative integer offset without sign or leading zeros; any unparsed or unexpected input on a step repeats that step's prompt, except `book` on `cancel_pick`, `cancel_confirm`, `move_pick`, and `day`/`time`/`confirm` in reschedule mode):
 

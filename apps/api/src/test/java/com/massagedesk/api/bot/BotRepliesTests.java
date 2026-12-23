@@ -418,4 +418,14 @@ class BotRepliesTests {
         assertThat(BotReplies.moreTimesAfterOf(null)).isEmpty();
         assertThat(BotReplies.confirmationOf(null)).isEmpty();
     }
+
+    @Test
+    void noticesAboutStaffBookingsGiveDateAndTimeInMasterZone() {
+        ZoneId tashkent = ZoneId.of("Asia/Tashkent");
+
+        assertThat(BotReplies.bookedByMaster(Instant.parse("2026-11-03T05:00:00Z"), tashkent))
+                .isEqualTo(new Text("Мастер записал вас на 3 ноября в 10:00."));
+        assertThat(BotReplies.movedByMaster(Instant.parse("2026-12-31T19:30:00Z"), tashkent))
+                .isEqualTo(new Text("Мастер перенёс вашу запись на 1 января в 00:30."));
+    }
 }

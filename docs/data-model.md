@@ -43,6 +43,7 @@ erDiagram
     tstzrange period
     text status "confirmed, cancelled, no_show, done"
     text source "bot, manual"
+    bool notify_client "null = never asked"
   }
   conversations {
     uuid id
@@ -74,6 +75,8 @@ Incoming WhatsApp messages are written by the webhook (`direction = 'in'`, `auth
 `conversations.human_mode` is changed by staff through `PATCH /conversations/{id}`; while it is `true` the bot is silent in that conversation. `conversations.needs_attention` means the conversation needs the master's help: nothing sets it yet (planned with the AI assistant in M3), and handing the conversation back to the bot clears it. A reply of the master (`POST /conversations/{id}/messages`) turns `human_mode` on and clears `needs_attention`.
 `bot_sessions` (`V5`) stores one row per conversation (`conversation_id` primary key referencing `conversations(id) on delete cascade`) with the client's current step in the button booking flow (`step` in `menu`, `service`, `day`, `time`, `confirm`, `move_pick`, `cancel_pick`, `cancel_confirm`), optional `service_id`, local `day` (in `settings.time_zone`), `start_at`, `appointment_id`, and `updated_at` written from the API clock (sessions aged 24 hours or older restart from `menu`). There are no foreign keys to `services` or `appointments`: domain services re-check the ids on every use, and foreign keys would block deleting appointments in tests.
 `daily_summaries` (`V6`) stores one row per local day (`day` primary key, in `settings.time_zone`) with `sent_at` written from the API clock, inserted once per day by the morning summary and never updated.
+`appointments.notify_client` (`V10`, nullable) is the last explicit decision of staff whether to tell the client about a booking or a move; `null` means they were never asked.
+`client_notices` (`V11`) marks the staff bookings and moves handled by the notice job: `event_id` (primary key referencing `events(id) on delete cascade`), `claimed_at` written from the API clock, and `outcome` (`sent`, `off`, `skipped`, `window_closed`, `failed`; `null` until handled). It holds no personal data. When several events of one appointment are handled together, only the latest one gets the outcome.
 `V8` adds three default services (Классический массаж 60 min, Массаж спины 30 min, Массаж всего тела 90 min, placeholder prices) only when `services` is empty; a database that already has any service, active or hidden, is unchanged.
 
 ## Row level security (Supabase)
@@ -81,7 +84,7 @@ Only with profile `supabase` (`migration-supabase/`). Every policy is select-onl
 - `staff_read` — `is_staff()`, on all business tables except `devices`, and on the three log tables.
 - `own_profile_read` — on `profiles` a staff member sees only their own row.
 
-There are no insert/update/delete policies: an insert through the Supabase REST API fails (SQLState `42501`), an update or delete changes no rows. Every write goes through the API, which connects as the table owner and is not limited by RLS. `idempotency_keys` (`V4_1`), `bot_sessions` (`V5_1`), `devices` (`V5_2`, push tokens) and `daily_summaries` (`V6_1`) have RLS enabled with no policies: staff cannot read or write them through Supabase, only the API does. `flyway_schema_history` is closed manually (see step 4 above). Without that step a staff token can also update or delete the migration history through the REST API.
+There are no insert/update/delete policies: an insert through the Supabase REST API fails (SQLState `42501`), an update or delete changes no rows. Every write goes through the API, which connects as the table owner and is not limited by RLS. `idempotency_keys` (`V4_1`), `bot_sessions` (`V5_1`), `devices` (`V5_2`, push tokens), `daily_summaries` (`V6_1`) and `client_notices` (`V11_1`) have RLS enabled with no policies: staff cannot read or write them through Supabase, only the API does. `flyway_schema_history` is closed manually (see step 4 above). Without that step a staff token can also update or delete the migration history through the REST API.
 
 The comments in `V1_1` ("API is not limited") and `V3` ("staff may write these tables directly") are outdated: the current rule is read-only RLS from `V3_1`. Applied migrations are not edited because of Flyway checksums. `V3_1` also pins `is_staff()` to `search_path = public, pg_temp`.
 
@@ -116,8 +119,8 @@ All three are indexed by `created_at`. The API writes them; on Supabase staff ca
 Domain events are written by `DomainEventRecorder` inside the caller's transaction (propagation `MANDATORY`).
 
 Appointment events (entity type `appointment`, written by `AppointmentService` in the same transaction as the change; payload: ids and ISO-8601 UTC times only, no names or phones):
-- `appointment_created` — `client_id`, `service_id`, `start`, `end`, `source`
-- `appointment_rescheduled` — `client_id`, `service_id`, `previous_start`, `previous_end`, `start`, `end`
+- `appointment_created` — `client_id`, `service_id`, `start`, `end`, `source`, optional `notify_client`
+- `appointment_rescheduled` — `client_id`, `service_id`, `previous_start`, `previous_end`, `start`, `end`, optional `notify_client`
 - `appointment_cancelled`, `appointment_no_show` — `client_id`, `service_id`, `start`, `end`
 
 Client events (entity type `client`, written by `ClientService` in the changing transaction, actor from the token role or `client` on the first incoming WhatsApp message from a new phone):

@@ -10,7 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
- * Sends one message to the client of a conversation; only templates outside the 24-hour window
+ * Sends one message to a client, addressed by conversation or by client id; only templates outside the 24-hour window
  * ({@link OutsideWindowException} before any request or write, also for WhatsApp error 131047);
  * stores the message only after WhatsApp accepted it, idempotent by WhatsApp message id;
  * opens no database transaction and refuses to run inside a database transaction ({@link IllegalStateException}),
@@ -37,13 +37,31 @@ public class OutboundMessages {
         this.clock = Objects.requireNonNull(clock, "clock");
     }
 
+    /** False while sending to WhatsApp is not configured. */
+    public boolean enabled() {
+        return client.configured();
+    }
+
+    /**
+     * Like {@link #send}, for a caller that knows the client. A client without a conversation has never
+     * written, so the window is closed ({@link OutsideWindowException}); no conversation is created.
+     */
+    public Sent sendToClient(UUID clientId, Author author, OutboundMessage message) {
+        Objects.requireNonNull(clientId, "clientId");
+        Objects.requireNonNull(author, "author");
+        Objects.requireNonNull(message, "message");
+        requireNoTransaction();
+
+        UUID conversationId = conversations.findConversation(clientId)
+                .orElseThrow(OutsideWindowException::new);
+        return send(conversationId, author, message);
+    }
+
     public Sent send(UUID conversationId, Author author, OutboundMessage message) {
         Objects.requireNonNull(conversationId, "conversationId");
         Objects.requireNonNull(author, "author");
         Objects.requireNonNull(message, "message");
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new IllegalStateException("send must not be called inside a database transaction");
-        }
+        requireNoTransaction();
 
         Recipient recipient = conversations.recipientOf(conversationId)
                 .orElseThrow(() -> new IllegalArgumentException("unknown conversation"));
@@ -78,6 +96,12 @@ public class OutboundMessages {
                         "WhatsApp message id is already stored for another message"));
 
         return new Sent(messageId, waMessageId);
+    }
+
+    private static void requireNoTransaction() {
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            throw new IllegalStateException("send must not be called inside a database transaction");
+        }
     }
 
     private static @Nullable String bodyOf(OutboundMessage m) {

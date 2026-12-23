@@ -10,6 +10,7 @@ import { Button } from "@/components/Button";
 import { ConfirmSheet } from "@/components/ConfirmSheet";
 import { DayTimePicker } from "@/components/DayTimePicker";
 import { ErrorBanner } from "@/components/ErrorBanner";
+import { NotifyClientCheckbox } from "@/components/NotifyClientCheckbox";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { RescheduleNowCard } from "@/components/RescheduleNowCard";
 import { BACK_LABEL, NOT_FOUND_TEXT, NOT_FOUND_TITLE } from "@/lib/data/appointmentCard";
@@ -71,6 +72,7 @@ export default function RescheduleScreen() {
   const appointment = snapshot ?? card.appointment;
   const [form, dispatch] = useReducer(bookingFormReducer, null, () => initialForm(null));
   const reschedule = useRescheduleAppointment();
+  const [notifyClient, setNotifyClient] = useState(true);
 
   const today = timeZone === undefined ? undefined : localDay(now, timeZone);
   const days = today === undefined ? [] : dayChoices(today, BOOKING_DAYS);
@@ -88,7 +90,7 @@ export default function RescheduleScreen() {
     if (form.start === null || timeZone === undefined) return;
     if (appointment !== undefined) setSnapshot(appointment);
     try {
-      const result = await reschedule.mutateAsync({ id, start: form.start });
+      const result = await reschedule.mutateAsync({ id, start: form.start, notifyClient });
       router.dismissTo({
         pathname: "/appointment/[id]",
         params: { id, day: localDay(new Date(result.start), timeZone) },
@@ -162,6 +164,7 @@ export default function RescheduleScreen() {
                     text={CONFLICT_TEXT}
                   />
                 )}
+                <NotifyClientCheckbox value={notifyClient} onValueChange={setNotifyClient} disabled={flow.state.busy} />
                 {errorText !== null && <ErrorBanner message={errorText} />}
               </>
             )}
@@ -181,7 +184,7 @@ export default function RescheduleScreen() {
         <ConfirmSheet
           visible={flow.state.asking !== null && start !== null}
           title={RESCHEDULE_CONFIRM_TITLE}
-          text={start === null ? "" : rescheduleConfirmText(appointment.start, start, timeZone)}
+          text={start === null ? "" : rescheduleConfirmText(appointment.start, start, timeZone, notifyClient)}
           confirmLabel={RESCHEDULE_CONFIRM_YES}
           confirmVariant="primary"
           confirmDisabled={!online}

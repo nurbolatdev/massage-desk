@@ -25,6 +25,28 @@ export const CHAT_OFFLINE_EMPTY_TEXT = "Переписка появится, к�
 export const CHAT_LOAD_ERROR_TEXT = "Не получилось загрузить переписку. Попробуйте ещё раз.";
 export const CHAT_REFRESH_FAILED_TITLE = "Не получилось обновить переписку";
 
+export const QUICK_REPLIES = ["Здравствуйте! Отвечу лично.", "Перезвоню через 10 минут", "Да, приходите"] as const;
+export const REPLY_FIELD_LABEL = "Сообщение";
+export const REPLY_PLACEHOLDER = "Ваше сообщение";
+export const REPLY_BOT_PLACEHOLDER = "Нажмите «Я», чтобы ответить";
+export const SEND_LABEL = "Отправить";
+export const SENDING_LABEL = "Отправляется";
+export const REPLY_OFFLINE_TEXT = "Ответить можно, когда телефон подключится к интернету.";
+export const REPLY_FAILED_TEXT = "Сообщение не отправлено. Попробуйте ещё раз.";
+export const REPLY_WINDOW_CLOSED_TEXT = "Сообщение не отправлено.";
+export const QUICK_FAILED_TEXT = "Быстрый ответ не отправлен. Попробуйте ещё раз.";
+export const QUICK_WINDOW_CLOSED_TEXT = "Быстрый ответ не отправлен.";
+export const REPLY_UNKNOWN_TEXT =
+  "Неизвестно, дошло ли сообщение. Клиент мог его получить, даже если в переписке его нет. Подождите немного или позвоните.";
+export const REPEAT_TITLE = "Отправить ещё раз?";
+export const REPEAT_YES = "Да, отправить";
+export const REPEAT_NO = "Нет, не отправлять";
+export const REPEAT_TEXT = {
+  unknown: "Неизвестно, дошло ли прошлое сообщение. Клиент может получить его дважды.",
+  same: "Это сообщение вы уже отправили.",
+} as const;
+export const REPLY_MAX_LENGTH = 4096;
+
 export function chatOfflineText(savedAt: string | null): string {
   const saved =
     savedAt === null ? "Показана сохранённая переписка." : `Показана переписка, сохранённая в ${savedAt}.`;
@@ -44,9 +66,12 @@ export interface WindowNotice {
   after: string;
 }
 
-/** Explanation of the closed 24-hour window, or `null` while it is open. */
-export function windowNotice(conversation: Conversation, now: Date): WindowNotice | null {
-  if (!windowClosed(conversation, now)) return null;
+/**
+ * Explanation of the closed 24-hour window, or `null` while it is open.
+ * `refused`: the server has already rejected a reply, whatever the phone's clock says.
+ */
+export function windowNotice(conversation: Conversation, now: Date, refused = false): WindowNotice | null {
+  if (!refused && !windowClosed(conversation, now)) return null;
   const reason =
     conversation.windowClosesAt === null ? "Клиент ещё не писал вам." : "Клиент писал больше суток назад.";
   return {

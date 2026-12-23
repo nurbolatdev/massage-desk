@@ -12,6 +12,70 @@
     "bearerAuth" : [ ]
   } ],
   "paths" : {
+    "/admin/webhook-deliveries" : {
+      "get" : {
+        "operationId" : "listWebhookDeliveries",
+        "parameters" : [ {
+          "description" : "only deliveries with this status",
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "received", "processed", "duplicate", "rejected", "failed" ],
+            "pattern" : "^(received|processed|duplicate|rejected|failed)$"
+          }
+        }, {
+          "description" : "id of the oldest delivery already loaded; older deliveries are returned",
+          "in" : "query",
+          "name" : "before",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "page size, 1..200",
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 50,
+            "maximum" : 200,
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/WebhookDeliveryResponse"
+                  }
+                }
+              }
+            },
+            "description" : "deliveries in the reverse order of arrival"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description" : "invalid query parameter"
+          }
+        },
+        "summary" : "Webhook deliveries, the newest first",
+        "tags" : [ "admin" ]
+      }
+    },
     "/appointments" : {
       "get" : {
         "operationId" : "listAppointments",
@@ -2241,6 +2305,10 @@
             "format" : "uuid",
             "description" : "id of an existing client"
           },
+          "notifyClient" : {
+            "type" : "boolean",
+            "description" : "true tells the client in WhatsApp about this change when possible; missing or null sends nothing"
+          },
           "serviceId" : {
             "type" : "string",
             "format" : "uuid",
@@ -2555,6 +2623,10 @@
       "RescheduleAppointmentRequest" : {
         "type" : "object",
         "properties" : {
+          "notifyClient" : {
+            "type" : "boolean",
+            "description" : "true tells the client in WhatsApp about this change when possible; missing or null sends nothing"
+          },
           "start" : {
             "type" : "string",
             "format" : "date-time",
@@ -2778,6 +2850,45 @@
             "minLength" : 1
           }
         }
+      },
+      "WebhookDeliveryResponse" : {
+        "type" : "object",
+        "properties" : {
+          "detail" : {
+            "type" : [ "string", "null" ],
+            "description" : "type of the first message or status; null for other and unknown, and when the value is not a type code"
+          },
+          "durationMs" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "approximate processing time; null when the delivery was not processed"
+          },
+          "error" : {
+            "type" : [ "string", "null" ],
+            "description" : "error code or exception class name; null when there was no error"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "message", "status", "other", "unknown" ]
+          },
+          "receivedAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "ISO-8601 with the master's UTC offset"
+          },
+          "signatureValid" : {
+            "type" : "boolean"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "received", "processed", "duplicate", "rejected", "failed" ]
+          }
+        },
+        "required" : [ "detail", "durationMs", "error", "id", "kind", "receivedAt", "signatureValid", "status" ]
       },
       "WorkingBlock" : {
         "type" : "object",

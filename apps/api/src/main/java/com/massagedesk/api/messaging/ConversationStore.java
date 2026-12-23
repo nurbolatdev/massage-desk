@@ -34,6 +34,13 @@ class ConversationStore {
                 .single();
     }
 
+    Optional<UUID> findConversation(UUID clientId) {
+        return jdbc.sql("select id from conversations where client_id = :clientId")
+                .param("clientId", clientId)
+                .query(UUID.class)
+                .optional();
+    }
+
     boolean addInbound(UUID conversationId, String waMessageId, @Nullable String body, Instant at) {
         return jdbc.sql("""
                 insert into messages (conversation_id, direction, author, body, wa_message_id, created_at)
