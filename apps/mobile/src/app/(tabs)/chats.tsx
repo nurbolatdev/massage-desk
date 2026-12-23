@@ -142,7 +142,7 @@ export default function ChatsScreen() {
                   </Text>
                 )}
                 <Button
-                  label={SHOW_MORE_LABEL}
+                  label={chats.loadingMore ? LOADING_LABEL : SHOW_MORE_LABEL}
                   variant="outline"
                   disabled={!online || chats.fetching}
                   onPress={() => void chats.loadMore()}

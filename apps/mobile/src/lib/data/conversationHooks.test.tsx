@@ -303,6 +303,28 @@ describe("useConversations", () => {
     expect(listCalls()).toHaveLength(before);
   });
 
+  it("still adds the next page when a live update cancels its request", async () => {
+    serve(twoPages);
+    const result = await renderList();
+    let held = false;
+    serve((offset) => {
+      if (offset === 0 || held) return twoPages(offset);
+      held = true;
+      return new Promise(() => undefined);
+    });
+    await act(async () => {
+      result.current.loadMore();
+    });
+    await waitFor(() => expect(result.current.loadingMore).toBe(true));
+
+    await act(async () => {
+      await queryClient.invalidateQueries({ queryKey: queryKeys.conversations.all });
+    });
+
+    await waitFor(() => expect(result.current.conversations).toHaveLength(60));
+    expect(offsets()).toEqual([0, 50, 0, 50]);
+  });
+
   it("has no data until the settings are loaded", async () => {
     mockGet.mockImplementation(async (path) =>
       path === "/settings" ? new Promise(() => undefined) : ok(chats(0, 1)),

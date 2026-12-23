@@ -254,6 +254,18 @@ describe("chats screen", () => {
     expect(screen.getByRole("button", { name: "Показать ещё" })).toBeDisabled();
   });
 
+  it("says that the next page is loading", async () => {
+    answer((offset) => (offset === 0 ? ok(fullPage(false)) : new Promise(() => undefined)));
+    const user = userEvent.setup();
+    await renderScreen();
+    await screen.findByText("Клиент 0");
+
+    await user.press(screen.getByRole("button", { name: "Показать ещё" }));
+
+    expect(await screen.findByRole("button", { name: "Загрузка" })).toBeDisabled();
+    expect(moreButton()).toBeNull();
+  });
+
   it("cannot load more offline", async () => {
     list(fullPage(false));
     await renderScreen();
