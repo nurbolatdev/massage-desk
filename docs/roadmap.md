@@ -958,6 +958,7 @@ Owner step, no code.
     1. `feat(admin): conversation messages data`
     1. `feat(admin): conversation panel with message history`
     1. `docs: reading a conversation in the admin`
+    1. `fix(admin): keep the reading place when older messages load`
 - **Then:** `feature/admin-conversation-open` — `feat(admin): open a conversation from the list`
   - Pressing a row shows the conversation next to the list.
 - **Then:** `feature/admin-conversation-mode` — `feat(admin): choose who answers a conversation`

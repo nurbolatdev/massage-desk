@@ -211,6 +211,11 @@
   border-width: var(--spacing-2);
 }
 
+/* Keeps the browser from holding the scroll position by this element when content is added. */
+@utility no-scroll-anchor {
+  overflow-anchor: none;
+}
+
 @layer base {
   html {
     font-family: var(--font-sans);

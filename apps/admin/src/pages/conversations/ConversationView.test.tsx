@@ -178,6 +178,8 @@ describe("ConversationView", () => {
     renderView(conversation("a"));
     await screen.findByText("Текст new0");
 
+    // Without this the browser keeps the button in place and the text being read jumps.
+    expect(earlier().classList).toContain("no-scroll-anchor");
     earlier().focus();
     fireEvent.click(earlier());
     expect(await screen.findByText("Текст old")).not.toBeNull();

@@ -168,7 +168,7 @@ function History({
                 size="small"
                 ref={moreRef}
                 aria-disabled={query.isFetchingNextPage || !online}
-                className="self-center aria-disabled:border-disabled-bg aria-disabled:bg-disabled-bg aria-disabled:text-neutral-fg"
+                className="no-scroll-anchor self-center aria-disabled:border-disabled-bg aria-disabled:bg-disabled-bg aria-disabled:text-neutral-fg"
                 onClick={() => void loadEarlier()}
               >
                 {MESSAGES_EARLIER}
