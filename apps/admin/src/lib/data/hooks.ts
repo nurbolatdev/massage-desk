@@ -295,7 +295,9 @@ export function useConversations(filter: ConversationFilter) {
     queryFn: ({ pageParam }) => fetchConversations(api, filter, pageParam),
     initialPageParam: 0,
     getNextPageParam: nextConversationsOffset,
-    refetchInterval: CONVERSATIONS_REFRESH_MS,
+    // Polling a query without data would swap the error card for the skeleton.
+    refetchInterval: (query) =>
+      query.state.data === undefined ? false : CONVERSATIONS_REFRESH_MS,
   });
 }
 

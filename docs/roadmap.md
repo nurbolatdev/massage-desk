@@ -960,6 +960,8 @@ Owner step, no code.
   1. `docs: admin conversations and the split of the section`
 - **Then:** `feature/admin-conversations-page` — `feat(admin): conversations page`
   - The list with the filters, loading more and all page states in the Conversations section.
+  - **Commits:**
+    1. `feat(admin): conversations with filters`
 - **Then:** `feature/admin-conversation` — `feat(admin): conversation with message history`
   - Reading a conversation and choosing who answers.
 - **Then:** `feature/admin-conversation-reply` — `feat(admin): reply to a client`
