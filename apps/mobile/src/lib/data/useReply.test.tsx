@@ -8,6 +8,7 @@ import { useConversation } from "./conversationHooks";
 import type { Conversation } from "./conversations";
 import type { Message } from "./messages";
 import { queryKeys } from "./queryKeys";
+import { REPLY_HISTORY_FRESH_MS } from "./reply";
 import { useReply } from "./replyHooks";
 
 type Call = (path: string, init?: unknown) => Promise<unknown>;
@@ -337,6 +338,108 @@ describe("useReply against repeats", () => {
   });
 });
 
+describe("useReply with an earlier unconfirmed reply", () => {
+  const OTHER = "Да, приходите";
+
+  it.each<[string, () => void]>([
+    ["sent", () => accept()],
+    ["failed", () => mockPost.mockResolvedValue(failure(400))],
+  ])("asks again after a quick reply is %s", async (outcome, answer) => {
+    mockPost.mockResolvedValue(failure(502));
+    const { result } = await renderLoaded();
+    await type(result, TEXT);
+    await send(result);
+    answer();
+    await send(result, OTHER, true);
+    await run(() => result.current.reply.confirmRepeat());
+    await settled();
+    await expectOutcome(result, outcome);
+
+    await send(result);
+
+    await waitFor(() => expect(result.current.reply.repeat).toBe("unknown"));
+    expect(mockPost).toHaveBeenCalledTimes(2);
+    await run(() => result.current.reply.confirmRepeat());
+    await settled();
+    expect(mockPost).toHaveBeenCalledTimes(3);
+  });
+
+  it("does not ask once the history has it", async () => {
+    mockPost.mockResolvedValue(failure(502));
+    const { result } = await renderLoaded();
+    await send(result);
+    accept();
+    await send(result, OTHER, true);
+    await run(() => result.current.reply.confirmRepeat());
+    await settled();
+    serverHistory = [message("message-4", "client", "Ок"), message("message-3", "master", TEXT), ...serverHistory];
+    await refetch(result);
+
+    await send(result);
+
+    expect(result.current.reply.repeat).toBeNull();
+    expect(mockPost).toHaveBeenCalledTimes(3);
+  });
+
+  it("keeps asking after a retry is refused until a confirmed one is sent", async () => {
+    mockPost.mockResolvedValue(failure(502));
+    const { result } = await renderLoaded();
+    await send(result);
+    mockPost.mockResolvedValue(failure(400));
+    await send(result);
+    await run(() => result.current.reply.confirmRepeat());
+    await settled();
+    await expectOutcome(result, "failed");
+    accept();
+    await send(result, OTHER, true);
+    await expectOutcome(result, "sent");
+
+    await send(result);
+
+    await waitFor(() => expect(result.current.reply.repeat).toBe("unknown"));
+    expect(mockPost).toHaveBeenCalledTimes(3);
+    await run(() => result.current.reply.confirmRepeat());
+    await settled();
+    expect(mockPost).toHaveBeenCalledTimes(4);
+    serverHistory = [message("message-9", "client", "Ок"), ...serverHistory];
+    await refetch(result);
+
+    await send(result);
+
+    expect(result.current.reply.repeat).toBeNull();
+    expect(mockPost).toHaveBeenCalledTimes(5);
+  });
+
+  it("trusts a match after a few minutes of typing", async () => {
+    mockPost.mockResolvedValue(failure(502));
+    const { result } = await renderLoaded();
+    await type(result, TEXT);
+    const later = Date.now() + 2 * 60_000;
+    const clock = jest.spyOn(Date, "now").mockReturnValue(later);
+    await send(result);
+    clock.mockRestore();
+    serverHistory = [saved, greeting];
+    await refetch(result);
+
+    await expectOutcome(result, "sent");
+    expect(result.current.reply.fieldText).toBe("");
+  });
+
+  it("does not trust a match when the history was old at the press", async () => {
+    mockPost.mockResolvedValue(failure(502));
+    const { result } = await renderLoaded();
+    const later = Date.now() + REPLY_HISTORY_FRESH_MS + 60_000;
+    const clock = jest.spyOn(Date, "now").mockReturnValue(later);
+    await send(result);
+    clock.mockRestore();
+    serverHistory = [saved, greeting];
+    await refetch(result);
+
+    await waitFor(() => expect(result.current.screen.messages).toHaveLength(2));
+    expect(result.current.reply.outcome).toBe("unknown");
+  });
+});
+
 describe("useReply after a refusal", () => {
   it("lets a rejected reply be sent again without a question", async () => {
     mockPost.mockResolvedValue(failure(400, "VALIDATION_FAILED"));
@@ -405,6 +508,28 @@ describe("useReply with a quick reply", () => {
     await send(result, QUICK, true);
 
     expect(result.current.reply.fieldText).toBe(TEXT);
+  });
+
+  it("drops the text of an unknown reply once the history has it", async () => {
+    mockPost.mockResolvedValue(failure(502));
+    const { result } = await renderLoaded();
+    await type(result, TEXT);
+    await send(result);
+    accept();
+    await send(result, QUICK, true);
+    await run(() => result.current.reply.confirmRepeat());
+    await settled();
+    await expectOutcome(result, "sent");
+    expect(result.current.reply.fieldText).toBe(TEXT);
+
+    // The server numbers a message before sending it, so the unknown one is below.
+    const [quickReply, ...older] = serverHistory;
+    serverHistory = [quickReply as Message, message("message-9", "master", TEXT), ...older];
+    await refetch(result);
+
+    await waitFor(() => expect(result.current.reply.fieldText).toBe(""));
+    await send(result, result.current.reply.fieldText);
+    expect(mockPost).toHaveBeenCalledTimes(2);
   });
 });
 

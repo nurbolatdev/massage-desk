@@ -939,6 +939,9 @@ Owner step, no code.
     1. `feat(mobile): reply outcome and repeat rules`
     1. `feat(mobile): reply hook without accidental repeats`
     1. `docs: split of the reply`
+    1. `fix(mobile): ask before resending an unconfirmed reply`
+    1. `fix(mobile): keep asking while a reply is unconfirmed`
+    1. `fix(mobile): keep the unconfirmed reply text in step with the history`
 - **Then:** `feature/mobile-chat-composer` — `feat(mobile): reply as the master`
   - The reply field and quick replies.
   - **Commits:**
