@@ -2,6 +2,7 @@ package com.massagedesk.api.messaging;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Types;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -34,7 +35,7 @@ class ConversationDirectory {
     }
 
     private static final String SELECT = """
-            select v.id, v.client_id, c.name, c.phone, v.human_mode, v.last_inbound_at,
+            select v.id, v.client_id, c.name, c.phone, v.human_mode, v.last_inbound_at, v.last_message_at,
                    m.author, m.preview, m.created_at as message_at,
                    v.needs_attention
                        or ((v.human_mode or not cast(:botEnabled as boolean))
@@ -56,11 +57,18 @@ class ConversationDirectory {
         this.jdbc = jdbc;
     }
 
-    List<Row> page(boolean botEnabled, int limit, int offset) {
-        return jdbc.sql(SELECT + """
-                order by waiting desc, v.last_message_at desc nulls last, v.id
+    /** A null filter is not applied; given both, a conversation has to match both. */
+    List<Row> page(boolean botEnabled, @Nullable Boolean waiting, @Nullable Boolean humanMode, int limit,
+            int offset) {
+        return jdbc.sql("select * from (" + SELECT + """
+                ) x
+                where (cast(:waiting as boolean) is null or x.waiting = cast(:waiting as boolean))
+                  and (cast(:humanMode as boolean) is null or x.human_mode = cast(:humanMode as boolean))
+                order by x.waiting desc, x.last_message_at desc nulls last, x.id
                 limit :limit offset :offset""")
                 .param("botEnabled", botEnabled)
+                .param("waiting", waiting, Types.BOOLEAN)
+                .param("humanMode", humanMode, Types.BOOLEAN)
                 .param("limit", limit)
                 .param("offset", offset)
                 .query((rs, rowNum) -> row(rs))
