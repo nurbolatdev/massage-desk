@@ -9,6 +9,7 @@ import { ErrorBanner } from "@/components/ErrorBanner";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { RefreshFailedBanner } from "@/components/RefreshFailedBanner";
 import { SegmentedControl } from "@/components/SegmentedControl";
+import { ShowMore } from "@/components/ShowMore";
 import { Surface } from "@/components/Surface";
 import { LOADING_LABEL } from "@/lib/data/appointmentCard";
 import { useConversations } from "@/lib/data/conversationHooks";
@@ -135,19 +136,13 @@ export default function ChatsScreen() {
             {empty && filter === "all" && <ChatsEmpty title={CHATS_EMPTY_TITLE} text={CHATS_EMPTY_TEXT} />}
             {empty && filter === "help" && <ChatsEmpty title={NO_WAITING_TITLE} text={NO_WAITING_TEXT} />}
             {showMore && (
-              <View style={styles.more}>
-                {chats.moreFailed && (
-                  <Text accessibilityLiveRegion="polite" style={styles.moreFailed}>
-                    {MORE_FAILED_TEXT}
-                  </Text>
-                )}
-                <Button
-                  label={chats.loadingMore ? LOADING_LABEL : SHOW_MORE_LABEL}
-                  variant="outline"
-                  disabled={!online || chats.fetching}
-                  onPress={() => void chats.loadMore()}
-                />
-              </View>
+              <ShowMore
+                label={SHOW_MORE_LABEL}
+                failedText={chats.moreFailed ? MORE_FAILED_TEXT : null}
+                loading={chats.loadingMore}
+                disabled={!online || chats.fetching}
+                onPress={() => void chats.loadMore()}
+              />
             )}
           </>
         )}
@@ -168,6 +163,4 @@ const styles = StyleSheet.create({
   waitingHeading: { marginTop: space[4], color: colors.accentStrong },
   restHeading: { marginTop: space[10], color: colors.ink },
   card: { borderRadius: radii[18], overflow: "hidden" },
-  more: { gap: space[8] },
-  moreFailed: { ...typography.secondary, color: colors.dangerStrong, textAlign: "center" },
 });
