@@ -90,6 +90,17 @@ describe("replyNotice", () => {
   ])("words %s", (outcome, expected) => {
     expect(replyNotice(outcome)).toBe(expected);
   });
+
+  it.each<[ReplyOutcome, string | null]>([
+    ["none", null],
+    ["sending", null],
+    ["sent", null],
+    ["failed", REPLY_WINDOW_CLOSED_TEXT],
+    ["windowClosed", REPLY_WINDOW_CLOSED_TEXT],
+    ["unknown", REPLY_UNKNOWN_TEXT],
+  ])("words %s when the window is closed", (outcome, expected) => {
+    expect(replyNotice(outcome, true)).toBe(expected);
+  });
 });
 
 describe("repeatRisk", () => {

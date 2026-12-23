@@ -47,8 +47,9 @@ export function replyOutcome(last: ReplyState | undefined, messages: readonly Me
   return variables !== undefined && arrived(variables, messages ?? []) ? "sent" : "unknown";
 }
 
-export function replyNotice(outcome: ReplyOutcome): string | null {
-  if (outcome === "failed") return REPLY_FAILED_TEXT;
+/** `closed`: the 24-hour window is shut, so the reply cannot be tried again. */
+export function replyNotice(outcome: ReplyOutcome, closed = false): string | null {
+  if (outcome === "failed") return closed ? REPLY_WINDOW_CLOSED_TEXT : REPLY_FAILED_TEXT;
   if (outcome === "windowClosed") return REPLY_WINDOW_CLOSED_TEXT;
   return outcome === "unknown" ? REPLY_UNKNOWN_TEXT : null;
 }

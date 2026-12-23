@@ -7,9 +7,11 @@ import { Button } from "@/components/Button";
 import { ChatHeader } from "@/components/ChatHeader";
 import { ChatMessages } from "@/components/ChatMessages";
 import { AnswersNotice, WindowClosedNotice } from "@/components/ChatNotices";
+import { ConfirmSheet } from "@/components/ConfirmSheet";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { RefreshFailedBanner } from "@/components/RefreshFailedBanner";
+import { ReplyPanel } from "@/components/ReplyPanel";
 import { ShowMore } from "@/components/ShowMore";
 import { BACK_LABEL, LOADING_LABEL } from "@/lib/data/appointmentCard";
 import { useChangeHumanMode, useConversation } from "@/lib/data/conversationHooks";
@@ -21,6 +23,11 @@ import {
   CHAT_REFRESH_FAILED_TITLE,
   MODE_FAILED_TEXT,
   OLDER_FAILED_TEXT,
+  REPEAT_NO,
+  REPEAT_TEXT,
+  REPEAT_TITLE,
+  REPEAT_YES,
+  REPLY_OFFLINE_TEXT,
   SHOW_OLDER_LABEL,
   answersNotice,
   chatHeader,
@@ -29,6 +36,8 @@ import {
   messageRows,
   windowNotice,
 } from "@/lib/data/conversationView";
+import { replyNotice } from "@/lib/data/reply";
+import { useReply } from "@/lib/data/replyHooks";
 import { RETRY_LABEL } from "@/lib/data/todayState";
 import { formatTime } from "@/lib/format";
 import { useOnline } from "@/lib/query/online";
@@ -64,6 +73,7 @@ export default function ChatScreen() {
 
   // A chat that is gone can still be in the cached list; nothing of it is shown.
   const conversation = notFound ? undefined : chat.conversation;
+  const reply = useReply(id, conversation, messages);
   const header =
     conversation === undefined
       ? { title: CHAT_FALLBACK_TITLE, subtitle: null }
@@ -71,8 +81,10 @@ export default function ChatScreen() {
   const humanMode = change.isPending ? change.variables : (conversation?.humanMode ?? false);
   const modeFailed = conversation !== undefined && change.isError && conversation.humanMode !== change.variables;
   const answers = conversation === undefined ? null : answersNotice(humanMode, chat.botEnabled);
-  const closedNotice =
-    conversation !== undefined && state.view === "list" ? windowNotice(conversation, now) : null;
+  const hasPanel = conversation !== undefined && state.view === "list";
+  // A reply on its way keeps the panel: it shows that the sending is not over.
+  const closedNotice = hasPanel && !reply.sending ? windowNotice(conversation, now, reply.windowRefused) : null;
+  const closedOutcomeText = replyNotice(reply.outcome, true);
 
   const goBack = () => {
     if (router.canGoBack()) router.back();
@@ -145,11 +157,15 @@ export default function ChatScreen() {
         answers={
           conversation === undefined
             ? null
-            : { humanMode, disabled: !online || change.isPending, onChange: (next) => change.mutate(next) }
+            : {
+                humanMode,
+                disabled: !online || change.isPending || reply.sending,
+                onChange: (next) => change.mutate(next),
+              }
         }
         onBack={goBack}
       />
-      <SafeAreaView style={[styles.inner, closedNotice !== null && styles.innerPanel]} edges={["bottom"]}>
+      <SafeAreaView style={[styles.inner, hasPanel && styles.innerPanel]} edges={["bottom"]}>
         <View style={styles.body}>
           {(modeFailed || answers !== null) && (
             <View style={styles.top}>
@@ -159,12 +175,40 @@ export default function ChatScreen() {
           )}
           {body()}
         </View>
-        {closedNotice !== null && (
-          <View style={styles.panel}>
-            <WindowClosedNotice notice={closedNotice} />
-          </View>
-        )}
+        {hasPanel &&
+          (closedNotice !== null ? (
+            <View style={styles.panel}>
+              {closedOutcomeText !== null && <ErrorBanner message={closedOutcomeText} />}
+              <WindowClosedNotice notice={closedNotice} />
+            </View>
+          ) : (
+            <ReplyPanel
+              text={reply.fieldText}
+              onChangeText={reply.setDraft}
+              notice={replyNotice(reply.outcome)}
+              online={online}
+              botAnswers={!humanMode && chat.botEnabled !== false}
+              sending={reply.sending}
+              disabled={change.isPending}
+              onSend={() => reply.send(reply.fieldText, false)}
+              onQuickReply={(text) => reply.send(text, true)}
+            />
+          ))}
       </SafeAreaView>
+      {/* Mounted only with a question: its text would vanish while the sheet closes. */}
+      {reply.repeat !== null && (
+        <ConfirmSheet
+          visible
+          title={REPEAT_TITLE}
+          text={REPEAT_TEXT[reply.repeat]}
+          confirmLabel={REPEAT_YES}
+          cancelLabel={REPEAT_NO}
+          confirmDisabled={!online || change.isPending}
+          error={online ? undefined : REPLY_OFFLINE_TEXT}
+          onConfirm={reply.confirmRepeat}
+          onCancel={reply.cancelRepeat}
+        />
+      )}
     </SafeAreaView>
   );
 }
@@ -183,6 +227,7 @@ const styles = StyleSheet.create({
     paddingTop: space[14],
     paddingHorizontal: space[14],
     paddingBottom: space[20],
+    gap: space[12],
   },
   errorBox: { gap: space[12] },
   skeleton: { gap: space[10] },
