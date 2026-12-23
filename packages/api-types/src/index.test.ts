@@ -302,6 +302,30 @@ describe("generated /settings types", () => {
   });
 });
 
+describe("generated /conversations types", () => {
+  type ListOk = paths["/conversations"]["get"]["responses"][200]["content"]["application/json"];
+  type SummaryOk = paths["/conversations/summary"]["get"]["responses"][200]["content"]["application/json"];
+  type Item = ListOk[number];
+
+  it("types a conversation", () => {
+    expectTypeOf<Item["clientName"]>().toEqualTypeOf<string | null>();
+    expectTypeOf<Item["windowClosesAt"]>().toEqualTypeOf<string | null>();
+    expectTypeOf<Item["waiting"]>().toEqualTypeOf<boolean>();
+    expect(true).toBe(true);
+  });
+
+  it("types the optional last message", () => {
+    expectTypeOf<Item["lastMessage"]>().toEqualTypeOf<components["schemas"]["LastMessage"] | undefined>();
+    expectTypeOf<NonNullable<Item["lastMessage"]>["author"]>().toEqualTypeOf<"client" | "bot" | "master">();
+    expect(true).toBe(true);
+  });
+
+  it("types the waiting count", () => {
+    expectTypeOf<SummaryOk["waiting"]>().toEqualTypeOf<number>();
+    expect(true).toBe(true);
+  });
+});
+
 describe("error types", () => {
   type Problem<Op extends { responses: object }, S extends number> = Op["responses"] extends Record<
     S,

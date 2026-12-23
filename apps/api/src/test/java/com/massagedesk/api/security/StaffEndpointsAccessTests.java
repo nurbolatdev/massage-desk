@@ -25,8 +25,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The role rule lives in {@code SecurityConfig}: everything outside {@code /admin/**} is open to MASTER and ADMIN only
- * ({@code anyRequest()}). This test keeps every clients, services, working hours, time off, settings, devices and statistics operation from
- * leaking to anonymous callers or to tokens without a staff role, and pins the status a staff caller gets for an empty
+ * ({@code anyRequest()}). This test keeps every clients, services, working hours, time off, settings, devices, statistics and conversations
+ * operation from leaking to anonymous callers or to tokens without a staff role, and pins the status a staff caller gets for an empty
  * body so a wrong rule cannot hide behind "not 401 and not 403".
  */
 @SpringBootTest
@@ -65,7 +65,9 @@ class StaffEndpointsAccessTests {
                         new Operation(HttpMethod.POST, "/devices", true, 400),
                         new Operation(HttpMethod.DELETE, "/devices/" + id, false, 204),
                         new Operation(HttpMethod.GET, "/stats/overview", false, 200),
-                        new Operation(HttpMethod.GET, "/stats/activity", false, 200))
+                        new Operation(HttpMethod.GET, "/stats/activity", false, 200),
+                        new Operation(HttpMethod.GET, "/conversations", false, 200),
+                        new Operation(HttpMethod.GET, "/conversations/summary", false, 200))
                 .map(op -> Arguments.of(Named.of(op.toString(), op)));
     }
 

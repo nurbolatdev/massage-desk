@@ -177,6 +177,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List conversations, the waiting ones first */
+        get: operations["listConversations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/conversations/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Number of conversations waiting for the master */
+        get: operations["getConversationsSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/devices": {
         parameters: {
             query?: never;
@@ -605,6 +639,33 @@ export interface components {
              */
             wrote: number;
         };
+        ConversationResponse: {
+            /** Format: uuid */
+            clientId: string;
+            /** @description null when the client has no name */
+            clientName: string | null;
+            clientPhone: string;
+            /** @description true when the master answers and the bot stays silent */
+            humanMode: boolean;
+            /** Format: uuid */
+            id: string;
+            /** @description absent when the conversation has no messages */
+            lastMessage?: components["schemas"]["LastMessage"];
+            /** @description the client waits for the master's reply */
+            waiting: boolean;
+            /**
+             * Format: date-time
+             * @description free-text replies are possible before this moment; null when the client has not written
+             */
+            windowClosesAt: string | null;
+        };
+        ConversationsSummaryResponse: {
+            /**
+             * Format: int64
+             * @description conversations where the client waits for the master's reply
+             */
+            waiting: number;
+        };
         CreateAppointmentRequest: {
             /**
              * Format: uuid
@@ -685,6 +746,17 @@ export interface components {
              * @description the same for the previous period
              */
             previousMedianSeconds: number | null;
+        };
+        LastMessage: {
+            /**
+             * Format: date-time
+             * @description ISO-8601 with the master's UTC offset
+             */
+            at: string;
+            /** @enum {string} */
+            author: "client" | "bot" | "master";
+            /** @description first 200 characters; null for media and templates */
+            preview: string | null;
         };
         OverviewStatsResponse: {
             current: components["schemas"]["PeriodTotalsResponse"];
@@ -1467,6 +1539,60 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    listConversations: {
+        parameters: {
+            query?: {
+                /** @description page size, 1..200 */
+                limit?: number;
+                /** @description rows to skip */
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description conversations: waiting for the master first, then by the newest message */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationResponse"][];
+                };
+            };
+            /** @description invalid query parameter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    getConversationsSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description conversation counters */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationsSummaryResponse"];
                 };
             };
         };

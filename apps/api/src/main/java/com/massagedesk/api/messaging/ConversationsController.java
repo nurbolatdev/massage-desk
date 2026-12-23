@@ -1,0 +1,53 @@
+package com.massagedesk.api.messaging;
+
+import com.massagedesk.api.errors.ApiProblem;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import java.util.List;
+import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+/** Conversations with clients for the master's app. Rules live in the service. */
+@Tag(name = "messaging")
+@RestController
+@RequestMapping("/conversations")
+class ConversationsController {
+
+    private final ConversationService conversations;
+
+    ConversationsController(ConversationService conversations) {
+        this.conversations = conversations;
+    }
+
+    @Operation(summary = "List conversations, the waiting ones first")
+    @ApiResponse(responseCode = "200",
+            description = "conversations: waiting for the master first, then by the newest message")
+    @ApiResponse(responseCode = "400", description = "invalid query parameter",
+            content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                    schema = @Schema(implementation = ApiProblem.class)))
+    @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
+    List<ConversationResponse> listConversations(
+            @Parameter(description = "page size, 1..200") @RequestParam(defaultValue = "50") @Min(1) @Max(200) int limit,
+            @Parameter(description = "rows to skip") @RequestParam(defaultValue = "0") @Min(0) int offset) {
+        return conversations.list(limit, offset)
+                .stream()
+                .map(ConversationResponse::from)
+                .toList();
+    }
+
+    @Operation(summary = "Number of conversations waiting for the master")
+    @ApiResponse(responseCode = "200", description = "conversation counters")
+    @GetMapping(value = "/summary", produces = MediaType.APPLICATION_JSON_VALUE)
+    ConversationsSummaryResponse getConversationsSummary() {
+        return new ConversationsSummaryResponse(conversations.waitingCount());
+    }
+}

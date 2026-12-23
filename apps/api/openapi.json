@@ -758,6 +758,81 @@
         "tags" : [ "clients" ]
       }
     },
+    "/conversations" : {
+      "get" : {
+        "operationId" : "listConversations",
+        "parameters" : [ {
+          "description" : "page size, 1..200",
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 50,
+            "maximum" : 200,
+            "minimum" : 1
+          }
+        }, {
+          "description" : "rows to skip",
+          "in" : "query",
+          "name" : "offset",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0,
+            "minimum" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ConversationResponse"
+                  }
+                }
+              }
+            },
+            "description" : "conversations: waiting for the master first, then by the newest message"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description" : "invalid query parameter"
+          }
+        },
+        "summary" : "List conversations, the waiting ones first",
+        "tags" : [ "messaging" ]
+      }
+    },
+    "/conversations/summary" : {
+      "get" : {
+        "operationId" : "getConversationsSummary",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConversationsSummaryResponse"
+                }
+              }
+            },
+            "description" : "conversation counters"
+          }
+        },
+        "summary" : "Number of conversations waiting for the master",
+        "tags" : [ "messaging" ]
+      }
+    },
     "/devices" : {
       "post" : {
         "operationId" : "registerDevice",
@@ -1841,6 +1916,55 @@
         },
         "required" : [ "booked", "came", "conversionPercent", "handedToMaster", "offeredTime", "wrote" ]
       },
+      "ConversationResponse" : {
+        "type" : "object",
+        "properties" : {
+          "clientId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "clientName" : {
+            "type" : [ "string", "null" ],
+            "description" : "null when the client has no name"
+          },
+          "clientPhone" : {
+            "type" : "string"
+          },
+          "humanMode" : {
+            "type" : "boolean",
+            "description" : "true when the master answers and the bot stays silent"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "lastMessage" : {
+            "$ref" : "#/components/schemas/LastMessage",
+            "description" : "absent when the conversation has no messages"
+          },
+          "waiting" : {
+            "type" : "boolean",
+            "description" : "the client waits for the master's reply"
+          },
+          "windowClosesAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time",
+            "description" : "free-text replies are possible before this moment; null when the client has not written"
+          }
+        },
+        "required" : [ "clientId", "clientName", "clientPhone", "humanMode", "id", "waiting", "windowClosesAt" ]
+      },
+      "ConversationsSummaryResponse" : {
+        "type" : "object",
+        "properties" : {
+          "waiting" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "conversations where the client waits for the master's reply"
+          }
+        },
+        "required" : [ "waiting" ]
+      },
       "CreateAppointmentRequest" : {
         "type" : "object",
         "properties" : {
@@ -1986,6 +2110,25 @@
           }
         },
         "required" : [ "medianSeconds", "previousMedianSeconds" ]
+      },
+      "LastMessage" : {
+        "type" : "object",
+        "properties" : {
+          "at" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "ISO-8601 with the master's UTC offset"
+          },
+          "author" : {
+            "type" : "string",
+            "enum" : [ "client", "bot", "master" ]
+          },
+          "preview" : {
+            "type" : [ "string", "null" ],
+            "description" : "first 200 characters; null for media and templates"
+          }
+        },
+        "required" : [ "at", "author", "preview" ]
       },
       "OverviewStatsResponse" : {
         "type" : "object",
