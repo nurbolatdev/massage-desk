@@ -1,4 +1,5 @@
 import type { SegmentFilter } from "./clients";
+import type { ConversationFilter } from "./conversations";
 import type { StatsPeriod } from "./stats";
 
 export const queryKeys = {
@@ -28,6 +29,11 @@ export const queryKeys = {
     one: (id: string) => ["clients", "one", id] as const,
     stats: (id: string) => ["clients", "stats", id] as const,
     history: (id: string) => ["clients", "history", id] as const,
+  },
+  conversations: {
+    all: ["conversations"] as const,
+    list: (filter: ConversationFilter) => ["conversations", "list", filter] as const,
+    summary: ["conversations", "summary"] as const,
   },
   stats: {
     all: ["stats"] as const,
