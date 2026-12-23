@@ -949,6 +949,8 @@ Owner step, no code.
     1. `feat(mobile): reply from the conversation screen`
     1. `feat(mobile): keep the reply field above the keyboard`
     1. `docs: reply as the master`
+    1. `fix(mobile): keep the unconfirmed reply warning after a quick reply`
+    1. `docs: repeat and quick reply rules`
 - **Then:** `feature/mobile-chat-templates` — `feat(mobile): whatsapp templates`
   - Choosing and sending a template; depends on templates approved by Meta.
 
