@@ -1,0 +1,222 @@
+// @vitest-environment jsdom
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { createApi, unwrap } from "@/lib/api/client";
+import { SHOW_MORE } from "@/lib/data/clients";
+import {
+  CONVERSATIONS_EMPTY,
+  CONVERSATIONS_LOAD_FAILED,
+  CONVERSATIONS_MORE_FAILED,
+  CONVERSATIONS_OFFLINE_TITLE,
+  CONVERSATIONS_REFRESH_FAILED,
+  type Conversation,
+} from "@/lib/data/conversations";
+import { queryKeys } from "@/lib/data/queryKeys";
+
+import { ConversationsPage } from "./ConversationsPage";
+
+const listReply = vi.hoisted(() => vi.fn<(r: Request) => Promise<Response>>());
+const summaryReply = vi.hoisted(() => vi.fn<() => Promise<Response>>());
+
+vi.mock("@/lib/api", () => ({
+  api: createApi({
+    baseUrl: "https://api.test",
+    getAccessToken: async () => "tok",
+    onUnauthorized: () => {},
+    fetch: (r) => {
+      const path = new URL(r.url).pathname;
+      if (path === "/conversations/summary") return summaryReply();
+      if (path === "/settings") {
+        return Promise.resolve(Response.json({ timeZone: "Asia/Almaty" }));
+      }
+      return listReply(r);
+    },
+  }),
+  unwrap,
+}));
+
+function conversation(id: string, name = `Клиент ${id}`): Conversation {
+  return {
+    id,
+    clientId: `client-${id}`,
+    clientName: name,
+    clientPhone: "+77010000000",
+    humanMode: false,
+    waiting: false,
+    windowClosesAt: null,
+    lastMessage: { at: "2026-01-10T09:12:00+05:00", preview: "Здравствуйте", author: "client" },
+  };
+}
+
+function fullPage(): Conversation[] {
+  return Array.from({ length: 50 }, (_, i) => conversation(`c${i}`));
+}
+
+const failure = () => Response.json({ title: "error" }, { status: 500 });
+
+function renderPage() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <ConversationsPage />
+    </QueryClientProvider>,
+  );
+  return client;
+}
+
+function requested(): URLSearchParams[] {
+  return listReply.mock.calls.map(([r]) => new URL(r.url).searchParams);
+}
+
+const chip = (name: string | RegExp) => screen.getByRole("button", { name });
+const more = () => screen.getByRole("button", { name: SHOW_MORE });
+const card = () => screen.getByRole("region", { name: "Диалоги" });
+
+function goOffline() {
+  vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  onlineManager.setOnline(false);
+  window.dispatchEvent(new Event("offline"));
+}
+
+beforeEach(() => {
+  listReply.mockReset();
+  listReply.mockImplementation(async () => Response.json([conversation("a")]));
+  summaryReply.mockReset();
+  summaryReply.mockImplementation(async () => Response.json({ waiting: 2 }));
+});
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  onlineManager.setOnline(true);
+});
+
+describe("ConversationsPage", () => {
+  it("shows a skeleton, then the list and the waiting count", async () => {
+    renderPage();
+    expect(document.querySelector('[aria-busy="true"]')).not.toBeNull();
+    expect(screen.getByRole("heading", { level: 1, name: "Диалоги" })).not.toBeNull();
+    expect(await screen.findByText("Клиент a")).not.toBeNull();
+    expect(await screen.findByRole("button", { name: "Нужна помощь · 2" })).not.toBeNull();
+  });
+
+  it("keeps the list when the count fails", async () => {
+    summaryReply.mockImplementation(async () => failure());
+    renderPage();
+    expect(await screen.findByText("Клиент a")).not.toBeNull();
+    expect(chip("Нужна помощь")).not.toBeNull();
+  });
+
+  it("asks the server to filter and never shows rows of the previous filter", async () => {
+    renderPage();
+    await screen.findByText("Клиент a");
+
+    listReply.mockImplementation(() => new Promise<Response>(() => {}));
+    fireEvent.click(chip(/Нужна помощь/));
+    expect(screen.queryByText("Клиент a")).toBeNull();
+    await waitFor(() => expect(requested().at(-1)?.get("waiting")).toBe("true"));
+
+    fireEvent.click(chip("Передано"));
+    await waitFor(() => expect(requested().at(-1)?.get("humanMode")).toBe("true"));
+
+    fireEvent.click(chip("Все"));
+    expect(screen.getByText("Клиент a")).not.toBeNull();
+  });
+
+  it("has its own empty text for each filter", async () => {
+    listReply.mockImplementation(async () => Response.json([]));
+    renderPage();
+    expect(await screen.findByText(CONVERSATIONS_EMPTY.all.title)).not.toBeNull();
+    fireEvent.click(chip(/Нужна помощь/));
+    expect(await screen.findByText(CONVERSATIONS_EMPTY.waiting.text)).not.toBeNull();
+    fireEvent.click(chip("Передано"));
+    expect(await screen.findByText(CONVERSATIONS_EMPTY.handedOver.title)).not.toBeNull();
+  });
+
+  it("shows the load error and retries", async () => {
+    listReply.mockResolvedValueOnce(failure());
+    renderPage();
+    expect(await screen.findByText(CONVERSATIONS_LOAD_FAILED)).not.toBeNull();
+    fireEvent.click(chip("Повторить"));
+    expect(await screen.findByText("Клиент a")).not.toBeNull();
+  });
+
+  it("says there is no internet when nothing is loaded", async () => {
+    goOffline();
+    renderPage();
+    expect(await screen.findByText(CONVERSATIONS_OFFLINE_TITLE)).not.toBeNull();
+    expect(listReply).not.toHaveBeenCalled();
+  });
+
+  it("keeps the rows when a refresh fails", async () => {
+    const client = renderPage();
+    await screen.findByText("Клиент a");
+    listReply.mockImplementation(async () => failure());
+    await act(() => client.refetchQueries({ queryKey: queryKeys.conversations.list("all") }));
+    expect((await screen.findByRole("status")).textContent).toBe(CONVERSATIONS_REFRESH_FAILED);
+    expect(screen.getByText("Клиент a")).not.toBeNull();
+  });
+
+  it("loads more without duplicates and moves focus to the card at the end", async () => {
+    listReply.mockResolvedValueOnce(Response.json(fullPage()));
+    listReply.mockResolvedValueOnce(
+      Response.json([conversation("c49"), conversation("last", "Последний")]),
+    );
+    renderPage();
+    await screen.findByText("Клиент c0");
+    more().focus();
+    fireEvent.click(more());
+    expect(await screen.findByText("Последний")).not.toBeNull();
+    expect(requested()[1]?.get("offset")).toBe("50");
+    expect(screen.getAllByRole("listitem")).toHaveLength(51);
+    await waitFor(() => expect(document.activeElement).toBe(card()));
+  });
+
+  it("explains a failed next page and lets it be retried", async () => {
+    listReply.mockResolvedValueOnce(Response.json(fullPage()));
+    listReply.mockResolvedValueOnce(failure());
+    renderPage();
+    await screen.findByText("Клиент c0");
+    fireEvent.click(more());
+    expect((await screen.findByRole("alert")).textContent).toBe(CONVERSATIONS_MORE_FAILED);
+    expect(screen.queryByText(CONVERSATIONS_REFRESH_FAILED)).toBeNull();
+
+    listReply.mockResolvedValueOnce(Response.json([conversation("last", "Последний")]));
+    fireEvent.click(more());
+    expect(await screen.findByText("Последний")).not.toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("does not load more offline", async () => {
+    listReply.mockResolvedValueOnce(Response.json(fullPage()));
+    renderPage();
+    await screen.findByText("Клиент c0");
+    act(() => goOffline());
+    expect(more().getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(more());
+    expect(listReply).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("Клиент c0")).not.toBeNull();
+  });
+
+  it("leaves focus on the chip when the filter changes while loading more", async () => {
+    let finish: (response: Response) => void = () => {};
+    listReply.mockResolvedValueOnce(Response.json(fullPage()));
+    listReply.mockImplementationOnce(
+      () =>
+        new Promise<Response>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    renderPage();
+    await screen.findByText("Клиент c0");
+    fireEvent.click(more());
+    await waitFor(() => expect(listReply).toHaveBeenCalledTimes(2));
+
+    chip("Передано").focus();
+    fireEvent.click(chip("Передано"));
+    await act(async () => finish(Response.json([])));
+    expect(document.activeElement).toBe(chip("Передано"));
+  });
+});
