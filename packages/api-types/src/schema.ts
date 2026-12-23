@@ -725,6 +725,8 @@ export interface components {
              * @description id of an existing client
              */
             clientId: string;
+            /** @description true tells the client in WhatsApp about this change when possible; missing or null sends nothing */
+            notifyClient?: boolean;
             /**
              * Format: uuid
              * @description id of an active service
@@ -907,6 +909,8 @@ export interface components {
             repeatClients: number;
         };
         RescheduleAppointmentRequest: {
+            /** @description true tells the client in WhatsApp about this change when possible; missing or null sends nothing */
+            notifyClient?: boolean;
             /**
              * Format: date-time
              * @description ISO-8601 with offset; the booked length is kept

@@ -330,6 +330,21 @@ final class BotReplies {
         return new Text("Вы записаны:\n" + lines(option, start, zone) + "\nЖдём вас!");
     }
 
+    static OutboundMessage bookedByMaster(Instant start, ZoneId zone) {
+        return new Text("Мастер записал вас на " + dateAndTime(start, zone) + ".");
+    }
+
+    static OutboundMessage movedByMaster(Instant start, ZoneId zone) {
+        return new Text("Мастер перенёс вашу запись на " + dateAndTime(start, zone) + ".");
+    }
+
+    private static String dateAndTime(Instant start, ZoneId zone) {
+        Objects.requireNonNull(start, "start");
+        Objects.requireNonNull(zone, "zone");
+        LocalDate day = LocalDate.ofInstant(start, zone);
+        return day.getDayOfMonth() + " " + MONTHS[day.getMonthValue() - 1] + " в " + time(start, zone);
+    }
+
     private static String lines(ServiceOption option, Instant start, ZoneId zone) {
         Objects.requireNonNull(option, "option");
         return option.name() + "\n" + when(start, zone) + "\n" + details(option);

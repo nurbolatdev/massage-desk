@@ -55,6 +55,10 @@ public class Appointment {
     @Column(name = "reminder_sent_at")
     private Instant reminderSentAt;
 
+    /** The last decision of staff whether to tell the client; null when staff were never asked. */
+    @Column(name = "notify_client")
+    private Boolean notifyClient;
+
     @Generated(event = EventType.INSERT)
     @Column(name = "created_at", insertable = false, updatable = false)
     private Instant createdAt;
@@ -83,6 +87,11 @@ public class Appointment {
     public void reschedule(TimeRange newPeriod) {
         requireConfirmed();
         this.period = Objects.requireNonNull(newPeriod, "newPeriod");
+    }
+
+    /** Records the decision of staff whether to tell the client. */
+    public void decideNotifyClient(boolean notify) {
+        this.notifyClient = notify;
     }
 
     /** Cancels a confirmed appointment, freeing its time. */
@@ -126,6 +135,10 @@ public class Appointment {
 
     public Instant getReminderSentAt() {
         return reminderSentAt;
+    }
+
+    public Boolean getNotifyClient() {
+        return notifyClient;
     }
 
     public Instant getCreatedAt() {
