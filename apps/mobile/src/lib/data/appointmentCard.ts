@@ -76,15 +76,14 @@ export function durationText(minutes: number): string {
   return `${minutes}${NBSP}${plural(minutes, "минута", "минуты", "минут")}`;
 }
 
-/** First letters of the first two words, upper case; "" when the name has no letters. */
+/** First letters of the first two words that have one, upper case; "" when the name has no letters. */
 export function initials(name: string): string {
-  if (!/\p{L}/u.test(name)) return "";
   return name
     .split(/\s+/)
-    .filter((word) => word !== "")
+    .flatMap((word) => word.match(/\p{L}/u)?.[0] ?? [])
     .slice(0, 2)
-    .map((word) => word.charAt(0).toUpperCase())
-    .join("");
+    .join("")
+    .toUpperCase();
 }
 
 /** Rows of the details block; which rows appear depends on the status. */

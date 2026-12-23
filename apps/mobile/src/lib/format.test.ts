@@ -1,6 +1,16 @@
 import { describe, expect, it } from "@jest/globals";
 
-import { formatDayMonth, formatDayTitle, formatSpan, formatTime, formatTimeShort, formatWeekday, plural } from "./format";
+import {
+  formatDayMonth,
+  formatDayMonthShort,
+  formatDayTitle,
+  formatPhone,
+  formatSpan,
+  formatTime,
+  formatTimeShort,
+  formatWeekday,
+  plural,
+} from "./format";
 
 describe("formatTime", () => {
   it("formats in the given zone", () => {
@@ -49,5 +59,23 @@ describe("formatWeekday and formatDayMonth", () => {
   it("name the day in the given zone", () => {
     expect(formatWeekday(instant, "Asia/Tashkent")).toBe("Понедельник");
     expect(formatDayMonth(instant, "Asia/Tashkent")).toBe("2 ноября");
+  });
+});
+
+describe("formatDayMonthShort", () => {
+  it("shortens the month in the given zone", () => {
+    expect(formatDayMonthShort(new Date("2026-10-30T05:00:00Z"), "Asia/Almaty")).toBe("30 окт.");
+    expect(formatDayMonthShort(new Date("2026-05-04T05:00:00Z"), "Asia/Almaty")).toBe("4 мая");
+  });
+});
+
+describe("formatPhone", () => {
+  it("groups a +7 number with non-breaking spaces", () => {
+    expect(formatPhone("+77774102209")).toBe("+7\u00a0777\u00a0410\u00a022\u00a009");
+  });
+
+  it("leaves other strings as they are", () => {
+    expect(formatPhone("+998901234567")).toBe("+998901234567");
+    expect(formatPhone("")).toBe("");
   });
 });

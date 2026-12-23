@@ -67,3 +67,18 @@ export function formatDayMonth(date: Date, timeZone?: string): string {
     timeZone,
   }).format(date);
 }
+
+/** "30 окт." */
+export function formatDayMonthShort(date: Date, timeZone?: string): string {
+  return cached(`daymonthshort|${timeZone ?? ""}`, {
+    day: "numeric",
+    month: "short",
+    timeZone,
+  }).format(date);
+}
+
+/** "+7 777 410 22 09" for a +7 number; any other string stays as it is. */
+export function formatPhone(phone: string): string {
+  const parts = /^\+7(\d{3})(\d{3})(\d{2})(\d{2})$/.exec(phone);
+  return parts === null ? phone : ["+7", ...parts.slice(1)].join(NBSP);
+}

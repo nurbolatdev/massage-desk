@@ -80,6 +80,12 @@ describe("initials", () => {
     expect(initials("олег")).toBe("О");
   });
 
+  it("skips emoji and words without letters", () => {
+    expect(initials("🌸 Айгуль")).toBe("А");
+    expect(initials("Айгуль 🌸 Сапарова")).toBe("АС");
+    expect(initials("🌸")).toBe("");
+  });
+
   it("is empty for a phone", () => {
     expect(initials("+998901234567")).toBe("");
   });
