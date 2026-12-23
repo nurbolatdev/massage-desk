@@ -11,6 +11,7 @@ import {
   CONVERSATIONS_OFFLINE_TITLE,
   CONVERSATION_LABEL,
   type Conversation,
+  MODE_FAILED,
   MESSAGES_EARLIER,
   MESSAGES_EMPTY,
   MESSAGES_LABEL,
@@ -19,15 +20,22 @@ import {
   MESSAGES_OFFLINE_TEXT,
   MESSAGES_REFRESH_FAILED,
   PICK_CONVERSATION,
+  botDisabledNotice,
   conversationSubtitle,
   messageRows,
 } from "@/lib/data/conversations";
-import { useConversation, useConversationMessages } from "@/lib/data/hooks";
+import {
+  useChangeHumanMode,
+  useConversation,
+  useConversationMessages,
+  useSettings,
+} from "@/lib/data/hooks";
 import { RETRY_LABEL } from "@/lib/data/rescheduleTime";
 import { cn } from "@/lib/utils";
 import { useNow } from "@/lib/useNow";
 import { useOnline } from "@/lib/useOnline";
 
+import { AnswerSwitch } from "./AnswerSwitch";
 import { MessageList } from "./MessageList";
 
 type ConversationViewProps = {
@@ -37,7 +45,7 @@ type ConversationViewProps = {
   nameRef?: Ref<HTMLHeadingElement>;
 };
 
-/** Read-only panel with one conversation and its message history. */
+/** One conversation: who answers it and its message history. */
 export function ConversationView({ conversation, today, nameRef }: ConversationViewProps) {
   return (
     <section
@@ -69,17 +77,47 @@ function OpenConversation({
   // A failure here is not shown: the row already has the header, and the messages report trouble.
   const current = useConversation(conversation.id).data ?? conversation;
   const now = useNow();
+  const online = useOnline();
+  const settings = useSettings();
+  const change = useChangeHumanMode(conversation.id);
+  const humanMode = change.isPending ? change.variables : current.humanMode;
+  // A lost answer may still have switched the server: the refresh then clears the error.
+  const failed = change.isError && current.humanMode !== change.variables;
+  const notice = botDisabledNotice(humanMode, settings.data?.botEnabled);
 
   return (
     <>
-      <div className="border-b border-line px-20 py-14">
-        <h2 ref={nameRef} tabIndex={-1} className="break-words text-subtitle text-ink">
-          {clientName({ name: current.clientName, phone: current.clientPhone })}
-        </h2>
-        <p className="text-secondary font-normal text-muted">
-          {conversationSubtitle(current, now)}
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-10 border-b border-line px-20 py-14">
+        <div className="min-w-0">
+          <h2 ref={nameRef} tabIndex={-1} className="break-words text-subtitle text-ink">
+            {clientName({ name: current.clientName, phone: current.clientPhone })}
+          </h2>
+          <p className="text-secondary font-normal text-muted">
+            {conversationSubtitle(current, now)}
+          </p>
+        </div>
+        <AnswerSwitch
+          humanMode={humanMode}
+          disabled={!online || change.isPending}
+          onChange={(next) => change.mutate(next)}
+        />
       </div>
+      {failed && (
+        <p role="alert" className="border-b border-divider px-14 py-12 text-secondary text-danger">
+          {MODE_FAILED}
+        </p>
+      )}
+      {notice !== null && (
+        <p className="flex items-center gap-8 bg-accent-soft px-20 py-10 text-secondary text-accent-strong">
+          <CircleAlert
+            size={icon.banner}
+            strokeWidth={icon.stroke}
+            aria-hidden="true"
+            className="shrink-0 text-warning-icon"
+          />
+          {notice}
+        </p>
+      )}
       <History conversationId={conversation.id} today={today} />
     </>
   );

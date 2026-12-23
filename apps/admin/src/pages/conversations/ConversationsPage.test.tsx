@@ -358,4 +358,24 @@ describe("ConversationsPage", () => {
     expect(screen.queryByRole("region", { name: "Переписка" })).toBeNull();
     expect(screen.queryByText(PICK_CONVERSATION)).toBeNull();
   });
+
+  it("updates the row and the count after switching who answers", async () => {
+    renderPage();
+    await screen.findByText("Клиент a");
+    fireEvent.click(row("Клиент a"));
+    await within(panel()).findByText("Сообщение a");
+
+    const handedOver = { ...conversation("a"), humanMode: true };
+    listReply.mockImplementation(async () => Response.json([handedOver]));
+    oneReply.mockImplementation(async () => Response.json(handedOver));
+    const lists = listReply.mock.calls.length;
+    const counts = summaryReply.mock.calls.length;
+    fireEvent.click(within(panel()).getByRole("button", { name: "Мастер" }));
+
+    expect(await within(card()).findByText("Передано мастеру")).not.toBeNull();
+    expect(listReply.mock.calls.length).toBeGreaterThan(lists);
+    await waitFor(() => expect(summaryReply.mock.calls.length).toBeGreaterThan(counts));
+    expect(panelName().textContent).toBe("Клиент a");
+    expect(within(panel()).getByText("Сообщение a")).not.toBeNull();
+  });
 });
