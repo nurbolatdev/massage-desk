@@ -1,10 +1,11 @@
-import { type InfiniteData, useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, unwrap } from "@/lib/api";
 
 import { cardLoad } from "./appointmentCard";
-import { type Conversation, fetchConversations, nextConversationsOffset, toConversations } from "./conversations";
+import { fetchConversations, nextConversationsOffset, toConversations } from "./conversations";
 import { useSettings } from "./hooks";
+import { loadNextPage, pagedListErrors } from "./pagedList";
 import { queryKeys } from "./queryKeys";
 
 /** How many clients wait for the master. 0 while unknown; after an error the last known number stays. */
@@ -28,13 +29,12 @@ export function useConversations() {
     select: toConversations,
   });
 
-  // While pages are being fetched, or after a failed next page, the kept error says nothing about a refresh.
-  const stale = list.data !== undefined && (list.isFetching || list.isFetchNextPageError);
+  const { refreshError, moreFailed } = pagedListErrors(list);
   const load = cardLoad({
     appointmentsLoaded: list.data !== undefined,
     settingsLoaded: settings.data !== undefined,
     settingsError: settings.error,
-    appointmentsError: stale ? null : list.error,
+    appointmentsError: refreshError,
   });
 
   const refetch = () => {
@@ -43,23 +43,7 @@ export function useConversations() {
     void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.all });
   };
 
-  const loadMore = async () => {
-    // `fetchNextPage` cancels a running refresh, and a new message could then stay unseen.
-    if (list.isFetching) return;
-    // A next page on top of pages that failed to refresh would hide the failure and leave them old.
-    if (list.isRefetchError && (await list.refetch()).isError) return;
-    const state = () => queryClient.getQueryState<InfiniteData<Conversation[]>>(queryKeys.conversations.list);
-    const pages = state()?.data?.pages.length ?? 0;
-    const updates = state()?.dataUpdateCount ?? 0;
-    const next = await list.fetchNextPage();
-    // No state: the cache was cleared while the page was loading.
-    if (next.isError || !state() || (state()?.data?.pages.length ?? 0) > pages) return;
-    // A live update cancels the request: let its refresh finish and ask once more.
-    // Without a refresh, running or done, the request was dropped for another reason.
-    if (!next.isFetching && (state()?.dataUpdateCount ?? 0) <= updates) return;
-    if (next.isFetching && (await list.refetch({ cancelRefetch: false })).isError) return;
-    await list.fetchNextPage();
-  };
+  const loadMore = () => loadNextPage(queryClient, queryKeys.conversations.list, list);
 
   return {
     timeZone: settings.data?.timeZone,
@@ -72,7 +56,7 @@ export function useConversations() {
     hasMore: list.hasNextPage,
     loadMore,
     loadingMore: list.isFetchingNextPage,
-    moreFailed: list.isFetchNextPageError && !list.isFetching,
+    moreFailed,
     fetching: list.isFetching,
   };
 }
