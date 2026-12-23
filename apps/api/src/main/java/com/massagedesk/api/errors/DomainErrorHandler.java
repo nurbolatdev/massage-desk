@@ -2,6 +2,7 @@ package com.massagedesk.api.errors;
 
 import com.massagedesk.api.booking.BookingException;
 import com.massagedesk.api.clients.ClientException;
+import com.massagedesk.api.messaging.ConversationException;
 import com.massagedesk.api.schedule.AppointmentConflict;
 import com.massagedesk.api.schedule.ScheduleException;
 import com.massagedesk.api.settings.SettingsException;
@@ -44,6 +45,14 @@ class DomainErrorHandler extends ResponseEntityExceptionHandler {
             case CLIENT_NOT_FOUND -> HttpStatus.NOT_FOUND;
             case INVALID_PHONE -> HttpStatus.BAD_REQUEST;
             case PHONE_TAKEN -> HttpStatus.CONFLICT;
+        };
+        return problem(status, e.getMessage(), code(e.reason()));
+    }
+
+    @ExceptionHandler(ConversationException.class)
+    ResponseEntity<ProblemDetail> conversation(ConversationException e) {
+        HttpStatus status = switch (e.reason()) {
+            case CONVERSATION_NOT_FOUND -> HttpStatus.NOT_FOUND;
         };
         return problem(status, e.getMessage(), code(e.reason()));
     }

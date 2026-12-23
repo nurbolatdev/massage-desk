@@ -17,7 +17,8 @@ public enum DomainEventType {
     WORKING_HOURS_REPLACED("working_hours"),
     TIME_OFF_CREATED("time_off"),
     TIME_OFF_DELETED("time_off"),
-    SETTINGS_CHANGED("settings");
+    SETTINGS_CHANGED("settings"),
+    CONVERSATION_MODE_CHANGED("conversation");
 
     private final String entityType;
 

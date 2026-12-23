@@ -42,6 +42,7 @@ Client errors raised by the framework (malformed body, wrong type, missing field
 |---|---|---|
 | `INVALID_REQUEST` | 400, 404, 405, 406, 415 | the framework's text |
 | `CLIENT_NOT_FOUND` | 404 | `client not found` |
+| `CONVERSATION_NOT_FOUND` | 404 | `conversation not found` |
 | `SERVICE_NOT_FOUND` | 404 | `service not found` |
 | `APPOINTMENT_NOT_FOUND` | 404 | `appointment not found` |
 | `TIME_OFF_NOT_FOUND` | 404 | `time off not found` |
@@ -94,7 +95,11 @@ insert into profiles (user_id, role, display_name) values ('<auth user id>', 'ma
 | DELETE | `/time-off/{id}` | ✅ M1 | Remove time off |
 | GET | `/settings` | ✅ M1 | Time zone, address, bot switch |
 | PATCH | `/settings` | ✅ M1 | Change settings |
-| GET/POST | `/conversations/*` | M2 | Chats, master replies, take-over |
+| GET | `/conversations?limit&offset` | ✅ M2 | List conversations, the waiting ones first |
+| GET | `/conversations/summary` | ✅ M2 | Number of conversations waiting for the master |
+| GET | `/conversations/{id}` | ✅ M2 | One conversation |
+| PATCH | `/conversations/{id}` | ✅ M2 | Choose who answers: the master or the bot |
+| GET/POST | `/conversations/{id}/messages` | M2, planned | Message history and master replies |
 | POST | `/devices` | ✅ M4 | Register this phone's push token; repeating is safe |
 | DELETE | `/devices/{id}` | ✅ M4 | Stop notifications on this phone |
 | GET | `/stats/overview?period&date` | ✅ M4 | Bookings, revenue, bot share, no-shows and repeat clients for a week, month or quarter (master and admin) |
@@ -218,6 +223,47 @@ Known gaps:
 - `totalSpent` uses the current service prices: an appointment does not store its price, so changing a price changes the sum of past visits.
 - There is no index on `appointments (client_id, …)`; add one when appointments become numerous.
 - The segment thresholds (3 visits, 60 days) are fixed in the code.
+
+## Conversations
+
+A conversation is the WhatsApp chat with one client. `GET /conversations` returns a JSON array of conversations; `GET /conversations/{id}` and `PATCH /conversations/{id}` return one in the same shape.
+
+```json
+{"id":"<uuid>","clientId":"<uuid>","clientName":"Aziza","clientPhone":"+998901234567","humanMode":false,"waiting":false,"windowClosesAt":"2026-11-04T10:15:00+05:00","lastMessage":{"author":"client","preview":"Hello","at":"2026-11-03T10:15:00+05:00"}}
+```
+
+- `clientName` is `null` when the client has no name.
+- `humanMode`: `true` when the master answers and the bot stays silent.
+- `windowClosesAt`: the client's last message plus 24 hours, in the master's offset; free-text replies are possible before this moment. It is `null` when the client has not written.
+- `lastMessage`: the newest message, by creation time and then id. `author` is `client`, `bot` or `master`; `at` carries the master's offset. The member is absent when the conversation has no messages.
+- `preview`: the first 200 characters of the message; `null` for media and templates.
+
+**Waiting.** `waiting` is `true` in two cases:
+
+1. The conversation is marked as needing help.
+2. The newest message is from the client, and either `humanMode` is `true` or the bot is switched off in the settings.
+
+While the bot is on and answers the conversation, a new client message does not make it wait.
+
+**List.** Waiting conversations come first, then by the newest message, conversations without messages last, then by id. Paging: `limit` 1..200 (default 50), `offset` from 0 (default 0); there is no total count and no filter.
+
+**Summary.** `GET /conversations/summary` returns the number of waiting conversations among all of them, regardless of paging.
+
+```json
+{"waiting":2}
+```
+
+**Who answers.** `PATCH /conversations/{id}` takes `{"humanMode":true}` (the master answers, the bot stays silent) or `{"humanMode":false}` (the bot answers). The field is required. Repeating the current value succeeds and writes no event. `false` also clears the request for help, even when the mode does not change; `true` keeps it.
+
+- `400` (`application/problem+json`, `INVALID_REQUEST`): `limit` or `offset` is out of range, the id is not a UUID, the body is not valid JSON, or `humanMode` is missing or `null`.
+- `404` (`application/problem+json`, `CONVERSATION_NOT_FOUND`): `conversation not found`.
+
+Known limits:
+
+- A bot reply that was already being prepared when the mode changed can still be sent.
+- After the conversation is handed back to the bot, the booking flow continues from its saved step if that step is less than 24 hours old.
+- A conversation that waits because the client had the last word (for example a "thank you") keeps waiting until the master replies, or hands it back to the bot while the bot is on.
+- `waiting` picks the newest message by its stored time, and the two directions use different clocks: a client message carries the time it was sent, a reply the server time. A delayed or re-delivered client message written before the master's reply therefore does not mark the conversation as waiting.
 
 ## Services
 

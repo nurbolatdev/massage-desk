@@ -69,6 +69,7 @@ erDiagram
 
 Also: `working_hours` (ISO weekday 1–7, several blocks per day for breaks), `time_off`, `settings` (single row), `profiles` (roles `master` / `admin`), `devices` (push tokens).
 Incoming WhatsApp messages are written by the webhook (`direction = 'in'`, `author = 'client'`): one `conversations` row per client, `messages.wa_message_id` is unique, and `conversations.last_inbound_at` marks the start of the 24-hour reply window (advanced only by newly stored messages).
+`conversations.human_mode` is changed by staff through `PATCH /conversations/{id}`; while it is `true` the bot is silent in that conversation. `conversations.needs_attention` means the conversation needs the master's help: nothing sets it yet (planned with the AI assistant in M3), and handing the conversation back to the bot clears it.
 `bot_sessions` (`V5`) stores one row per conversation (`conversation_id` primary key referencing `conversations(id) on delete cascade`) with the client's current step in the button booking flow (`step` in `menu`, `service`, `day`, `time`, `confirm`, `move_pick`, `cancel_pick`, `cancel_confirm`), optional `service_id`, local `day` (in `settings.time_zone`), `start_at`, `appointment_id`, and `updated_at` written from the API clock (sessions aged 24 hours or older restart from `menu`). There are no foreign keys to `services` or `appointments`: domain services re-check the ids on every use, and foreign keys would block deleting appointments in tests.
 `daily_summaries` (`V6`) stores one row per local day (`day` primary key, in `settings.time_zone`) with `sent_at` written from the API clock, inserted once per day by the morning summary and never updated.
 `V8` adds three default services (Классический массаж 60 min, Массаж спины 30 min, Массаж всего тела 90 min, placeholder prices) only when `services` is empty; a database that already has any service, active or hidden, is unchanged.
@@ -124,6 +125,9 @@ Client events (entity type `client`, written by `ClientService` in the changing 
 Service events (entity type `service`, written by `ServiceCatalog`):
 - `service_created` — snapshot: `name`, `duration_min`, `price` (plain decimal string), `sort_order`
 - `service_updated`, `service_deactivated` — change payload over `name`, `duration_min`, `price`, `sort_order`, `active`; a change that turns `active` from true to false is `service_deactivated`, any other effective change (reactivation included) is `service_updated`
+
+Conversation events (entity type `conversation`, written by `ConversationService` in the changing transaction, actor from the token role):
+- `conversation_mode_changed` — `human_mode` (the new value); written only when the mode really changes
 
 Schedule and settings events (written in the changing transaction, after the change is flushed; a refused change writes none):
 - `working_hours_replaced` — entity-less (`entity_id` null); `from`/`to` are the whole old and new week as `[{"weekday": 1, "start": "09:00", "end": "13:00"}, ...]` ordered by weekday and start, `forced` (the `force` flag of the request), `conflict_ids` (confirmed appointments left outside the new week); an identical week writes no event

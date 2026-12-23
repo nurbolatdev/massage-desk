@@ -171,6 +171,13 @@ class ProblemResponsesTests {
     }
 
     @Test
+    void conversationNotFound() throws Exception {
+        String id = UUID.randomUUID().toString();
+        problem(send(get("/conversations/" + id), null),
+                404, "Not Found", "conversation not found", "/conversations/" + id, "CONVERSATION_NOT_FOUND");
+    }
+
+    @Test
     void clientPhoneTaken() throws Exception {
         problem(send(post("/clients"), "{\"phone\":\"+998900000876\"}"),
                 409, "Conflict", "client with this phone already exists", "/clients", "PHONE_TAKEN");
