@@ -73,6 +73,7 @@ export default function TabsLayout() {
         name="chats"
         options={{
           title: "Чаты",
+          headerShown: false,
           tabBarIcon: icon("chatbubbles-outline"),
           tabBarBadge: waiting > 0 ? waiting : undefined,
           tabBarAccessibilityLabel: waiting > 0 ? chatsTabLabel(waiting) : undefined,

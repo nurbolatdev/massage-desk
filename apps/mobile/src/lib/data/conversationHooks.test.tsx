@@ -3,7 +3,8 @@ import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react-native";
 import type { ReactNode } from "react";
 
-import { useWaitingCount } from "./conversationHooks";
+import { useConversations, useWaitingCount } from "./conversationHooks";
+import type { Conversation } from "./conversations";
 import { useEnableBot } from "./hooks";
 import { queryKeys } from "./queryKeys";
 
@@ -123,5 +124,238 @@ describe("useEnableBot and the waiting count", () => {
       await result.current.mutateAsync().catch(() => undefined);
     });
     expect(summaryState()?.isInvalidated).toBe(false);
+  });
+});
+
+describe("useConversations", () => {
+  function chats(from: number, size: number): Conversation[] {
+    return Array.from({ length: size }, (_, i) => ({
+      id: `chat-${from + i}`,
+      clientId: `client-${from + i}`,
+      clientName: null,
+      clientPhone: "+77774102209",
+      humanMode: false,
+      waiting: false,
+      windowClosesAt: null,
+    }));
+  }
+
+  const settings = { timeZone: "Asia/Almaty" };
+
+  /** Answers `/settings`, and `/conversations` with the page that `page` returns for the offset. */
+  function serve(page: (offset: number) => unknown) {
+    mockGet.mockImplementation(async (path, init) => {
+      if (path === "/settings") return ok(settings);
+      const { params } = init as { params: { query: { offset: number } } };
+      return page(params.query.offset);
+    });
+  }
+
+  function twoPages(offset: number) {
+    return ok(offset === 0 ? chats(0, 50) : chats(50, 10));
+  }
+
+  function listCalls() {
+    return mockGet.mock.calls.filter(([path]) => path === "/conversations");
+  }
+
+  async function renderList() {
+    const hook = await renderHook(() => useConversations(), { wrapper });
+    await waitFor(() => expect(hook.result.current.hasData).toBe(true));
+    return hook.result;
+  }
+
+  beforeEach(() => {
+    mockGet.mockReset();
+  });
+
+  afterEach(async () => {
+    await cleanup();
+    queryClient.clear();
+    onlineManager.setOnline(true);
+  });
+
+  it("asks for the first page and then adds the next one", async () => {
+    serve(twoPages);
+    const result = await renderList();
+    expect(listCalls()).toEqual([["/conversations", { params: { query: { limit: 50, offset: 0 } } }]]);
+    expect(result.current.timeZone).toBe("Asia/Almaty");
+    expect(result.current.hasMore).toBe(true);
+
+    await act(async () => {
+      result.current.loadMore();
+    });
+    await waitFor(() => expect(result.current.conversations).toHaveLength(60));
+    expect(listCalls()[1]).toEqual(["/conversations", { params: { query: { limit: 50, offset: 50 } } }]);
+    expect(result.current.hasMore).toBe(false);
+  });
+
+  it("has no more pages after a short first page", async () => {
+    serve(() => ok(chats(0, 3)));
+    const result = await renderList();
+    expect(result.current.hasMore).toBe(false);
+  });
+
+  it("reports a failed next page without calling it a failed refresh", async () => {
+    serve((offset) => (offset === 0 ? ok(chats(0, 50)) : failure()));
+    const result = await renderList();
+    await act(async () => {
+      result.current.loadMore();
+    });
+    await waitFor(() => expect(result.current.moreFailed).toBe(true));
+    expect(result.current.refreshError).toBeNull();
+    expect(result.current.conversations).toHaveLength(50);
+  });
+
+  it("reports a failed refresh and keeps the rows", async () => {
+    serve(twoPages);
+    const result = await renderList();
+    serve(() => failure());
+    await act(async () => {
+      result.current.refetch();
+    });
+    await waitFor(() => expect(result.current.refreshError).not.toBeNull());
+    expect(result.current.moreFailed).toBe(false);
+    expect(result.current.conversations).toHaveLength(50);
+  });
+
+  async function renderAfterFailedRefresh() {
+    serve(twoPages);
+    const result = await renderList();
+    serve(() => failure());
+    await act(async () => {
+      result.current.refetch();
+    });
+    await waitFor(() => expect(result.current.refreshError).not.toBeNull());
+    return result;
+  }
+
+  async function renderAfterFailedNextPage() {
+    serve((offset) => (offset === 0 ? ok(chats(0, 50)) : failure()));
+    const result = await renderList();
+    await act(async () => {
+      result.current.loadMore();
+    });
+    await waitFor(() => expect(result.current.moreFailed).toBe(true));
+    return result;
+  }
+
+  function offsets() {
+    return listCalls().map(([, init]) => (init as { params: { query: { offset: number } } }).params.query.offset);
+  }
+
+  it("refreshes the loaded pages before the next one after a failed refresh", async () => {
+    const result = await renderAfterFailedRefresh();
+    serve((offset) => ok(offset === 0 ? chats(100, 50) : chats(50, 10)));
+    await act(async () => {
+      result.current.loadMore();
+    });
+    await waitFor(() => expect(result.current.conversations).toHaveLength(60));
+    expect(result.current.conversations?.[0]?.id).toBe("chat-100");
+    expect(result.current.refreshError).toBeNull();
+  });
+
+  it("does not ask for the next page when that refresh fails again", async () => {
+    const result = await renderAfterFailedRefresh();
+    const before = offsets().length;
+    await act(async () => {
+      result.current.loadMore();
+    });
+    await waitFor(() => expect(result.current.fetching).toBe(false));
+    expect(offsets().slice(before)).toEqual([0]);
+    expect(result.current.refreshError).not.toBeNull();
+  });
+
+  it("shows no failed refresh while refreshing after a failed next page", async () => {
+    const result = await renderAfterFailedNextPage();
+    serve(() => new Promise(() => undefined));
+    await act(async () => {
+      result.current.refetch();
+    });
+    await waitFor(() => expect(result.current.fetching).toBe(true));
+    expect(result.current.refreshError).toBeNull();
+    expect(result.current.moreFailed).toBe(false);
+  });
+
+  it("drops the next page error while the next page is asked for again", async () => {
+    const result = await renderAfterFailedNextPage();
+    serve(() => new Promise(() => undefined));
+    await act(async () => {
+      result.current.loadMore();
+    });
+    await waitFor(() => expect(result.current.loadingMore).toBe(true));
+    expect(result.current.moreFailed).toBe(false);
+    expect(result.current.refreshError).toBeNull();
+  });
+
+  it("does not ask for the next page while the list is refreshing", async () => {
+    serve(twoPages);
+    const result = await renderList();
+    serve(() => new Promise(() => undefined));
+    await act(async () => {
+      result.current.refetch();
+    });
+    await waitFor(() => expect(result.current.fetching).toBe(true));
+    const before = listCalls().length;
+    await act(async () => {
+      result.current.loadMore();
+    });
+    expect(listCalls()).toHaveLength(before);
+  });
+
+  it("still adds the next page when a live update cancels its request", async () => {
+    serve(twoPages);
+    const result = await renderList();
+    let held = false;
+    serve((offset) => {
+      if (offset === 0 || held) return twoPages(offset);
+      held = true;
+      return new Promise(() => undefined);
+    });
+    await act(async () => {
+      result.current.loadMore();
+    });
+    await waitFor(() => expect(result.current.loadingMore).toBe(true));
+
+    await act(async () => {
+      await queryClient.invalidateQueries({ queryKey: queryKeys.conversations.all });
+    });
+
+    await waitFor(() => expect(result.current.conversations).toHaveLength(60));
+    expect(offsets()).toEqual([0, 50, 0, 50]);
+  });
+
+  it("has no data until the settings are loaded", async () => {
+    mockGet.mockImplementation(async (path) =>
+      path === "/settings" ? new Promise(() => undefined) : ok(chats(0, 1)),
+    );
+    const { result } = await renderHook(() => useConversations(), { wrapper });
+    await waitFor(() => expect(result.current.conversations).toHaveLength(1));
+    expect(result.current.hasData).toBe(false);
+  });
+
+  it("becomes stale when the conversations are invalidated", async () => {
+    serve(twoPages);
+    await renderList();
+    await act(async () => {
+      await queryClient.invalidateQueries({
+        queryKey: queryKeys.conversations.all,
+        refetchType: "none",
+      });
+    });
+    expect(queryClient.getQueryState(queryKeys.conversations.list)?.isInvalidated).toBe(true);
+  });
+
+  it("shows the cached list offline without a request", async () => {
+    queryClient.setQueryData(queryKeys.settings, settings);
+    queryClient.setQueryData(queryKeys.conversations.list, {
+      pages: [chats(0, 2)],
+      pageParams: [0],
+    });
+    onlineManager.setOnline(false);
+    const { result } = await renderHook(() => useConversations(), { wrapper });
+    expect(result.current.hasData).toBe(true);
+    expect(result.current.conversations).toHaveLength(2);
+    expect(mockGet).not.toHaveBeenCalled();
   });
 });
