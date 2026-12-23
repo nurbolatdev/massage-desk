@@ -10,7 +10,7 @@ Live progress: [milestones](https://github.com/nurbolatdev/massage-desk/mileston
 |---|---|---|---|
 | [M0 · Foundation](#m0) | Repository, CI, database schema, API and app skeletons, docs | — | 7 |
 | [M1 · Schedule](#m1) | The master runs the schedule in the app; admin panel basics; event log; deploy and APK | v0.1 | 23 |
-| [M2 · Button bot](#m2) | Clients book themselves in WhatsApp with buttons; chats in the app and the admin panel | v0.2 | 6 |
+| [M2 · Button bot](#m2) | Clients book themselves in WhatsApp with buttons; chats in the app and the admin panel | v0.2 | 7 |
 | [M3 · AI assistant](#m3) | Free-text understanding, guardrails, evals, AI diagnostics | v0.3 | 6 |
 | [M4 · Notifications & reports](#m4) | Push, reminders, morning summary, dashboard and reports | v0.4 | 4 |
 | [M5 · Pilot → v1.0](#m5) | Two-week pilot, fixes, monitoring, system health, release | v1.0 | 4 |
@@ -958,12 +958,50 @@ Owner step, no code.
 ### M2-6 · Admin: conversations and webhook diagnostics
 
 - **Branch:** `feature/admin-conversations`
-- **Pull request:** `feat(admin): conversations and webhook diagnostics`
+- **Pull request:** `feat(admin): conversations with filters`
 - **Depends on:** M2-2, M1-16
 - **Commits:**
-  1. `feat(admin): conversations with filters`
-  1. `feat(admin): message templates`
-  1. `feat(admin): webhook delivery log`
+  1. `feat(api): filter conversations by waiting and human mode`
+  1. `refactor(admin): shared filter chips and bare page states`
+  1. `feat(admin): conversation list data`
+  1. `feat(admin): conversation list rows`
+  1. `docs: admin conversations and the split of the section`
+- **Then:** `feature/admin-conversations-page` — `feat(admin): conversations page`
+  - The list with the filters, loading more and all page states in the Conversations section.
+  - **Commits:**
+    1. `feat(admin): conversations with filters`
+- **Then:** `feature/admin-conversation` — `feat(admin): conversation with message history`
+  - Reading a conversation and choosing who answers.
+- **Then:** `feature/admin-conversation-reply` — `feat(admin): reply to a client`
+  - The reply field, the client's bookings and the waiting count in the menu.
+- **Then:** `feature/api-webhook-log` — `feat(api): webhook delivery log`
+  - Deliveries with their status and duration, without message contents; admin only.
+- **Then:** `feature/admin-webhook-log` — `feat(admin): webhook delivery log`
+  - The webhook card on the System page and the webhook status in the menu.
+- **Then:** `feature/admin-message-templates` — `feat(admin): message templates`
+  - Templates in Settings and in a conversation; depends on templates approved by Meta.
+- **Then:** `feature/api-delivery-errors` — `feat(api): delivery errors of messages`
+  - Saving delivery statuses, then showing failed messages in the admin.
+
+### M2-7 · Notify the client about a booking by the master
+
+- **Branch:** `feature/messaging-appointment-notice`
+- **Pull request:** `feat(messaging): notify client about booking by master`
+- **Depends on:** M2-3, M1-7
+- **Issue:** #94
+- The API stores staff's decision whether to notify the client and, when asked, sends one WhatsApp message about the booking or move inside the 24-hour window.
+- **Commits:**
+  1. `feat(booking): store whether to notify the client`
+  1. `feat(bot): remember handled client notices`
+  1. `feat(messaging): send a message by client`
+  1. `feat(messaging): notify client about booking by master`
+  1. `docs: client notices about staff bookings`
+- **Then:** `feature/messaging-notice-templates` — `feat(messaging): notice templates and delivery status`
+  - Template messages outside the window and the result of a notice; depends on templates approved by Meta.
+- **Then:** `feature/mobile-appointment-notice` — `feat(mobile): choose whether to notify the client`
+  - The choice in the app when booking and moving, and honest dialog texts.
+- **Then:** `feature/admin-appointment-notice` — `feat(admin): choose whether to notify the client`
+  - The same in the admin panel when moving.
 
 ## M3 · AI assistant <a id="m3"></a>
 

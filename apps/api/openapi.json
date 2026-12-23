@@ -762,6 +762,22 @@
       "get" : {
         "operationId" : "listConversations",
         "parameters" : [ {
+          "description" : "only conversations that wait (true) or do not wait (false) for the master",
+          "in" : "query",
+          "name" : "waiting",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
+          }
+        }, {
+          "description" : "only conversations answered by the master (true) or by the bot (false)",
+          "in" : "query",
+          "name" : "humanMode",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
+          }
+        }, {
           "description" : "page size, 1..200",
           "in" : "query",
           "name" : "limit",
@@ -2225,6 +2241,10 @@
             "format" : "uuid",
             "description" : "id of an existing client"
           },
+          "notifyClient" : {
+            "type" : "boolean",
+            "description" : "true tells the client in WhatsApp about this change when possible; missing or null sends nothing"
+          },
           "serviceId" : {
             "type" : "string",
             "format" : "uuid",
@@ -2539,6 +2559,10 @@
       "RescheduleAppointmentRequest" : {
         "type" : "object",
         "properties" : {
+          "notifyClient" : {
+            "type" : "boolean",
+            "description" : "true tells the client in WhatsApp about this change when possible; missing or null sends nothing"
+          },
           "start" : {
             "type" : "string",
             "format" : "date-time",

@@ -97,7 +97,7 @@ insert into profiles (user_id, role, display_name) values ('<auth user id>', 'ma
 | DELETE | `/time-off/{id}` | ✅ M1 | Remove time off |
 | GET | `/settings` | ✅ M1 | Time zone, address, bot switch |
 | PATCH | `/settings` | ✅ M1 | Change settings |
-| GET | `/conversations?limit&offset` | ✅ M2 | List conversations, the waiting ones first |
+| GET | `/conversations?waiting&humanMode&limit&offset` | ✅ M2 | List conversations, the waiting ones first |
 | GET | `/conversations/summary` | ✅ M2 | Number of conversations waiting for the master |
 | GET | `/conversations/{id}` | ✅ M2 | One conversation |
 | PATCH | `/conversations/{id}` | ✅ M2 | Choose who answers: the master or the bot |
@@ -147,9 +147,20 @@ Response `201`:
 - `409` (`application/problem+json`): the time is already booked.
 - `422` (`application/problem+json`): the time is outside working hours, in time off or in the past, or the `Idempotency-Key` was already used with another request.
 
+### Notifying the client
+
+`POST /appointments` and `POST /appointments/{id}/reschedule` accept an optional boolean `notifyClient`.
+
+- `true`: the client is told about this change in WhatsApp when possible (see [whatsapp.md](whatsapp.md#notices-about-staff-bookings)).
+- `false`: nothing is sent.
+- Missing or `null`: staff were not asked, so nothing is sent. A reschedule without the field also keeps the decision stored on the appointment.
+- Any other type, such as `1` or `"true"`, gives `400` (`INVALID_REQUEST`).
+
+The message goes out a minute or two after saving, and the response does not say whether it was delivered. A sent notice is the newest message of the conversation, so it can end its [waiting](#conversations) state.
+
 ### Idempotency-Key
 
-`POST /appointments` accepts an optional `Idempotency-Key` header (a UUID generated once per booking form) so a retry after a lost response does not book a second time or fail with a false `409`. Keys are scoped per staff member (token `sub`), and requests are compared by `clientId`, `serviceId` and the `start` instant (regardless of UTC offset).
+`POST /appointments` accepts an optional `Idempotency-Key` header (a UUID generated once per booking form) so a retry after a lost response does not book a second time or fail with a false `409`. Keys are scoped per staff member (token `sub`), and requests are compared by `clientId`, `serviceId` and the `start` instant (regardless of UTC offset). `notifyClient` is not compared: a repeat with another value returns the first response, keeps the first decision and does not give `422`.
 
 - Same key and body within 24 hours: returns `201` with the response as originally created (even if the appointment was later cancelled or rescheduled; read the list for current state). Concurrent retries with the same key serialize under the schedule lock and create one appointment.
 - Same key and different body: `422` (`IDEMPOTENCY_KEY_REUSED`).
@@ -248,7 +259,9 @@ A conversation is the WhatsApp chat with one client. `GET /conversations` return
 
 While the bot is on and answers the conversation, a new client message does not make it wait.
 
-**List.** Waiting conversations come first, then by the latest message time, conversations without messages last, then by id. Paging: `limit` 1..200 (default 50), `offset` from 0 (default 0); there is no total count and no filter.
+**List.** Waiting conversations come first, then by the latest message time, conversations without messages last, then by id. Paging: `limit` 1..200 (default 50), `offset` from 0 (default 0); there is no total count.
+
+Two optional boolean filters narrow the list and keep its order; `limit` and `offset` apply to the filtered list. `waiting=true` returns only the conversations that wait for the master, `waiting=false` only the others. `humanMode=true` returns only the conversations the master answers, including the waiting ones; `humanMode=false` only those the bot answers. With both, a conversation must match both. A value that is not a boolean gives `400` (`INVALID_REQUEST`).
 
 **Summary.** `GET /conversations/summary` returns the number of waiting conversations among all of them, regardless of paging.
 

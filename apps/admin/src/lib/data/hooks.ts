@@ -24,6 +24,13 @@ import {
   fetchClientStats,
   nextHistoryOffset,
 } from "./clientVisits";
+import {
+  type ConversationFilter,
+  CONVERSATIONS_REFRESH_MS,
+  fetchConversations,
+  fetchConversationsSummary,
+  nextConversationsOffset,
+} from "./conversations";
 import { saveSettings, type SettingsUpdate } from "./businessSettings";
 import { queryKeys } from "./queryKeys";
 import { rescheduleAppointment } from "./reschedule";
@@ -279,5 +286,25 @@ export function useSaveClientNote(id: string) {
         (data) => data && { ...data, pages: replaceInPages(data.pages, client) },
       );
     },
+  });
+}
+
+export function useConversations(filter: ConversationFilter) {
+  return useInfiniteQuery({
+    queryKey: queryKeys.conversations.list(filter),
+    queryFn: ({ pageParam }) => fetchConversations(api, filter, pageParam),
+    initialPageParam: 0,
+    getNextPageParam: nextConversationsOffset,
+    // Polling a query without data would swap the error card for the skeleton.
+    refetchInterval: (query) =>
+      query.state.data === undefined ? false : CONVERSATIONS_REFRESH_MS,
+  });
+}
+
+export function useConversationsSummary() {
+  return useQuery({
+    queryKey: queryKeys.conversations.summary,
+    queryFn: () => fetchConversationsSummary(api),
+    refetchInterval: CONVERSATIONS_REFRESH_MS,
   });
 }

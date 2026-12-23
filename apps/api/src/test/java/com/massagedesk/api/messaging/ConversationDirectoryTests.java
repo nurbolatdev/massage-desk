@@ -132,7 +132,7 @@ class ConversationDirectoryTests {
         inbound(oldWaiting, "wamid.dir-9", "Жду", NOW.minus(Duration.ofDays(2)));
         List<UUID> own = List.of(empty, olderQuiet, freshQuiet, oldWaiting);
 
-        List<UUID> ordered = directory.page(true, 200, 0).stream()
+        List<UUID> ordered = directory.page(true, null, null, 200, 0).stream()
                 .map(Row::id)
                 .filter(own::contains)
                 .toList();
@@ -147,10 +147,68 @@ class ConversationDirectoryTests {
         UUID second = newConversation("+998900001413");
         inbound(second, "wamid.dir-11", "Два", NOW.minus(Duration.ofMinutes(1)));
 
-        List<Row> all = directory.page(true, 200, 0);
+        List<Row> all = directory.page(true, null, null, 200, 0);
 
-        assertThat(directory.page(true, 1, 0)).containsExactly(all.get(0));
-        assertThat(directory.page(true, 1, 1)).containsExactly(all.get(1));
+        assertThat(directory.page(true, null, null, 1, 0)).containsExactly(all.get(0));
+        assertThat(directory.page(true, null, null, 1, 1)).containsExactly(all.get(1));
+    }
+
+    @Test
+    void waitingFilterSeparatesTheWaitingFromTheRest() {
+        UUID waiting = newConversation("+998900001441");
+        needsAttention(waiting);
+        UUID quiet = newConversation("+998900001442");
+        inbound(quiet, "wamid.dir-41", "Привет", NOW);
+        List<UUID> own = List.of(waiting, quiet);
+
+        assertThat(filtered(true, true, null, own)).containsExactly(waiting);
+        assertThat(filtered(true, false, null, own)).containsExactly(quiet);
+    }
+
+    @Test
+    void waitingFilterFollowsTheBotSwitch() {
+        UUID id = newConversation("+998900001443");
+        inbound(id, "wamid.dir-43", "Привет", NOW);
+        List<UUID> own = List.of(id);
+
+        assertThat(filtered(true, true, null, own)).isEmpty();
+        assertThat(filtered(false, true, null, own)).containsExactly(id);
+    }
+
+    @Test
+    void humanModeFilterKeepsWaitingAndAnsweredConversationsAndCombinesWithWaiting() {
+        UUID waiting = newConversation("+998900001444");
+        humanMode(waiting);
+        inbound(waiting, "wamid.dir-44", "Жду", NOW);
+        UUID answered = newConversation("+998900001445");
+        humanMode(answered);
+        UUID flaggedBot = newConversation("+998900001446");
+        needsAttention(flaggedBot);
+        List<UUID> own = List.of(waiting, answered, flaggedBot);
+
+        assertThat(filtered(true, null, true, own)).containsExactly(waiting, answered);
+        assertThat(filtered(true, null, false, own)).containsExactly(flaggedBot);
+        assertThat(filtered(true, true, true, own)).containsExactly(waiting);
+        assertThat(filtered(true, false, true, own)).containsExactly(answered);
+        assertThat(filtered(true, false, false, own)).isEmpty();
+    }
+
+    @Test
+    void filterIsAppliedBeforeLimitAndOffset() {
+        UUID first = newConversation("+998900001447");
+        humanMode(first);
+        inbound(first, "wamid.dir-47", "Раз", NOW);
+        UUID second = newConversation("+998900001448");
+        humanMode(second);
+        inbound(second, "wamid.dir-48", "Два", NOW.minus(Duration.ofMinutes(1)));
+        UUID bot = newConversation("+998900001449");
+        needsAttention(bot);
+
+        List<Row> all = directory.page(true, null, true, 200, 0);
+
+        assertThat(all).extracting(Row::id).contains(first, second).doesNotContain(bot);
+        assertThat(directory.page(true, null, true, 1, 0)).containsExactly(all.get(0));
+        assertThat(directory.page(true, null, true, 1, 1)).containsExactly(all.get(1));
     }
 
     @Test
@@ -178,6 +236,13 @@ class ConversationDirectoryTests {
     @Test
     void byIdIsEmptyForAnUnknownConversation() {
         assertThat(directory.byId(UUID.randomUUID(), true)).isEmpty();
+    }
+
+    private List<UUID> filtered(boolean botEnabled, Boolean waiting, Boolean humanMode, List<UUID> own) {
+        return directory.page(botEnabled, waiting, humanMode, 200, 0).stream()
+                .map(Row::id)
+                .filter(own::contains)
+                .toList();
     }
 
     private UUID newConversation(String phone) {
