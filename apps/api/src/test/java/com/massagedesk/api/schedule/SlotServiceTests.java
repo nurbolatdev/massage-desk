@@ -1,6 +1,7 @@
 package com.massagedesk.api.schedule;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
 import com.massagedesk.api.TestcontainersConfiguration;
 import com.massagedesk.api.booking.Appointment;
@@ -14,6 +15,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -142,6 +144,69 @@ class SlotServiceTests {
         assertThat(slotService.freeStarts(inactive.getId(), day, onActive.getId())).isEmpty();
         assertThat(slotService.freeStarts(inactive.getId(), day, cancelledOnInactive.getId())).isEmpty();
         assertThat(slotService.freeStarts(inactive.getId(), day, UUID.randomUUID())).isEmpty();
+        LocalDate until = day.plusDays(3);
+        assertThat(slotService.freeTime(UUID.randomUUID(), day, until, null)).isEmpty();
+        assertThat(slotService.freeTime(UUID.randomUUID(), day, until, onActive.getId())).isEmpty();
+        assertThat(slotService.freeTime(inactive.getId(), day, until, null)).isEmpty();
+        assertThat(slotService.freeTime(inactive.getId(), day, until, onActive.getId())).isEmpty();
+    }
+
+    @Test
+    void rangeGivesTheSameStartsAsEachSingleDay() {
+        block(DayOfWeek.TUESDAY, 10, 12);
+        block(DayOfWeek.WEDNESDAY, 10, 12);
+        Client client = clients.saveAndFlush(new Client("+998900000318", "Test client"));
+        Appointment booked = appointments.saveAndFlush(new Appointment(
+                client, classic, range("2026-11-03T05:00:00Z", "2026-11-03T06:00:00Z"), AppointmentSource.MANUAL));
+        appointments.saveAndFlush(new Appointment(
+                client, classic, range("2026-11-03T06:00:00Z", "2026-11-03T07:00:00Z"), AppointmentSource.MANUAL));
+        timeOff.saveAndFlush(new TimeOff(range("2026-11-04T05:00:00Z", "2026-11-04T06:00:00Z"), "errand"));
+        LocalDate monday = LocalDate.parse("2026-11-02");
+        LocalDate tuesday = monday.plusDays(1);
+        LocalDate wednesday = monday.plusDays(2);
+
+        var freeTime = slotService.freeTime(classic.getId(), monday, monday.plusDays(3), booked.getId())
+                .orElseThrow();
+
+        assertThat(freeTime.day(monday).starts()).isEmpty();
+        assertThat(freeTime.day(tuesday).starts()).containsExactly(Instant.parse("2026-11-03T05:00:00Z"));
+        assertThat(freeTime.day(wednesday).starts()).containsExactly(Instant.parse("2026-11-04T06:00:00Z"));
+        for (LocalDate day : List.of(monday, tuesday, wednesday)) {
+            assertThat(freeTime.day(day).duration()).isEqualTo(Duration.ofMinutes(60));
+            assertThat(freeTime.day(day).starts()).isEqualTo(
+                    slotService.freeStarts(classic.getId(), day, booked.getId()).orElseThrow().starts());
+        }
+    }
+
+    @Test
+    void rangeAcrossDaylightSavingChangeUsesEachDayOffset() {
+        jdbc.update("update settings set time_zone = ?", "America/New_York");
+        block(DayOfWeek.SATURDAY, 10, 11);
+        block(DayOfWeek.SUNDAY, 10, 11);
+        block(DayOfWeek.MONDAY, 10, 11);
+        LocalDate saturday = LocalDate.parse("2027-03-13");
+
+        var freeTime = slotService.freeTime(classic.getId(), saturday, saturday.plusDays(3), null)
+                .orElseThrow();
+
+        assertThat(freeTime.day(saturday).starts()).containsExactly(Instant.parse("2027-03-13T15:00:00Z"));
+        assertThat(freeTime.day(saturday.plusDays(1)).starts())
+                .containsExactly(Instant.parse("2027-03-14T14:00:00Z"));
+        assertThat(freeTime.day(saturday.plusDays(2)).starts())
+                .containsExactly(Instant.parse("2027-03-15T14:00:00Z"));
+    }
+
+    @Test
+    void rangeRejectsEmptyRangeAndDaysOutsideIt() {
+        LocalDate day = LocalDate.parse("2026-11-03");
+
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> slotService.freeTime(classic.getId(), day, day, null));
+
+        var freeTime = slotService.freeTime(classic.getId(), day, day.plusDays(2), null).orElseThrow();
+
+        assertThatIllegalArgumentException().isThrownBy(() -> freeTime.day(day.plusDays(2)));
+        assertThatIllegalArgumentException().isThrownBy(() -> freeTime.day(day.minusDays(1)));
     }
 
     @Test

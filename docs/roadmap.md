@@ -859,6 +859,11 @@ Owner step, no code.
   1. `feat(bot): reschedule`
   1. `test(bot): reschedule conversations`
   1. `docs: bot reschedule`
+- **Then:** `feature/api-free-days` — `perf(bot): free days in one pass` (issue #180)
+  1. `refactor(schedule): read free time of a day range once`
+  1. `test(schedule): free time reads the same statements for any number of days`
+  1. `perf(bot): free days in one pass`
+  1. `docs: free days in one pass`
 
 ### M2-5 · Chats and take-over
 

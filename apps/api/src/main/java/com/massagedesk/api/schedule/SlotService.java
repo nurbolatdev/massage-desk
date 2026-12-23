@@ -7,21 +7,25 @@ import com.massagedesk.api.schedule.SlotCalculator.Interval;
 import com.massagedesk.api.schedule.SlotCalculator.WorkingBlock;
 import com.massagedesk.api.settings.SettingsRepository;
 import java.time.Clock;
+import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Free start times for a service on one day. Free time is computed by code from the stored schedule;
- * the window is the local day in the master's time zone.
+ * Free start times for a service on one day or a run of days. Free time is computed by code from
+ * the stored schedule; a day is the local day in the master's time zone.
  */
 @Service
 public class SlotService {
@@ -63,15 +67,31 @@ public class SlotService {
     }
 
     /**
-     * Returns the free starts, or empty when the service is unknown, or when it is inactive and
-     * {@code excludeAppointmentId} is not a confirmed appointment for that service. When
-     * {@code excludeAppointmentId} points to a confirmed appointment, that appointment does not
-     * occupy time and its booked length is used instead of the service length; an unknown or
-     * non-confirmed appointment is ignored.
+     * Returns the free starts of one day, or empty in the same cases as {@link #freeTime}.
      */
     @Transactional(readOnly = true)
     public Optional<DaySlots> freeStarts(
             UUID serviceId, LocalDate day, @Nullable UUID excludeAppointmentId) {
+        return freeTime(serviceId, day, day.plusDays(1), excludeAppointmentId).map(t -> t.day(day));
+    }
+
+    /**
+     * Reads the free time of the local days {@code [from, until)} once, for all of them together.
+     *
+     * <p>Returns empty when the service is unknown, or when it is inactive and
+     * {@code excludeAppointmentId} is not a confirmed appointment for that service. When
+     * {@code excludeAppointmentId} points to a confirmed appointment, that appointment does not
+     * occupy time and its booked length is used instead of the service length; an unknown or
+     * non-confirmed appointment is ignored.
+     *
+     * @throws IllegalArgumentException when {@code from} is not before {@code until}
+     */
+    @Transactional(readOnly = true)
+    public Optional<FreeTime> freeTime(
+            UUID serviceId, LocalDate from, LocalDate until, @Nullable UUID excludeAppointmentId) {
+        if (!from.isBefore(until)) {
+            throw new IllegalArgumentException("from must be before until: " + from + " .. " + until);
+        }
         Optional<Appointment> moving = excludeAppointmentId == null
                 ? Optional.empty()
                 : appointments.findById(excludeAppointmentId)
@@ -89,12 +109,16 @@ public class SlotService {
         UUID excludedId = moving.map(Appointment::getId).orElse(null);
 
         ZoneId zone = settings.get().getTimeZone();
-        Instant windowStart = day.atStartOfDay(zone).toInstant();
-        Instant windowEnd = day.plusDays(1).atStartOfDay(zone).toInstant();
+        Instant windowStart = from.atStartOfDay(zone).toInstant();
+        Instant windowEnd = until.atStartOfDay(zone).toInstant();
 
-        List<WorkingBlock> blocks = workingHours.findByWeekdayOrderByStartTimeAsc(day.getDayOfWeek()).stream()
-                .map(h -> new WorkingBlock(h.getStartTime(), h.getEndTime()))
-                .toList();
+        Map<DayOfWeek, List<WorkingBlock>> blocks = workingHours.findAllByOrderByWeekdayAscStartTimeAsc().stream()
+                .collect(Collectors.groupingBy(
+                        WorkingHours::getWeekday,
+                        () -> new EnumMap<>(DayOfWeek.class),
+                        Collectors.mapping(
+                                h -> new WorkingBlock(h.getStartTime(), h.getEndTime()),
+                                Collectors.toList())));
         List<Interval> busy = new ArrayList<>();
         timeOff.findOverlapping(windowStart, windowEnd)
                 .forEach(t -> busy.add(new Interval(t.getPeriod().start(), t.getPeriod().end())));
@@ -102,15 +126,15 @@ public class SlotService {
                 .filter(a -> !a.getId().equals(excludedId))
                 .forEach(a -> busy.add(new Interval(a.getPeriod().start(), a.getPeriod().end())));
 
-        List<Instant> starts = calculator.freeStarts(new SlotCalculator.Request(
-                day,
+        return Optional.of(new FreeTime(
+                from,
+                until,
                 zone,
-                blocks,
-                busy,
                 duration,
                 properties.step(),
-                clock.instant().plus(properties.minNotice())));
-        return Optional.of(new DaySlots(day, zone, duration, starts));
+                clock.instant().plus(properties.minNotice()),
+                blocks,
+                busy));
     }
 
     /**

@@ -164,4 +164,20 @@ class BotListsMoveTests {
                         "other_day");
         assertThat(timeMenu.rows().getFirst().title()).isEqualTo("10:30");
     }
+
+    @Test
+    void moveDayListSkipsADayWhoseOnlyFreeTimeIsTheCurrentStart() {
+        jdbc.update("update working_hours set end_time = '11:00' where id = ?", hoursId);
+
+        Turn dayTurn = lists.moveDayList(item, null).orElseThrow();
+
+        ListMenu dayMenu = (ListMenu) dayTurn.replies().getFirst();
+        assertThat(dayMenu.rows())
+                .extracting(Row::id)
+                .containsExactly(
+                        "day:2026-11-10",
+                        "day:2026-11-17",
+                        "day:2026-11-24",
+                        "day:2026-12-01");
+    }
 }
