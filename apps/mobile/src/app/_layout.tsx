@@ -19,6 +19,7 @@ function RootNavigator() {
         <Stack.Protected guard={status === "signedIn"}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="appointment/[id]" />
+          <Stack.Screen name="chat/[id]" />
           <Stack.Screen name="new-appointment" />
           <Stack.Screen name="reschedule/[id]" />
           <Stack.Screen name="time-off/index" />
