@@ -53,6 +53,8 @@ class DomainErrorHandler extends ResponseEntityExceptionHandler {
     ResponseEntity<ProblemDetail> conversation(ConversationException e) {
         HttpStatus status = switch (e.reason()) {
             case CONVERSATION_NOT_FOUND -> HttpStatus.NOT_FOUND;
+            case REPLY_WINDOW_CLOSED -> HttpStatus.CONFLICT;
+            case MESSAGE_NOT_SENT -> HttpStatus.BAD_GATEWAY;
         };
         return problem(status, e.getMessage(), code(e.reason()));
     }

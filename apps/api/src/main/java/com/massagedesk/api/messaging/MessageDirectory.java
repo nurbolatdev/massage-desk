@@ -5,6 +5,7 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -42,6 +43,13 @@ class MessageDirectory {
                 .param("limit", limit)
                 .query((rs, rowNum) -> row(rs))
                 .list();
+    }
+
+    Optional<Row> byId(UUID messageId) {
+        return jdbc.sql("select id, author, body, created_at from messages where id = :id")
+                .param("id", messageId)
+                .query((rs, rowNum) -> row(rs))
+                .optional();
     }
 
     private static Row row(ResultSet rs) throws SQLException {

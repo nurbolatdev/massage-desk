@@ -150,4 +150,11 @@ class ConversationStore {
                 .param("id", id)
                 .update();
     }
+
+    /** The master answered: the bot stays silent and the request for help is settled. */
+    void takeOver(UUID id) {
+        jdbc.sql("update conversations set human_mode = true, needs_attention = false where id = :id")
+                .param("id", id)
+                .update();
+    }
 }

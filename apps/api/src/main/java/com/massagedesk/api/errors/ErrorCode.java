@@ -27,6 +27,8 @@ public enum ErrorCode {
     INVALID_REQUEST,
     /** The time off period is not valid. */
     INVALID_TIME_OFF,
+    /** WhatsApp did not accept the message. */
+    MESSAGE_NOT_SENT,
     /** The appointment is not confirmed any more. */
     NOT_CONFIRMED,
     /** The appointment has not started yet. */
@@ -35,6 +37,8 @@ public enum ErrorCode {
     OUTSIDE_SCHEDULE,
     /** Another client already has this phone number. */
     PHONE_TAKEN,
+    /** The 24-hour reply window is closed. */
+    REPLY_WINDOW_CLOSED,
     /** No service with this id. */
     SERVICE_NOT_FOUND,
     /** No time off with this id. */

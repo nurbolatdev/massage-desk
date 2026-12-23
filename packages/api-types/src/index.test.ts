@@ -347,6 +347,13 @@ describe("generated /conversations/{id}/messages types", () => {
     expectTypeOf<Query["before"]>().toEqualTypeOf<string | undefined>();
     expect(true).toBe(true);
   });
+
+  it("types the reply body and the 201 response", () => {
+    type Reply = paths["/conversations/{id}/messages"]["post"];
+    expectTypeOf<Reply["requestBody"]["content"]["application/json"]>().toEqualTypeOf<{ text: string }>();
+    expectTypeOf<Reply["responses"][201]["content"]["application/json"]>().toEqualTypeOf<Message>();
+    expect(true).toBe(true);
+  });
 });
 
 describe("error types", () => {
@@ -368,10 +375,12 @@ describe("error types", () => {
       | "INVALID_PHONE"
       | "INVALID_REQUEST"
       | "INVALID_TIME_OFF"
+      | "MESSAGE_NOT_SENT"
       | "NOT_CONFIRMED"
       | "NOT_STARTED"
       | "OUTSIDE_SCHEDULE"
       | "PHONE_TAKEN"
+      | "REPLY_WINDOW_CLOSED"
       | "SERVICE_NOT_FOUND"
       | "TIME_OFF_NOT_FOUND"
       | "TIME_TAKEN"

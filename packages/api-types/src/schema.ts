@@ -239,7 +239,8 @@ export interface paths {
         /** Messages of a conversation, the newest first */
         get: operations["listMessages"];
         put?: never;
-        post?: never;
+        /** Reply to the client as the master; the bot stops answering */
+        post: operations["sendMessage"];
         delete?: never;
         options?: never;
         head?: never;
@@ -769,7 +770,7 @@ export interface components {
          * @description machine-readable reason of an error response
          * @enum {string}
          */
-        ErrorCode: "APPOINTMENT_CONFLICT" | "APPOINTMENT_NOT_FOUND" | "CLIENT_NOT_FOUND" | "CONVERSATION_NOT_FOUND" | "IDEMPOTENCY_KEY_REUSED" | "INVALID_HOURS" | "INVALID_PHONE" | "INVALID_REQUEST" | "INVALID_TIME_OFF" | "NOT_CONFIRMED" | "NOT_STARTED" | "OUTSIDE_SCHEDULE" | "PHONE_TAKEN" | "SERVICE_NOT_FOUND" | "TIME_OFF_NOT_FOUND" | "TIME_TAKEN" | "UNKNOWN_TIME_ZONE";
+        ErrorCode: "APPOINTMENT_CONFLICT" | "APPOINTMENT_NOT_FOUND" | "CLIENT_NOT_FOUND" | "CONVERSATION_NOT_FOUND" | "IDEMPOTENCY_KEY_REUSED" | "INVALID_HOURS" | "INVALID_PHONE" | "INVALID_REQUEST" | "INVALID_TIME_OFF" | "MESSAGE_NOT_SENT" | "NOT_CONFIRMED" | "NOT_STARTED" | "OUTSIDE_SCHEDULE" | "PHONE_TAKEN" | "REPLY_WINDOW_CLOSED" | "SERVICE_NOT_FOUND" | "TIME_OFF_NOT_FOUND" | "TIME_TAKEN" | "UNKNOWN_TIME_ZONE";
         FirstResponseTimeResponse: {
             /**
              * Format: int64
@@ -894,6 +895,10 @@ export interface components {
              * @description ISO-8601 with offset; the booked length is kept
              */
             start: string;
+        };
+        SendMessageRequest: {
+            /** @description surrounding whitespace is removed */
+            text: string;
         };
         ServiceResponse: {
             /** @description inactive services cannot be booked */
@@ -1769,6 +1774,68 @@ export interface operations {
             };
             /** @description no such conversation */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    sendMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendMessageRequest"];
+            };
+        };
+        responses: {
+            /** @description the sent message */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponse"];
+                };
+            };
+            /** @description invalid id or text */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description no such conversation */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description the 24-hour reply window is closed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description WhatsApp did not accept the message */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };
