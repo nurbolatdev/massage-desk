@@ -2,10 +2,7 @@ import type { TextStyle, ViewStyle } from "react-native";
 
 // Design tokens. The user is an elderly master: large text, large touch targets, high contrast.
 export const colors = {
-  background: "#F6F5F2",
   surface: "#FFFFFF",
-  text: "#1B1B1B",
-  textMuted: "#5C5C5C",
   primary: "#1F6F5C",
   onPrimary: "#FFFFFF",
   onPrimaryMuted: "#CDEDE3",
@@ -55,21 +52,13 @@ export const fontSize = {
   hero: 34,
 } as const;
 
-export const spacing = {
-  xs: 4,
-  sm: 8,
-  md: 16,
-  lg: 24,
-  xl: 32,
-} as const;
-
 /** Minimum touch target, dp. */
 export const minTouch = 56;
 
 export const radius = 14;
 
-// Design-language tokens (DESIGN.md). The old keys above (background, text, fontSize,
-// spacing, radius, ...) belong to screens that have not yet moved to the design language;
+// Design-language tokens (DESIGN.md). The old keys above (fontSize, radius, border, ...)
+// belong to screens that have not yet moved to the design language;
 // new screens and components use only `colors` design keys, typography, space, radii, size.
 export const typography = {
   title: { fontSize: 32, fontWeight: "800", lineHeight: 37 },

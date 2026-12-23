@@ -893,10 +893,45 @@ Owner step, no code.
     1. `feat(mobile): waiting banner on today`
     1. `feat(mobile): waiting badge on the chats tab`
     1. `docs: waiting banner and chats badge`
+    1. `fix(mobile): refresh the waiting count on today`
 - **Then:** `feature/mobile-chats-list` — `feat(mobile): chat list`
-  - The list of conversations, the waiting ones first.
-- **Then:** `feature/mobile-chat` — `feat(mobile): conversation screen`
-  - Reading a conversation and choosing who answers.
+  - The list of conversations, the waiting ones first: data, row texts and row components.
+  - **Commits:**
+    1. `feat(mobile): conversation list data`
+    1. `feat(mobile): chat row texts and list states`
+    1. `feat(mobile): full-width segmented control`
+    1. `feat(mobile): chat rows`
+    1. `fix(mobile): chat list errors and phone wrapping`
+- **Then:** `feature/mobile-chats-screen` — `feat(mobile): chat list screen`
+  - The Chats tab with the list, the filter and its states.
+  - **Commits:**
+    1. `feat(mobile): chat list screen`
+    1. `docs: chat list`
+- **Then:** `feature/mobile-chat` — `feat(mobile): conversation data`
+  - The conversation, its message history, the client's next appointment, the bot or master switch and all texts.
+  - **Commits:**
+    1. `refactor(mobile): shared paging logic`
+    1. `feat(mobile): conversation and message requests`
+    1. `feat(mobile): conversation hooks`
+    1. `feat(mobile): conversation texts and view data`
+    1. `docs: split of the conversation screen`
+    1. `fix(mobile): keep the open chat fresh`
+- **Then:** `feature/mobile-chat-components` — `feat(mobile): conversation components`
+  - The header with the bot or master switch, message bubbles, day labels and notices.
+  - **Commits:**
+    1. `feat(mobile): segment colours and disabled state`
+    1. `feat(mobile): conversation header`
+    1. `feat(mobile): message bubbles`
+    1. `feat(mobile): conversation notices`
+    1. `docs: commits of the conversation components`
+- **Then:** `feature/mobile-chat-screen` — `feat(mobile): conversation screen`
+  - Reading a conversation and choosing who answers; chat rows open it.
+  - **Commits:**
+    1. `refactor(mobile): shared show more button`
+    1. `feat(mobile): message list`
+    1. `feat(mobile): conversation screen`
+    1. `feat(mobile): open a conversation from the chat list`
+    1. `docs: conversation screen`
 - **Then:** `feature/mobile-chat-reply` — `feat(mobile): reply as the master`
   - The reply field and quick replies.
 - **Then:** `feature/mobile-chat-templates` — `feat(mobile): whatsapp templates`
