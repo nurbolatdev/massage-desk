@@ -867,14 +867,28 @@ Owner step, no code.
 
 ### M2-5 · Chats and take-over
 
-- **Branch:** `feature/mobile-chats`
-- **Pull request:** `feat(mobile): chats and take-over`
+- **Branch:** `feature/api-conversations`
+- **Pull request:** `feat(api): conversations and human mode`
 - **Depends on:** M2-3, M1-11
-- **Also (from M1-11):** the «… ждут вашего ответа» banner on Today and the badge on the Chats tab.
+- **Also (from M1-11):** the «… ждут вашего ответа» banner on Today and the badge on the Chats tab (in `feature/mobile-chats-data`).
 - **Commits:**
-  1. `feat(api): conversations api and human mode`
-  1. `feat(mobile): chat list and conversation`
-  1. `feat(mobile): reply as the master`
+  1. `feat(messaging): conversation read model`
+  1. `feat(api): conversation list and waiting count`
+  1. `feat(api): one conversation`
+  1. `feat(api): human mode of a conversation`
+  1. `docs: conversations api and human mode`
+- **Then:** `feature/api-conversation-messages` — `feat(api): messages and master replies`
+  - Message history and text replies from the master; a reply switches the conversation to the master.
+- **Then:** `feature/mobile-chats-data` — `feat(mobile): waiting banner and chats badge`
+  - Conversation data with live updates, the banner on Today and the badge on the Chats tab.
+- **Then:** `feature/mobile-chats-list` — `feat(mobile): chat list`
+  - The list of conversations, the waiting ones first.
+- **Then:** `feature/mobile-chat` — `feat(mobile): conversation screen`
+  - Reading a conversation and choosing who answers.
+- **Then:** `feature/mobile-chat-reply` — `feat(mobile): reply as the master`
+  - The reply field and quick replies.
+- **Then:** `feature/mobile-chat-templates` — `feat(mobile): whatsapp templates`
+  - Choosing and sending a template; depends on templates approved by Meta.
 
 ### M2-6 · Admin: conversations and webhook diagnostics
 

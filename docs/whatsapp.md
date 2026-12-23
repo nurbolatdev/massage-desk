@@ -57,7 +57,7 @@ Official **WhatsApp Cloud API** by Meta. Unofficial clients are not used: they v
 
 - `ClientMessageReceived(conversationId, clientId, waMessageId, text, replyId)` ✅ — published by `WebhookDeliveries` after `InboundMessages.store` commits and `webhook_logs` is saved, outside any database transaction, in delivery order, only for newly stored messages (never for duplicates or failed deliveries). Each listener call is wrapped in `try/catch`: a runtime exception is logged at `WARN` (exception class name only) without blocking subsequent events, and the webhook response is always `200`.
 - `BookingBot` ✅ — synchronous `@EventListener` for `ClientMessageReceived`:
-  - checks `settings.bot_enabled` and `conversations.human_mode`: silent when the bot is disabled, the conversation does not exist, or `human_mode` is `true`;
+  - checks `settings.bot_enabled` and `conversations.human_mode`: silent when the bot is disabled, the conversation does not exist, or `human_mode` is `true` (staff change it with `PATCH /conversations/{id}`);
   - stores conversation state in `bot_sessions` (steps `menu`, `service`, `day`, `time`, `confirm`, `move_pick`, `cancel_pick`, `cancel_confirm`); a session lives for 24 hours (`updated_at + 24 h > now` from the API clock; at 24 h or older it restarts from `menu`);
   - saves the next state to `bot_sessions` before sending replies, so a failed send leaves the conversation on that step and the next client message repeats the prompt;
   - sends replies only through `OutboundMessages.send(..., Author.BOT, ...)` (called only by `BookingBot`), which refuses to run inside a database transaction (`IllegalStateException`);
