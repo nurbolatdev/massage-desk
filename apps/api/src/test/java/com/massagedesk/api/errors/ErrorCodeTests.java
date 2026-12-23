@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.massagedesk.api.booking.BookingException;
 import com.massagedesk.api.clients.ClientException;
+import com.massagedesk.api.messaging.ConversationException;
 import com.massagedesk.api.schedule.ScheduleException;
 import com.massagedesk.api.settings.SettingsException;
 import java.util.Arrays;
@@ -29,7 +30,8 @@ class ErrorCodeTests {
     private static Set<String> reasons() {
         Set<String> all = new TreeSet<>();
         Stream.of(BookingException.Reason.values(), ClientException.Reason.values(),
-                ScheduleException.Reason.values(), SettingsException.Reason.values())
+                ConversationException.Reason.values(), ScheduleException.Reason.values(),
+                SettingsException.Reason.values())
                 .forEach(values -> all.addAll(names(values)));
         return all;
     }

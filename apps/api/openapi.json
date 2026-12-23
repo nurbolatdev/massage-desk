@@ -833,6 +833,54 @@
         "tags" : [ "messaging" ]
       }
     },
+    "/conversations/{id}" : {
+      "get" : {
+        "operationId" : "getConversation",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConversationResponse"
+                }
+              }
+            },
+            "description" : "the conversation"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description" : "invalid id"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description" : "no such conversation"
+          }
+        },
+        "summary" : "One conversation",
+        "tags" : [ "messaging" ]
+      }
+    },
     "/devices" : {
       "post" : {
         "operationId" : "registerDevice",
@@ -2093,7 +2141,7 @@
       "ErrorCode" : {
         "type" : "string",
         "description" : "machine-readable reason of an error response",
-        "enum" : [ "APPOINTMENT_CONFLICT", "APPOINTMENT_NOT_FOUND", "CLIENT_NOT_FOUND", "IDEMPOTENCY_KEY_REUSED", "INVALID_HOURS", "INVALID_PHONE", "INVALID_REQUEST", "INVALID_TIME_OFF", "NOT_CONFIRMED", "NOT_STARTED", "OUTSIDE_SCHEDULE", "PHONE_TAKEN", "SERVICE_NOT_FOUND", "TIME_OFF_NOT_FOUND", "TIME_TAKEN", "UNKNOWN_TIME_ZONE" ]
+        "enum" : [ "APPOINTMENT_CONFLICT", "APPOINTMENT_NOT_FOUND", "CLIENT_NOT_FOUND", "CONVERSATION_NOT_FOUND", "IDEMPOTENCY_KEY_REUSED", "INVALID_HOURS", "INVALID_PHONE", "INVALID_REQUEST", "INVALID_TIME_OFF", "NOT_CONFIRMED", "NOT_STARTED", "OUTSIDE_SCHEDULE", "PHONE_TAKEN", "SERVICE_NOT_FOUND", "TIME_OFF_NOT_FOUND", "TIME_TAKEN", "UNKNOWN_TIME_ZONE" ]
       },
       "FirstResponseTimeResponse" : {
         "type" : "object",

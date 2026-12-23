@@ -112,6 +112,34 @@ class ConversationsControllerTests {
                 .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
     }
 
+    @Test
+    void readsOneConversationAsTheListShowsIt() throws Exception {
+        UUID id = newConversation("+998900001424");
+        inbound(id, "wamid.api-3", NOW.minus(Duration.ofHours(1)));
+
+        Map<String, Object> one = JsonPath.read(body("/conversations/" + id), "$");
+
+        assertThat(one).isEqualTo(listed(id));
+    }
+
+    @Test
+    void unknownConversationIsNotFound() throws Exception {
+        send(get("/conversations/" + UUID.randomUUID()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("conversation not found"))
+                .andExpect(jsonPath("$.code").value("CONVERSATION_NOT_FOUND"));
+    }
+
+    @Test
+    void malformedIdIsBadRequestAndSummaryIsNotTakenForAnId() throws Exception {
+        send(get("/conversations/not-a-uuid"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+        send(get("/conversations/summary"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.waiting").isNumber());
+    }
+
     private ResultActions send(MockHttpServletRequestBuilder request) throws Exception {
         return mvc.perform(request.with(jwt().jwt(j -> j.subject(UUID.randomUUID().toString()))
                 .authorities(new SimpleGrantedAuthority(StaffRole.MASTER.authority()))));

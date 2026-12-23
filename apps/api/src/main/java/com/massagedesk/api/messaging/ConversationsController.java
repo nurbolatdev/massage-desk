@@ -10,8 +10,10 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import java.util.List;
+import java.util.UUID;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -49,5 +51,18 @@ class ConversationsController {
     @GetMapping(value = "/summary", produces = MediaType.APPLICATION_JSON_VALUE)
     ConversationsSummaryResponse getConversationsSummary() {
         return new ConversationsSummaryResponse(conversations.waitingCount());
+    }
+
+    @Operation(summary = "One conversation")
+    @ApiResponse(responseCode = "200", description = "the conversation")
+    @ApiResponse(responseCode = "400", description = "invalid id",
+            content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                    schema = @Schema(implementation = ApiProblem.class)))
+    @ApiResponse(responseCode = "404", description = "no such conversation",
+            content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                    schema = @Schema(implementation = ApiProblem.class)))
+    @GetMapping(value = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
+    ConversationResponse getConversation(@PathVariable UUID id) {
+        return ConversationResponse.from(conversations.get(id));
     }
 }

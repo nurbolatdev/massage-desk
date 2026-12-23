@@ -211,6 +211,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/conversations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One conversation */
+        get: operations["getConversation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/devices": {
         parameters: {
             query?: never;
@@ -734,7 +751,7 @@ export interface components {
          * @description machine-readable reason of an error response
          * @enum {string}
          */
-        ErrorCode: "APPOINTMENT_CONFLICT" | "APPOINTMENT_NOT_FOUND" | "CLIENT_NOT_FOUND" | "IDEMPOTENCY_KEY_REUSED" | "INVALID_HOURS" | "INVALID_PHONE" | "INVALID_REQUEST" | "INVALID_TIME_OFF" | "NOT_CONFIRMED" | "NOT_STARTED" | "OUTSIDE_SCHEDULE" | "PHONE_TAKEN" | "SERVICE_NOT_FOUND" | "TIME_OFF_NOT_FOUND" | "TIME_TAKEN" | "UNKNOWN_TIME_ZONE";
+        ErrorCode: "APPOINTMENT_CONFLICT" | "APPOINTMENT_NOT_FOUND" | "CLIENT_NOT_FOUND" | "CONVERSATION_NOT_FOUND" | "IDEMPOTENCY_KEY_REUSED" | "INVALID_HOURS" | "INVALID_PHONE" | "INVALID_REQUEST" | "INVALID_TIME_OFF" | "NOT_CONFIRMED" | "NOT_STARTED" | "OUTSIDE_SCHEDULE" | "PHONE_TAKEN" | "SERVICE_NOT_FOUND" | "TIME_OFF_NOT_FOUND" | "TIME_TAKEN" | "UNKNOWN_TIME_ZONE";
         FirstResponseTimeResponse: {
             /**
              * Format: int64
@@ -1593,6 +1610,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConversationsSummaryResponse"];
+                };
+            };
+        };
+    };
+    getConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the conversation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationResponse"];
+                };
+            };
+            /** @description invalid id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description no such conversation */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
                 };
             };
         };

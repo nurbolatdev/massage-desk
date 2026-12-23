@@ -4,6 +4,7 @@ import com.massagedesk.api.settings.Settings;
 import com.massagedesk.api.settings.SettingsService;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,6 +32,15 @@ class ConversationService {
                 .stream()
                 .map(row -> new ConversationView(row, current.getTimeZone()))
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    ConversationView get(UUID id) {
+        Settings current = settings.current();
+        return directory.byId(id, current.isBotEnabled())
+                .map(row -> new ConversationView(row, current.getTimeZone()))
+                .orElseThrow(() -> new ConversationException(
+                        ConversationException.Reason.CONVERSATION_NOT_FOUND, "conversation not found"));
     }
 
     @Transactional(readOnly = true)
