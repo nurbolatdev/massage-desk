@@ -907,8 +907,18 @@ Owner step, no code.
   - **Commits:**
     1. `feat(mobile): chat list screen`
     1. `docs: chat list`
-- **Then:** `feature/mobile-chat` — `feat(mobile): conversation screen`
-  - Reading a conversation and choosing who answers.
+- **Then:** `feature/mobile-chat` — `feat(mobile): conversation data`
+  - The conversation, its message history, the client's next appointment, the bot or master switch and all texts.
+  - **Commits:**
+    1. `refactor(mobile): shared paging logic`
+    1. `feat(mobile): conversation and message requests`
+    1. `feat(mobile): conversation hooks`
+    1. `feat(mobile): conversation texts and view data`
+    1. `docs: split of the conversation screen`
+- **Then:** `feature/mobile-chat-components` — `feat(mobile): conversation components`
+  - The header with the bot or master switch, message bubbles, day labels and notices.
+- **Then:** `feature/mobile-chat-screen` — `feat(mobile): conversation screen`
+  - Reading a conversation and choosing who answers; chat rows open it.
 - **Then:** `feature/mobile-chat-reply` — `feat(mobile): reply as the master`
   - The reply field and quick replies.
 - **Then:** `feature/mobile-chat-templates` — `feat(mobile): whatsapp templates`
