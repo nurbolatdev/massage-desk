@@ -5,6 +5,10 @@ export const queryKeys = {
     one: (id: string) => ["clients", id] as const,
     search: (q: string) => ["clients", "search", q] as const,
   },
+  conversations: {
+    all: ["conversations"] as const,
+    summary: ["conversations", "summary"] as const,
+  },
   services: ["services"] as const,
   workingHours: ["workingHours"] as const,
   slots: {
