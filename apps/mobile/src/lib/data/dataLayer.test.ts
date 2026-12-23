@@ -5,12 +5,12 @@ import { persistQueryClientRestore, persistQueryClientSave } from "@tanstack/rea
 import { createApi } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 import { createPersister, createQueryClient, CACHE_MAX_AGE, CACHE_VERSION } from "@/lib/query/queryClient";
+import { invalidateAppointments } from "@/lib/realtime/appointmentChanges";
 import {
-  invalidateAppointments,
-  subscribeAppointmentChanges,
+  subscribeTableChanges,
   type ChangeChannel,
   type ChangeFilter,
-} from "@/lib/realtime/appointmentChanges";
+} from "@/lib/realtime/tableChanges";
 
 import { fetchAppointments, type AppointmentListItem } from "./appointments";
 import { queryKeys } from "./queryKeys";
@@ -134,7 +134,11 @@ describe("data layer", () => {
     stops.push(observer.subscribe(() => undefined));
 
     const channel = fakeChannel();
-    stops.push(subscribeAppointmentChanges(channel.client, () => void invalidateAppointments(client)));
+    stops.push(
+      subscribeTableChanges(channel.client, "appointments-changes", ["appointments"], () => {
+        void invalidateAppointments(client);
+      }),
+    );
 
     server.list = [...server.list, makeItem("a2", "2026-11-03T12:00:00+05:00")];
     expect(fetch).toHaveBeenCalledTimes(1);
