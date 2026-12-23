@@ -8,6 +8,7 @@ export const queryKeys = {
   conversations: {
     all: ["conversations"] as const,
     summary: ["conversations", "summary"] as const,
+    list: ["conversations", "list"] as const,
   },
   services: ["services"] as const,
   workingHours: ["workingHours"] as const,
