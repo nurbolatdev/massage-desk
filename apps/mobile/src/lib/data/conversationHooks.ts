@@ -1,9 +1,9 @@
-import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type InfiniteData, useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, unwrap } from "@/lib/api";
 
 import { cardLoad } from "./appointmentCard";
-import { fetchConversations, nextConversationsOffset, toConversations } from "./conversations";
+import { type Conversation, fetchConversations, nextConversationsOffset, toConversations } from "./conversations";
 import { useSettings } from "./hooks";
 import { queryKeys } from "./queryKeys";
 
@@ -48,6 +48,16 @@ export function useConversations() {
     if (list.isFetching) return;
     // A next page on top of pages that failed to refresh would hide the failure and leave them old.
     if (list.isRefetchError && (await list.refetch()).isError) return;
+    const state = () => queryClient.getQueryState<InfiniteData<Conversation[]>>(queryKeys.conversations.list);
+    const pages = state()?.data?.pages.length ?? 0;
+    const updates = state()?.dataUpdateCount ?? 0;
+    const next = await list.fetchNextPage();
+    // No state: the cache was cleared while the page was loading.
+    if (next.isError || !state() || (state()?.data?.pages.length ?? 0) > pages) return;
+    // A live update cancels the request: let its refresh finish and ask once more.
+    // Without a refresh, running or done, the request was dropped for another reason.
+    if (!next.isFetching && (state()?.dataUpdateCount ?? 0) <= updates) return;
+    if (next.isFetching && (await list.refetch({ cancelRefetch: false })).isError) return;
     await list.fetchNextPage();
   };
 

@@ -6,7 +6,7 @@ Expo SDK 58, Expo Router (`apps/mobile/src/app`), installed as an APK via EAS Bu
 |---|---|---|
 | Today | Next client in large type, call and WhatsApp buttons, day list | Done in M1-11; see [Today](#today) |
 | Calendar | Week and month | Week and month views, days off done in M1-14; see [Calendar](#calendar) |
-| Chats | Conversations and "I'll answer" take-over | M2 |
+| Chats | Conversations and "I'll answer" take-over | Conversation list done in M2-5; take-over still to come; see [Chats](#chats) |
 | Settings | Days off and vacation; services | Days off done in M1-15; services done in M1-24; see [Days off and vacation](#days-off-and-vacation), [Services](#services) and [Add and edit a service](#add-and-edit-a-service) |
 
 **UX for an elderly user:** text 18–34, touch targets ≥ 56dp, high contrast, verbs on buttons, confirmation for destructive actions, plain wording. Tokens only from `src/theme`.
@@ -17,7 +17,7 @@ Expo SDK 58, Expo Router (`apps/mobile/src/app`), installed as an APK via EAS Bu
 
 Done: next client in large type with call and WhatsApp buttons; the rest of the day with free time; empty, bot-off, loading, offline and error states; a warning with «Обновить» when a refresh fails; the «Записать клиента» button and the «Записано» notice with «Отменить» after a booking (M1-13). Breaks between working blocks are shown as «Перерыв до …», and free time is shown only inside the working hours (none while the hours are unknown or on a day without hours) (M1-23).
 
-Done ([M2-5](roadmap.md#m2), part 3): when clients wait for the master's answer, Today shows a banner («2 клиента ждут вашего ответа») and the Chats tab shows the number on a badge. A tap on the banner opens Chats; the screen there is still a placeholder, the chat list comes in the next pull request.
+Done ([M2-5](roadmap.md#m2), part 3): when clients wait for the master's answer, Today shows a banner («2 клиента ждут вашего ответа») and the Chats tab shows the number on a badge. A tap on the banner opens Chats, see [Chats](#chats).
 
 - The banner is shown with the day list or the empty day, while the phone is online, the bot is not switched off and at least one client waits. Offline and with the bot off, their own banners stay and the waiting banner is hidden.
 - The badge does not depend on the state of Today: it shows the last known number, also offline and with the bot off.
@@ -45,6 +45,19 @@ Later:
 - partial time off is not drawn yet and free gaps do not subtract it
 - weekly days off are not used: the master works every day
 - «Свободно весь день» does not use the working hours yet (no start time)
+
+## Chats
+
+Done ([M2-5](roadmap.md#m2)): the list of conversations.
+
+- Clients who wait for the master's answer come first, under «Ждут вашего ответа», as highlighted cards with the name, time and last message. The other conversations follow in one card; the «Остальные чаты» heading is shown only when somebody waits.
+- The switch «Все» / «Нужна помощь» filters the list. «Нужна помощь · 2» counts the waiting clients among the loaded conversations.
+- The time is the last message in the master's time zone: «09:12» today, «вчера», otherwise a date such as «30 окт.».
+- In the other conversations the last message is marked «Бот» or «Вы»; a client's message has no mark. In a waiting card a client's message is quoted. A message without text is shown as «Сообщение без текста».
+- A client without a name is shown by phone number, with «+7» in the circle for +7 numbers and an icon for other countries.
+- The list loads 50 conversations at a time; «Показать ещё» loads the next ones. In «Нужна помощь» the button appears only while every loaded conversation is waiting. It is disabled offline and while the list is loading.
+- States: loading skeleton, no conversations, nobody waiting, offline without saved data, offline with the saved list and a banner, load error with «Обновить», a warning with «Обновить» when a refresh fails, and a message above the button when the next page fails.
+- Known gaps: a conversation cannot be opened yet, and the reason why a client waits is not shown.
 
 ## Appointment card
 
@@ -114,7 +127,7 @@ Opened from the row «Услуги и цены» in Settings. The second line of
 - The day is the master's day: it is computed in the time zone from the settings.
 - The last loaded data is kept on the device for 7 days and cleared at sign-out.
 - Offline, the app shows the saved schedule with a banner; edits are blocked.
-- Live updates: a change in `appointments` makes the app reload the list from the API; a change in `conversations` or `messages` makes it reload the number of waiting clients. Known limit: switching the bot on or off in the admin panel is not a live update, so the number reflects it only at the next data refresh.
+- Live updates: a change in `appointments` makes the app reload the list from the API; a change in `conversations` or `messages` makes it reload the chat list and the number of waiting clients. Known limit: switching the bot on or off in the admin panel is not a live update, so the number reflects it only at the next data refresh.
 
 ## Sign-in
 
