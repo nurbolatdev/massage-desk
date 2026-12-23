@@ -1,5 +1,6 @@
 import { describe, expect, it, jest } from "@jest/globals";
 import { render, screen, userEvent } from "@testing-library/react-native";
+import { StyleSheet } from "react-native";
 
 import { SegmentedControl } from "@/components/SegmentedControl";
 
@@ -41,5 +42,22 @@ describe("SegmentedControl", () => {
     await renderControl(onChange);
     await user.press(screen.getByRole("tab", { name: "Неделя" }));
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("shares the width equally between 48 dp segments when filled", async () => {
+    const onChange = jest.fn<(value: "week" | "month") => void>();
+    const user = userEvent.setup();
+    await render(<SegmentedControl options={OPTIONS} value="week" onChange={onChange} accessibilityLabel="Вид" fill />);
+
+    for (const tab of screen.getAllByRole("tab")) {
+      expect(StyleSheet.flatten(tab.props.style)).toMatchObject({ flex: 1, minHeight: 48 });
+    }
+    expect(screen.getByRole("tab", { name: "Неделя" }).props.accessibilityState).toMatchObject({ selected: true });
+    expect(screen.getByRole("tab", { name: "Месяц" }).props.accessibilityState).toMatchObject({ selected: false });
+
+    await user.press(screen.getByRole("tab", { name: "Неделя" }));
+    expect(onChange).not.toHaveBeenCalled();
+    await user.press(screen.getByRole("tab", { name: "Месяц" }));
+    expect(onChange).toHaveBeenCalledWith("month");
   });
 });
