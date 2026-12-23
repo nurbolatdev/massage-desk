@@ -2241,6 +2241,10 @@
             "format" : "uuid",
             "description" : "id of an existing client"
           },
+          "notifyClient" : {
+            "type" : "boolean",
+            "description" : "true tells the client in WhatsApp about this change when possible; missing or null sends nothing"
+          },
           "serviceId" : {
             "type" : "string",
             "format" : "uuid",
@@ -2555,6 +2559,10 @@
       "RescheduleAppointmentRequest" : {
         "type" : "object",
         "properties" : {
+          "notifyClient" : {
+            "type" : "boolean",
+            "description" : "true tells the client in WhatsApp about this change when possible; missing or null sends nothing"
+          },
           "start" : {
             "type" : "string",
             "format" : "date-time",

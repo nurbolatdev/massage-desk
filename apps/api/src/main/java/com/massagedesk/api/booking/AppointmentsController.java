@@ -110,7 +110,7 @@ class AppointmentsController {
                 : new RequestKey(StaffActors.userId(authentication), idempotencyKey);
         return AppointmentResponse.from(appointments.create(
                 request.clientId(), request.serviceId(), request.start().toInstant(),
-                AppointmentSource.MANUAL, StaffActors.of(authentication), key));
+                AppointmentSource.MANUAL, StaffActors.of(authentication), key, request.notifyClient()));
     }
 
     @Operation(summary = "Move an appointment to another start, keeping its length")
@@ -133,7 +133,8 @@ class AppointmentsController {
             @Parameter(description = "appointment id") @PathVariable UUID id,
             @Valid @RequestBody RescheduleAppointmentRequest request,
             @Parameter(hidden = true) Authentication authentication) {
-        return AppointmentResponse.from(appointments.reschedule(id, request.start().toInstant(), StaffActors.of(authentication)));
+        return AppointmentResponse.from(appointments.reschedule(
+                id, request.start().toInstant(), StaffActors.of(authentication), request.notifyClient()));
     }
 
     @Operation(summary = "Cancel an appointment")

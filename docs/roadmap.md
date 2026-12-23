@@ -10,7 +10,7 @@ Live progress: [milestones](https://github.com/nurbolatdev/massage-desk/mileston
 |---|---|---|---|
 | [M0 · Foundation](#m0) | Repository, CI, database schema, API and app skeletons, docs | — | 7 |
 | [M1 · Schedule](#m1) | The master runs the schedule in the app; admin panel basics; event log; deploy and APK | v0.1 | 23 |
-| [M2 · Button bot](#m2) | Clients book themselves in WhatsApp with buttons; chats in the app and the admin panel | v0.2 | 6 |
+| [M2 · Button bot](#m2) | Clients book themselves in WhatsApp with buttons; chats in the app and the admin panel | v0.2 | 7 |
 | [M3 · AI assistant](#m3) | Free-text understanding, guardrails, evals, AI diagnostics | v0.3 | 6 |
 | [M4 · Notifications & reports](#m4) | Push, reminders, morning summary, dashboard and reports | v0.4 | 4 |
 | [M5 · Pilot → v1.0](#m5) | Two-week pilot, fixes, monitoring, system health, release | v1.0 | 4 |
@@ -932,8 +932,26 @@ Owner step, no code.
     1. `feat(mobile): conversation screen`
     1. `feat(mobile): open a conversation from the chat list`
     1. `docs: conversation screen`
-- **Then:** `feature/mobile-chat-reply` — `feat(mobile): reply as the master`
+- **Then:** `feature/mobile-chat-reply` — `feat(mobile): reply sending`
+  - Sending a reply, its outcome and no accidental repeats.
+  - **Commits:**
+    1. `feat(mobile): send a message request`
+    1. `feat(mobile): reply outcome and repeat rules`
+    1. `feat(mobile): reply hook without accidental repeats`
+    1. `docs: split of the reply`
+    1. `fix(mobile): ask before resending an unconfirmed reply`
+    1. `fix(mobile): keep asking while a reply is unconfirmed`
+    1. `fix(mobile): keep the unconfirmed reply text in step with the history`
+- **Then:** `feature/mobile-chat-composer` — `feat(mobile): reply as the master`
   - The reply field and quick replies.
+  - **Commits:**
+    1. `feat(mobile): reply panel`
+    1. `feat(mobile): reply from the conversation screen`
+    1. `feat(mobile): keep the reply field above the keyboard`
+    1. `docs: reply as the master`
+    1. `fix(mobile): keep the unconfirmed reply warning after a quick reply`
+    1. `docs: repeat and quick reply rules`
+    1. `fix(mobile): keep the unknown reply after a refused repeat`
 - **Then:** `feature/mobile-chat-templates` — `feat(mobile): whatsapp templates`
   - Choosing and sending a template; depends on templates approved by Meta.
 
@@ -973,6 +991,26 @@ Owner step, no code.
   - Templates in Settings and in a conversation; depends on templates approved by Meta.
 - **Then:** `feature/api-delivery-errors` — `feat(api): delivery errors of messages`
   - Saving delivery statuses, then showing failed messages in the admin.
+
+### M2-7 · Notify the client about a booking by the master
+
+- **Branch:** `feature/messaging-appointment-notice`
+- **Pull request:** `feat(messaging): notify client about booking by master`
+- **Depends on:** M2-3, M1-7
+- **Issue:** #94
+- The API stores staff's decision whether to notify the client and, when asked, sends one WhatsApp message about the booking or move inside the 24-hour window.
+- **Commits:**
+  1. `feat(booking): store whether to notify the client`
+  1. `feat(bot): remember handled client notices`
+  1. `feat(messaging): send a message by client`
+  1. `feat(messaging): notify client about booking by master`
+  1. `docs: client notices about staff bookings`
+- **Then:** `feature/messaging-notice-templates` — `feat(messaging): notice templates and delivery status`
+  - Template messages outside the window and the result of a notice; depends on templates approved by Meta.
+- **Then:** `feature/mobile-appointment-notice` — `feat(mobile): choose whether to notify the client`
+  - The choice in the app when booking and moving, and honest dialog texts.
+- **Then:** `feature/admin-appointment-notice` — `feat(admin): choose whether to notify the client`
+  - The same in the admin panel when moving.
 
 ## M3 · AI assistant <a id="m3"></a>
 
