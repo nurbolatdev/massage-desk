@@ -18,7 +18,7 @@ export function createApi({ baseUrl, getAccessToken, onUnauthorized, fetch }: Ap
       const token = await getAccessToken();
       // Offline with a not-yet-refreshed token: nothing is sent, and the caller
       // keeps its cached data. Never sign out because the token is missing.
-      if (token === null) throw new ApiError("network");
+      if (token === null) throw new ApiError("network", { unsent: true });
       request.headers.set("Authorization", `Bearer ${token}`);
       return request;
     },

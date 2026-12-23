@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/admin/webhook-deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Webhook deliveries, the newest first */
+        get: operations["listWebhookDeliveries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/appointments": {
         parameters: {
             query?: never;
@@ -708,6 +725,8 @@ export interface components {
              * @description id of an existing client
              */
             clientId: string;
+            /** @description true tells the client in WhatsApp about this change when possible; missing or null sends nothing */
+            notifyClient?: boolean;
             /**
              * Format: uuid
              * @description id of an active service
@@ -890,6 +909,8 @@ export interface components {
             repeatClients: number;
         };
         RescheduleAppointmentRequest: {
+            /** @description true tells the client in WhatsApp about this change when possible; missing or null sends nothing */
+            notifyClient?: boolean;
             /**
              * Format: date-time
              * @description ISO-8601 with offset; the booked length is kept
@@ -997,6 +1018,29 @@ export interface components {
             /** @description IANA region id; fixed offsets are refused */
             timeZone?: string;
         };
+        WebhookDeliveryResponse: {
+            /** @description type of the first message or status; null for other and unknown, and when the value is not a type code */
+            detail: string | null;
+            /**
+             * Format: int64
+             * @description approximate processing time; null when the delivery was not processed
+             */
+            durationMs: number | null;
+            /** @description error code or exception class name; null when there was no error */
+            error: string | null;
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "message" | "status" | "other" | "unknown";
+            /**
+             * Format: date-time
+             * @description ISO-8601 with the master's UTC offset
+             */
+            receivedAt: string;
+            signatureValid: boolean;
+            /** @enum {string} */
+            status: "received" | "processed" | "duplicate" | "rejected" | "failed";
+        };
         WorkingBlock: {
             /** @description local time HH:mm in the master's time zone */
             end: string;
@@ -1026,6 +1070,42 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    listWebhookDeliveries: {
+        parameters: {
+            query?: {
+                /** @description only deliveries with this status */
+                status?: "received" | "processed" | "duplicate" | "rejected" | "failed";
+                /** @description id of the oldest delivery already loaded; older deliveries are returned */
+                before?: string;
+                /** @description page size, 1..200 */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description deliveries in the reverse order of arrival */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookDeliveryResponse"][];
+                };
+            };
+            /** @description invalid query parameter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
     listAppointments: {
         parameters: {
             query: {

@@ -50,11 +50,11 @@ describe("rescheduleAppointment", () => {
   it("sends POST /appointments/{id}/reschedule with the new start", async () => {
     const { api, fetch } = setup();
     const start = "2026-11-04T11:30:00+05:00";
-    const result = await rescheduleAppointment(api, "a1", start);
+    const result = await rescheduleAppointment(api, "a1", start, true);
     const request = fetch.mock.calls[0]?.[0];
     expect(request?.method).toBe("POST");
     expect(request?.url).toBe("https://api.test/appointments/a1/reschedule");
-    expect(await request?.json()).toEqual({ start });
+    expect(await request?.json()).toEqual({ start, notifyClient: true });
     expect(result).toEqual(response);
   });
 
@@ -64,7 +64,7 @@ describe("rescheduleAppointment", () => {
       async () =>
         new Response(JSON.stringify({ code: "TIME_TAKEN", message: "taken" }), { status: 409 }),
     );
-    await expect(rescheduleAppointment(api, "a1", "2026-11-04T11:30:00+05:00")).rejects.toMatchObject(
+    await expect(rescheduleAppointment(api, "a1", "2026-11-04T11:30:00+05:00", false)).rejects.toMatchObject(
       { status: 409, code: "TIME_TAKEN" },
     );
   });

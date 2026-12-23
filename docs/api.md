@@ -107,6 +107,7 @@ insert into profiles (user_id, role, display_name) values ('<auth user id>', 'ma
 | DELETE | `/devices/{id}` | ✅ M4 | Stop notifications on this phone |
 | GET | `/stats/overview?period&date` | ✅ M4 | Bookings, revenue, bot share, no-shows and repeat clients for a week, month or quarter (master and admin) |
 | GET | `/stats/activity?period&date` | ✅ M4 | Busy hours, first response time and the conversation funnel for a week, month or quarter (master and admin) |
+| GET | `/admin/webhook-deliveries?status&before&limit` | ✅ M2 | Webhook delivery log (admin only) |
 | GET | `/admin/*` | M1–M5 | Diagnostics (admin only) |
 
 ## Free time
@@ -147,9 +148,20 @@ Response `201`:
 - `409` (`application/problem+json`): the time is already booked.
 - `422` (`application/problem+json`): the time is outside working hours, in time off or in the past, or the `Idempotency-Key` was already used with another request.
 
+### Notifying the client
+
+`POST /appointments` and `POST /appointments/{id}/reschedule` accept an optional boolean `notifyClient`.
+
+- `true`: the client is told about this change in WhatsApp when possible (see [whatsapp.md](whatsapp.md#notices-about-staff-bookings)).
+- `false`: nothing is sent.
+- Missing or `null`: staff were not asked, so nothing is sent. A reschedule without the field also keeps the decision stored on the appointment.
+- Any other type, such as `1` or `"true"`, gives `400` (`INVALID_REQUEST`).
+
+The message goes out a minute or two after saving, and the response does not say whether it was delivered. A sent notice is the newest message of the conversation, so it can end its [waiting](#conversations) state.
+
 ### Idempotency-Key
 
-`POST /appointments` accepts an optional `Idempotency-Key` header (a UUID generated once per booking form) so a retry after a lost response does not book a second time or fail with a false `409`. Keys are scoped per staff member (token `sub`), and requests are compared by `clientId`, `serviceId` and the `start` instant (regardless of UTC offset).
+`POST /appointments` accepts an optional `Idempotency-Key` header (a UUID generated once per booking form) so a retry after a lost response does not book a second time or fail with a false `409`. Keys are scoped per staff member (token `sub`), and requests are compared by `clientId`, `serviceId` and the `start` instant (regardless of UTC offset). `notifyClient` is not compared: a repeat with another value returns the first response, keeps the first decision and does not give `422`.
 
 - Same key and body within 24 hours: returns `201` with the response as originally created (even if the appointment was later cancelled or rescheduled; read the list for current state). Concurrent retries with the same key serialize under the schedule lock and create one appointment.
 - Same key and different body: `422` (`IDEMPOTENCY_KEY_REUSED`).
@@ -311,6 +323,37 @@ Errors (`application/problem+json`):
 - `404` (`CONVERSATION_NOT_FOUND`): `conversation not found`.
 - `409` (`REPLY_WINDOW_CLOSED`): the client has not written in the last 24 hours, or has never written.
 - `502` (`MESSAGE_NOT_SENT`): `WhatsApp did not accept the message`; the reason is in the server log.
+
+## Webhook deliveries
+
+`GET /admin/webhook-deliveries?status&before&limit` returns a JSON array of the logged deliveries to the [WhatsApp webhook](whatsapp.md#webhook), the newest first. Admin only.
+
+```json
+[{"id":"<uuid>","kind":"message","detail":"text","signatureValid":true,"status":"processed","error":null,"receivedAt":"2026-11-03T10:15:00+05:00","durationMs":412},{"id":"<uuid>","kind":"unknown","detail":null,"signatureValid":false,"status":"rejected","error":"invalid_signature","receivedAt":"2026-11-03T10:14:00+05:00","durationMs":null}]
+```
+
+- `kind`: `message` when the delivery carries a message with a type, otherwise `status` when it carries a delivery status, otherwise `other`; `unknown` when no content was logged (a refused delivery or a body that could not be stored).
+- `detail`: the type of the first message (`text`, `interactive`, ...) or the first delivery status (`delivered`, ...). It is `null` for `other` and `unknown`, and when the value does not match `[a-z_]{1,32}`.
+- `signatureValid`: whether the signature of the request was verified.
+- `status`: `received`, `processed`, `duplicate`, `rejected` or `failed`.
+- `error`: an error code from the table below, the exception class name when processing failed, or `null` when there was no error.
+- `receivedAt` carries the master's offset.
+- `durationMs`: approximate processing time in milliseconds (the start comes from the database clock, the end from the API clock), without the bot's reply. It is `null` when the delivery was not processed: refused, not stored as JSON, or still `received`.
+
+`detail`, `error` and `durationMs` keep their keys when `null`. The content of a delivery is never returned.
+
+| `error` | `status` | Meaning |
+|---|---|---|
+| `app_secret_not_set` | `rejected` | `WHATSAPP_APP_SECRET` is empty, so no signature can be verified |
+| `missing_signature` | `rejected` | the `X-Hub-Signature-256` header is absent or blank |
+| `invalid_signature` | `rejected` | the header is malformed or does not match the body |
+| `body_too_large` | `rejected` | the body exceeds the 3 MiB limit |
+| `invalid_json` | `failed` | the signed body is not a JSON object |
+| `nul_character` | `failed` | the signed JSON contains `\u0000`, which the database cannot store |
+
+**Paging.** `limit` 1..200 (default 50); there is no total count. For older deliveries pass `before=<id>`, the `id` of the oldest delivery already loaded. Deliveries that arrive between two requests do not repeat or skip older ones. An unknown `before` gives `200` with an empty array. The optional `status` keeps only deliveries with that status.
+
+- `400` (`application/problem+json`, `INVALID_REQUEST`): `status` is not one of the five values (an empty value included), `before` is not a UUID, or `limit` is out of range.
 
 ## Services
 

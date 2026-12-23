@@ -467,3 +467,26 @@ describe("error types", () => {
     expect(true).toBe(true);
   });
 });
+
+describe("generated /admin/webhook-deliveries types", () => {
+  type Deliveries = paths["/admin/webhook-deliveries"]["get"];
+  type Query = NonNullable<Deliveries["parameters"]["query"]>;
+  type Delivery = components["schemas"]["WebhookDeliveryResponse"];
+
+  it("types the delivery fields", () => {
+    expectTypeOf<Delivery["kind"]>().toEqualTypeOf<"message" | "status" | "other" | "unknown">();
+    expectTypeOf<Delivery["status"]>().toEqualTypeOf<
+      "received" | "processed" | "duplicate" | "rejected" | "failed"
+    >();
+    expectTypeOf<Delivery["detail"]>().toEqualTypeOf<string | null>();
+    expectTypeOf<Delivery["error"]>().toEqualTypeOf<string | null>();
+    expectTypeOf<Delivery["durationMs"]>().toEqualTypeOf<number | null>();
+    expect(true).toBe(true);
+  });
+
+  it("types the cursor and the error body", () => {
+    expectTypeOf<Query["before"]>().toEqualTypeOf<string | undefined>();
+    expectTypeOf<Deliveries["responses"][400]["content"]["application/problem+json"]>().toEqualTypeOf<ApiProblem>();
+    expect(true).toBe(true);
+  });
+});

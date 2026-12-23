@@ -44,6 +44,10 @@ class WhatsAppClient {
         this.restClient = builder.build();
     }
 
+    boolean configured() {
+        return api.configured();
+    }
+
     String send(String recipientE164, OutboundMessage message) {
         ObjectNode requestBody = WhatsAppRequests.body(recipientE164, message, json);
         if (!api.configured()) {

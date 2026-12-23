@@ -117,6 +117,23 @@ public class AppointmentService {
             AppointmentSource source,
             EventActor actor,
             @Nullable RequestKey requestKey) {
+        return create(clientId, serviceId, start, source, actor, requestKey, null);
+    }
+
+    /**
+     * The same, with the decision of staff whether to tell the client. A null {@code notifyClient}
+     * means staff were not asked. The decision is not part of the request matched by
+     * {@code requestKey}: a replay keeps the first one.
+     */
+    @Transactional
+    public AppointmentView create(
+            UUID clientId,
+            UUID serviceId,
+            Instant start,
+            AppointmentSource source,
+            EventActor actor,
+            @Nullable RequestKey requestKey,
+            @Nullable Boolean notifyClient) {
         start = start.truncatedTo(ChronoUnit.MICROS);
         scheduleLock.acquire();
         if (requestKey != null) {
@@ -141,9 +158,14 @@ public class AppointmentService {
             throw new BookingException(
                     Reason.OUTSIDE_SCHEDULE, "time is outside working hours, in time off or in the past");
         }
-        Appointment saved = flush(new Appointment(client, service, period, source));
+        Appointment appointment = new Appointment(client, service, period, source);
+        if (notifyClient != null) {
+            appointment.decideNotifyClient(notifyClient);
+        }
+        Appointment saved = flush(appointment);
         Map<String, Object> payload = payload(saved);
         payload.put("source", source.name().toLowerCase(Locale.ROOT));
+        putNotifyClient(payload, notifyClient);
         recorder.record(DomainEventType.APPOINTMENT_CREATED, saved.getId(), actor, payload);
         if (requestKey != null) {
             keys.saveAndFlush(new IdempotencyKey(
@@ -175,6 +197,15 @@ public class AppointmentService {
      */
     @Transactional
     public AppointmentView reschedule(UUID id, Instant start, EventActor actor) {
+        return reschedule(id, start, actor, null);
+    }
+
+    /**
+     * The same, with the decision of staff whether to tell the client. A null {@code notifyClient}
+     * leaves the stored decision as it was.
+     */
+    @Transactional
+    public AppointmentView reschedule(UUID id, Instant start, EventActor actor, @Nullable Boolean notifyClient) {
         scheduleLock.acquire();
         Appointment appointment = locked(id);
         appointment.requireConfirmed();
@@ -185,6 +216,9 @@ public class AppointmentService {
                     Reason.OUTSIDE_SCHEDULE, "time is outside working hours, in time off or in the past");
         }
         appointment.reschedule(period);
+        if (notifyClient != null) {
+            appointment.decideNotifyClient(notifyClient);
+        }
         Appointment saved = flush(appointment);
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("client_id", saved.getClient().getId().toString());
@@ -193,6 +227,7 @@ public class AppointmentService {
         payload.put("previous_end", old.end().toString());
         payload.put("start", period.start().toString());
         payload.put("end", period.end().toString());
+        putNotifyClient(payload, notifyClient);
         recorder.record(DomainEventType.APPOINTMENT_RESCHEDULED, saved.getId(), actor, payload);
         return view(saved);
     }
@@ -301,6 +336,12 @@ public class AppointmentService {
         payload.put("start", a.getPeriod().start().toString());
         payload.put("end", a.getPeriod().end().toString());
         return payload;
+    }
+
+    private static void putNotifyClient(Map<String, Object> payload, @Nullable Boolean notifyClient) {
+        if (notifyClient != null) {
+            payload.put("notify_client", notifyClient);
+        }
     }
 
     private AppointmentView view(Appointment a) {
