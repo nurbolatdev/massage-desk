@@ -887,6 +887,12 @@ Owner step, no code.
     1. `docs: messages api and message order`
 - **Then:** `feature/mobile-chats-data` — `feat(mobile): waiting banner and chats badge`
   - Conversation data with live updates, the banner on Today and the badge on the Chats tab.
+  - **Commits:**
+    1. `refactor(mobile): realtime subscription for any table`
+    1. `feat(mobile): waiting count with live updates`
+    1. `feat(mobile): waiting banner on today`
+    1. `feat(mobile): waiting badge on the chats tab`
+    1. `docs: waiting banner and chats badge`
 - **Then:** `feature/mobile-chats-list` — `feat(mobile): chat list`
   - The list of conversations, the waiting ones first.
 - **Then:** `feature/mobile-chat` — `feat(mobile): conversation screen`
