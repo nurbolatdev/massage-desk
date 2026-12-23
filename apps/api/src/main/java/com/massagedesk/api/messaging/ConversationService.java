@@ -9,6 +9,7 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,9 +38,9 @@ class ConversationService {
     }
 
     @Transactional(readOnly = true)
-    List<ConversationView> list(int limit, int offset) {
+    List<ConversationView> list(@Nullable Boolean waiting, @Nullable Boolean humanMode, int limit, int offset) {
         Settings current = settings.current();
-        return directory.page(current.isBotEnabled(), limit, offset)
+        return directory.page(current.isBotEnabled(), waiting, humanMode, limit, offset)
                 .stream()
                 .map(row -> new ConversationView(row, current.getTimeZone()))
                 .toList();
