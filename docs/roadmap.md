@@ -871,6 +871,7 @@ Owner step, no code.
 - **Pull request:** `feat(api): conversations and human mode`
 - **Depends on:** M2-3, M1-11
 - **Also (from M1-11):** the «… ждут вашего ответа» banner on Today and the badge on the Chats tab (in `feature/mobile-chats-data`).
+- **Issue:** #182
 - **Commits:**
   1. `feat(messaging): conversation read model`
   1. `feat(api): conversation list and waiting count`

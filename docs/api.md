@@ -238,7 +238,12 @@ A conversation is the WhatsApp chat with one client. `GET /conversations` return
 - `lastMessage`: the newest message, by creation time and then id. `author` is `client`, `bot` or `master`; `at` carries the master's offset. The member is absent when the conversation has no messages.
 - `preview`: the first 200 characters of the message; `null` for media and templates.
 
-**Waiting.** `waiting` is `true` when the conversation is marked as needing help, or when the master answers it (`humanMode`) or the bot is switched off in the settings and the newest message is from the client. While the bot is on and answers the conversation, a new client message does not make it wait.
+**Waiting.** `waiting` is `true` in two cases:
+
+1. The conversation is marked as needing help.
+2. The newest message is from the client, and either `humanMode` is `true` or the bot is switched off in the settings.
+
+While the bot is on and answers the conversation, a new client message does not make it wait.
 
 **List.** Waiting conversations come first, then by the newest message, conversations without messages last, then by id. Paging: `limit` 1..200 (default 50), `offset` from 0 (default 0); there is no total count and no filter.
 
@@ -258,6 +263,7 @@ Known limits:
 - A bot reply that was already being prepared when the mode changed can still be sent.
 - After the conversation is handed back to the bot, the booking flow continues from its saved step if that step is less than 24 hours old.
 - A conversation that waits because the client had the last word (for example a "thank you") keeps waiting until the master replies, or hands it back to the bot while the bot is on.
+- `waiting` picks the newest message by its stored time, and the two directions use different clocks: a client message carries the time it was sent, a reply the server time. A delayed or re-delivered client message written before the master's reply therefore does not mark the conversation as waiting.
 
 ## Services
 

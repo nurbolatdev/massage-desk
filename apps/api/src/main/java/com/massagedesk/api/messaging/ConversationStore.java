@@ -118,7 +118,10 @@ class ConversationStore {
                 .optional();
     }
 
-    /** The current mode; the row stays locked until the transaction ends, new messages do not wait for it. */
+    /**
+     * The current mode; the row stays locked until the transaction ends. Inserting a message does not wait
+     * for it, but updating the conversation's timestamps does, so keep the transaction short.
+     */
     Optional<Boolean> lockHumanMode(UUID id) {
         return jdbc.sql("select human_mode from conversations where id = :id for no key update")
                 .param("id", id)
