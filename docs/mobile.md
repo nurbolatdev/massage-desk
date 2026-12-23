@@ -6,7 +6,7 @@ Expo SDK 58, Expo Router (`apps/mobile/src/app`), installed as an APK via EAS Bu
 |---|---|---|
 | Today | Next client in large type, call and WhatsApp buttons, day list | Done in M1-11; see [Today](#today) |
 | Calendar | Week and month | Week and month views, days off done in M1-14; see [Calendar](#calendar) |
-| Chats | Conversations and "I'll answer" take-over | Conversation list done in M2-5; take-over still to come; see [Chats](#chats) |
+| Chats | Conversations and "I'll answer" take-over | Conversation list, conversation screen and the choice of who answers done in M2-5; replying from the app still to come; see [Chats](#chats) and [Conversation](#conversation) |
 | Settings | Days off and vacation; services | Days off done in M1-15; services done in M1-24; see [Days off and vacation](#days-off-and-vacation), [Services](#services) and [Add and edit a service](#add-and-edit-a-service) |
 
 **UX for an elderly user:** text 18–34, touch targets ≥ 56dp, high contrast, verbs on buttons, confirmation for destructive actions, plain wording. Tokens only from `src/theme`.
@@ -57,7 +57,21 @@ Done ([M2-5](roadmap.md#m2)): the list of conversations.
 - A client without a name is shown by phone number, with «+7» in the circle for +7 numbers and an icon for other countries.
 - The list loads 50 conversations at a time; «Показать ещё» loads the next ones. In «Нужна помощь» the button appears only while every loaded conversation is waiting. It is disabled offline and while the list is loading.
 - States: loading skeleton, no conversations, nobody waiting, offline without saved data, offline with the saved list and a banner, load error with «Обновить», a warning with «Обновить» when a refresh fails, and a message above the button when the next page fails.
-- Known gaps: a conversation cannot be opened yet, and the reason why a client waits is not shown.
+- A tap on a row or a waiting card opens the conversation, see [Conversation](#conversation).
+- Known gaps: replying from the app is not possible yet, and the reason why a client waits is not shown.
+
+### Conversation
+
+Done ([M2-5](roadmap.md#m2)): reading one conversation and choosing who answers it. The route is `/chat/<id>`.
+
+- The header has «Назад», the client's name (the phone number if there is no name), the phone, the next appointment («запись вт, 9:00») and the call button. When the 24-hour window is closed, the time of the last message is shown instead of the appointment.
+- The switch «Отвечает: Бот / Я» changes who answers, without a confirmation. It is disabled offline and while a change is being sent. If the change fails, the previous value returns with an error message.
+- A banner says when the master is the one to answer: «Бот молчит. Отвечаете вы.», or «Бот выключен в настройках. Отвечаете вы.» when the bot is switched off.
+- The newest message is at the bottom. Messages are marked «Клиент», «Бот» or «Вы», with day marks («Сегодня», «Вчера», a date). A message without text is shown as «Сообщение без текста».
+- The history loads 50 messages at a time; «Показать раньше» above the oldest one loads the previous ones.
+- When WhatsApp's 24-hour window is closed, a panel at the bottom explains that only an approved template can be sent. The switch stays available.
+- States: loading skeleton, no messages, «Чат не найден», offline without saved data, offline with the saved conversation and a banner, load error with «Обновить» (no button when access is denied), a warning with «Обновить» when a refresh fails, and a message above «Показать раньше» when older messages fail to load.
+- Known gaps: no reply field and no templates yet; if a new message arrives while older ones are being read, the list moves.
 
 ## Appointment card
 
@@ -127,7 +141,7 @@ Opened from the row «Услуги и цены» in Settings. The second line of
 - The day is the master's day: it is computed in the time zone from the settings.
 - The last loaded data is kept on the device for 7 days and cleared at sign-out.
 - Offline, the app shows the saved schedule with a banner; edits are blocked.
-- Live updates: a change in `appointments` makes the app reload the list from the API; a change in `conversations` or `messages` makes it reload the chat list and the number of waiting clients. Known limit: switching the bot on or off in the admin panel is not a live update, so the number reflects it only at the next data refresh.
+- Live updates: a change in `appointments` makes the app reload the list from the API; a change in `conversations` or `messages` makes it reload the chat list, the open conversation and the number of waiting clients. Known limit: switching the bot on or off in the admin panel is not a live update, so the number reflects it only at the next data refresh.
 
 ## Sign-in
 

@@ -926,6 +926,12 @@ Owner step, no code.
     1. `docs: commits of the conversation components`
 - **Then:** `feature/mobile-chat-screen` — `feat(mobile): conversation screen`
   - Reading a conversation and choosing who answers; chat rows open it.
+  - **Commits:**
+    1. `refactor(mobile): shared show more button`
+    1. `feat(mobile): message list`
+    1. `feat(mobile): conversation screen`
+    1. `feat(mobile): open a conversation from the chat list`
+    1. `docs: conversation screen`
 - **Then:** `feature/mobile-chat-reply` — `feat(mobile): reply as the master`
   - The reply field and quick replies.
 - **Then:** `feature/mobile-chat-templates` — `feat(mobile): whatsapp templates`
