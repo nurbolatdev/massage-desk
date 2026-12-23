@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@jest/globals";
 
-import { waitingTitle } from "./chats";
+import { chatsTabLabel, waitingTitle } from "./chats";
 
 describe("waiting title", () => {
   it.each([
@@ -14,5 +14,17 @@ describe("waiting title", () => {
     [22, "22 клиента ждут вашего ответа"],
   ])("%i", (n, title) => {
     expect(waitingTitle(n)).toBe(title);
+  });
+});
+
+describe("chats tab label", () => {
+  it.each([
+    [1, "Чаты, 1 ждёт ответа"],
+    [2, "Чаты, 2 ждут ответа"],
+    [5, "Чаты, 5 ждут ответа"],
+    [11, "Чаты, 11 ждут ответа"],
+    [21, "Чаты, 21 ждёт ответа"],
+  ])("%i", (n, label) => {
+    expect(chatsTabLabel(n)).toBe(label);
   });
 });

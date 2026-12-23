@@ -22,6 +22,7 @@ export const colors = {
   brandMid: "#34A88C",
   stoneLight: "#7FD6BE",
   accent: "#F0603C",
+  onAccent: "#2B0E05",
   dangerSoft: "#F6D9D4",
   dangerStrong: "#8A1F12",
   segmentBg: "#EFE7DA",
