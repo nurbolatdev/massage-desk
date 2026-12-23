@@ -966,6 +966,10 @@ Owner step, no code.
   - The reply field, the client's bookings and the waiting count in the menu.
 - **Then:** `feature/api-webhook-log` — `feat(api): webhook delivery log`
   - Deliveries with their status and duration, without message contents; admin only.
+  - **Commits:**
+    1. `feat(messaging): read model of the webhook log`
+    1. `feat(api): webhook delivery log`
+    1. `docs: webhook delivery log`
 - **Then:** `feature/admin-webhook-log` — `feat(admin): webhook delivery log`
   - The webhook card on the System page and the webhook status in the menu.
 - **Then:** `feature/admin-message-templates` — `feat(admin): message templates`
