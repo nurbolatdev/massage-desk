@@ -147,9 +147,20 @@ Response `201`:
 - `409` (`application/problem+json`): the time is already booked.
 - `422` (`application/problem+json`): the time is outside working hours, in time off or in the past, or the `Idempotency-Key` was already used with another request.
 
+### Notifying the client
+
+`POST /appointments` and `POST /appointments/{id}/reschedule` accept an optional boolean `notifyClient`.
+
+- `true`: the client is told about this change in WhatsApp when possible (see [whatsapp.md](whatsapp.md#notices-about-staff-bookings)).
+- `false`: nothing is sent.
+- Missing or `null`: staff were not asked, so nothing is sent. A reschedule without the field also keeps the decision stored on the appointment.
+- Any other type, such as `1` or `"true"`, gives `400` (`INVALID_REQUEST`).
+
+The message goes out a minute or two after saving, and the response does not say whether it was delivered. A sent notice is the newest message of the conversation, so it can end its [waiting](#conversations) state.
+
 ### Idempotency-Key
 
-`POST /appointments` accepts an optional `Idempotency-Key` header (a UUID generated once per booking form) so a retry after a lost response does not book a second time or fail with a false `409`. Keys are scoped per staff member (token `sub`), and requests are compared by `clientId`, `serviceId` and the `start` instant (regardless of UTC offset).
+`POST /appointments` accepts an optional `Idempotency-Key` header (a UUID generated once per booking form) so a retry after a lost response does not book a second time or fail with a false `409`. Keys are scoped per staff member (token `sub`), and requests are compared by `clientId`, `serviceId` and the `start` instant (regardless of UTC offset). `notifyClient` is not compared: a repeat with another value returns the first response, keeps the first decision and does not give `422`.
 
 - Same key and body within 24 hours: returns `201` with the response as originally created (even if the appointment was later cancelled or rescheduled; read the list for current state). Concurrent retries with the same key serialize under the schedule lock and create one appointment.
 - Same key and different body: `422` (`IDEMPOTENCY_KEY_REUSED`).
