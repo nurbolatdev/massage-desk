@@ -5,6 +5,7 @@ import com.massagedesk.api.bot.BotReplies.Upcoming;
 import com.massagedesk.api.bot.BotSession.Step;
 import com.massagedesk.api.messaging.OutboundMessage;
 import com.massagedesk.api.messaging.OutboundMessage.Text;
+import com.massagedesk.api.schedule.FreeTime;
 import com.massagedesk.api.schedule.MassageService;
 import com.massagedesk.api.schedule.ServiceCatalog;
 import com.massagedesk.api.schedule.SlotService;
@@ -25,7 +26,7 @@ import org.springframework.stereotype.Component;
 /**
  * Builds the service, day and time lists from free time computed by the schedule service; for a
  * moving appointment the lists use the schedule service with that appointment excluded and never
- * offer its current start.
+ * offer its current start. A day list reads the free time of its whole window once.
  */
 @Component
 class BotLists {
@@ -94,15 +95,21 @@ class BotLists {
 
     private Optional<DaySlots> daySlots(
             UUID serviceId, LocalDate day, @Nullable Upcoming moving) {
+        Optional<DaySlots> daySlots = moving == null
+                ? slots.freeStarts(serviceId, day)
+                : slots.freeStarts(moving.serviceId(), day, moving.id());
+        return daySlots.map(s -> withoutCurrentStart(s, moving));
+    }
+
+    private static DaySlots withoutCurrentStart(DaySlots daySlots, @Nullable Upcoming moving) {
         if (moving == null) {
-            return slots.freeStarts(serviceId, day);
+            return daySlots;
         }
-        return slots.freeStarts(moving.serviceId(), day, moving.id())
-                .map(s -> new DaySlots(
-                        s.day(),
-                        s.zone(),
-                        s.duration(),
-                        s.starts().stream().filter(t -> !t.equals(moving.start())).toList()));
+        return new DaySlots(
+                daySlots.day(),
+                daySlots.zone(),
+                daySlots.duration(),
+                daySlots.starts().stream().filter(t -> !t.equals(moving.start())).toList());
     }
 
     private Optional<List<LocalDate>> freeDays(UUID serviceId, @Nullable Upcoming moving) {
@@ -110,14 +117,18 @@ class BotLists {
             return Optional.empty();
         }
         LocalDate startDay = today();
+        Optional<FreeTime> freeTime = slots.freeTime(
+                moving == null ? serviceId : moving.serviceId(),
+                startDay,
+                startDay.plusDays(DAYS_AHEAD),
+                moving == null ? null : moving.id());
+        if (freeTime.isEmpty()) {
+            return Optional.empty();
+        }
         List<LocalDate> days = new ArrayList<>(BotReplies.MAX_DAYS);
         for (int i = 0; i < DAYS_AHEAD && days.size() < BotReplies.MAX_DAYS; i++) {
             LocalDate day = startDay.plusDays(i);
-            Optional<DaySlots> daySlots = daySlots(serviceId, day, moving);
-            if (daySlots.isEmpty()) {
-                return Optional.empty();
-            }
-            if (!daySlots.get().starts().isEmpty()) {
+            if (!withoutCurrentStart(freeTime.get().day(day), moving).starts().isEmpty()) {
                 days.add(day);
             }
         }
