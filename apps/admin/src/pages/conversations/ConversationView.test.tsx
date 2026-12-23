@@ -12,6 +12,8 @@ import {
   MESSAGES_MORE_FAILED,
   MESSAGES_OFFLINE_TEXT,
   MESSAGES_REFRESH_FAILED,
+  BOT_DISABLED,
+  MODE_FAILED,
   type Message,
   PICK_CONVERSATION,
 } from "@/lib/data/conversations";
@@ -21,6 +23,8 @@ import { ConversationView } from "./ConversationView";
 
 const oneReply = vi.hoisted(() => vi.fn<(r: Request) => Promise<Response>>());
 const messagesReply = vi.hoisted(() => vi.fn<(r: Request) => Promise<Response>>());
+const settingsReply = vi.hoisted(() => vi.fn<() => Promise<Response>>());
+const patchReply = vi.hoisted(() => vi.fn<(r: Request) => Promise<Response>>());
 
 vi.mock("@/lib/api", () => ({
   api: createApi({
@@ -29,6 +33,8 @@ vi.mock("@/lib/api", () => ({
     onUnauthorized: () => {},
     fetch: (r) => {
       const path = new URL(r.url).pathname;
+      if (path === "/settings") return settingsReply();
+      if (r.method === "PATCH") return patchReply(r);
       return path.endsWith("/messages") ? messagesReply(r) : oneReply(r);
     },
   }),
@@ -55,6 +61,7 @@ function fullPage(): Message[] {
   return Array.from({ length: 50 }, (_, i) => message(`new${i}`));
 }
 
+const mastered = (id: string): Conversation => ({ ...conversation(id), humanMode: true });
 const failure = () => Response.json({ title: "error" }, { status: 500 });
 const never = () => new Promise<Response>(() => {});
 
@@ -71,6 +78,10 @@ function renderView(selected: Conversation | null) {
 
 const earlier = () => screen.getByRole("button", { name: MESSAGES_EARLIER });
 const scroller = () => screen.getByRole("group", { name: "Сообщения" });
+const bot = () => screen.getByRole("button", { name: "Бот" });
+const master = () => screen.getByRole("button", { name: "Мастер" });
+const pressed = (button: HTMLElement) => button.getAttribute("aria-pressed");
+const disabled = (button: HTMLElement) => button.getAttribute("aria-disabled");
 const heading = () => screen.getByRole("heading", { level: 2 });
 const beforeParams = () =>
   messagesReply.mock.calls.map(([r]) => new URL(r.url).searchParams.get("before"));
@@ -86,6 +97,10 @@ beforeEach(() => {
   oneReply.mockImplementation(never);
   messagesReply.mockReset();
   messagesReply.mockImplementation(async () => Response.json([message("a")]));
+  settingsReply.mockReset();
+  settingsReply.mockImplementation(async () => Response.json({ botEnabled: true }));
+  patchReply.mockReset();
+  patchReply.mockImplementation(async () => Response.json(mastered("a")));
 });
 
 afterEach(() => {
@@ -225,5 +240,107 @@ describe("ConversationView", () => {
     select(conversation("b"));
     expect(screen.queryByText("Текст a")).toBeNull();
     expect(document.querySelector('[aria-busy="true"]')).not.toBeNull();
+  });
+
+  it("shows who answers from the row before the conversation is loaded", () => {
+    renderView(mastered("a"));
+    expect(pressed(master())).toBe("true");
+    expect(disabled(bot())).toBe("false");
+  });
+
+  it("shows the requested mode at once and blocks a second request", async () => {
+    let answer: (response: Response) => void = () => {};
+    patchReply.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    renderView(conversation("a"));
+
+    master().focus();
+    fireEvent.click(master());
+    await waitFor(() => expect(disabled(master())).toBe("true"));
+    expect(pressed(master())).toBe("true");
+    expect(disabled(bot())).toBe("true");
+    fireEvent.click(bot());
+    fireEvent.click(master());
+
+    oneReply.mockImplementation(async () => Response.json(mastered("a")));
+    await waitFor(() => expect(patchReply).toHaveBeenCalled());
+    await act(async () => answer(Response.json(mastered("a"))));
+    await waitFor(() => expect(disabled(master())).toBe("false"));
+    expect(disabled(bot())).toBe("false");
+    expect(pressed(master())).toBe("true");
+    expect(patchReply).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(master());
+  });
+
+  it("goes back after a failure and drops the error after a successful retry", async () => {
+    patchReply.mockImplementationOnce(async () => failure());
+    renderView(conversation("a"));
+
+    fireEvent.click(master());
+    expect((await screen.findByRole("alert")).textContent).toBe(MODE_FAILED);
+    expect(pressed(bot())).toBe("true");
+
+    fireEvent.click(master());
+    await waitFor(() => expect(pressed(master())).toBe("true"));
+    await waitFor(() => expect(disabled(master())).toBe("false"));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("drops the error when a refresh brings the requested mode", async () => {
+    patchReply.mockImplementation(async () => failure());
+    oneReply.mockImplementation(async () => Response.json(conversation("a")));
+    const { client } = renderView(conversation("a"));
+    fireEvent.click(master());
+    await screen.findByRole("alert");
+
+    oneReply.mockImplementation(async () => Response.json(mastered("a")));
+    await act(() => client.refetchQueries({ queryKey: queryKeys.conversations.one("a") }));
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    expect(pressed(master())).toBe("true");
+  });
+
+  it("does not bring the error back when the mode is later switched elsewhere", async () => {
+    patchReply.mockImplementation(async () => failure());
+    oneReply.mockImplementation(async () => Response.json(conversation("a")));
+    const { client } = renderView(conversation("a"));
+    const refresh = () =>
+      act(() => client.refetchQueries({ queryKey: queryKeys.conversations.one("a") }));
+    fireEvent.click(master());
+    await screen.findByRole("alert");
+
+    oneReply.mockImplementation(async () => Response.json(mastered("a")));
+    await refresh();
+    await waitFor(() => expect(pressed(master())).toBe("true"));
+    oneReply.mockImplementation(async () => Response.json(conversation("a")));
+    await refresh();
+    await waitFor(() => expect(pressed(bot())).toBe("true"));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("does not switch offline", () => {
+    goOffline();
+    renderView(conversation("a"));
+    expect(disabled(master())).toBe("true");
+    fireEvent.click(master());
+    expect(patchReply).not.toHaveBeenCalled();
+  });
+
+  it("says the bot is turned off only while the bot is picked", async () => {
+    settingsReply.mockImplementation(async () => Response.json({ botEnabled: false }));
+    renderView(conversation("a"));
+    expect(await screen.findByText(BOT_DISABLED)).not.toBeNull();
+
+    fireEvent.click(master());
+    await waitFor(() => expect(screen.queryByText(BOT_DISABLED)).toBeNull());
+  });
+
+  it("opens another conversation without the previous error", async () => {
+    patchReply.mockImplementation(async () => failure());
+    const { select } = renderView(conversation("a"));
+    fireEvent.click(master());
+    await screen.findByRole("alert");
+
+    select(conversation("b"));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(pressed(bot())).toBe("true");
   });
 });
