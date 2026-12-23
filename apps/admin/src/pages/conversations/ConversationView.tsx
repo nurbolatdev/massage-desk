@@ -1,4 +1,4 @@
-import { type Ref, useRef } from "react";
+import { type Ref, useEffect, useRef } from "react";
 import { CircleAlert, RefreshCw, WifiOff } from "lucide-react";
 
 import { PageSkeleton } from "@/components/PageSkeleton";
@@ -82,7 +82,13 @@ function OpenConversation({
   const change = useChangeHumanMode(conversation.id);
   const humanMode = change.isPending ? change.variables : current.humanMode;
   // A lost answer may still have switched the server: the refresh then clears the error.
-  const failed = change.isError && current.humanMode !== change.variables;
+  const reached = change.isError && current.humanMode === change.variables;
+  const failed = change.isError && !reached;
+  const { reset } = change;
+  // Forgotten for good, so a later switch elsewhere does not bring the old error back.
+  useEffect(() => {
+    if (reached) reset();
+  }, [reached, reset]);
   const notice = botDisabledNotice(humanMode, settings.data?.botEnabled);
 
   return (

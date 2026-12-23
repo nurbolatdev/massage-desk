@@ -298,6 +298,24 @@ describe("ConversationView", () => {
     expect(pressed(master())).toBe("true");
   });
 
+  it("does not bring the error back when the mode is later switched elsewhere", async () => {
+    patchReply.mockImplementation(async () => failure());
+    oneReply.mockImplementation(async () => Response.json(conversation("a")));
+    const { client } = renderView(conversation("a"));
+    const refresh = () =>
+      act(() => client.refetchQueries({ queryKey: queryKeys.conversations.one("a") }));
+    fireEvent.click(master());
+    await screen.findByRole("alert");
+
+    oneReply.mockImplementation(async () => Response.json(mastered("a")));
+    await refresh();
+    await waitFor(() => expect(pressed(master())).toBe("true"));
+    oneReply.mockImplementation(async () => Response.json(conversation("a")));
+    await refresh();
+    await waitFor(() => expect(pressed(bot())).toBe("true"));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("does not switch offline", () => {
     goOffline();
     renderView(conversation("a"));

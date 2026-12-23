@@ -971,6 +971,7 @@ Owner step, no code.
     1. `feat(admin): change who answers a conversation`
     1. `feat(admin): choose who answers a conversation`
     1. `docs: choosing who answers in the admin`
+    1. `fix(admin): do not bring back an outdated switching error`
 - **Then:** `feature/admin-conversation-reply` — `feat(admin): reply to a client`
   - The reply field, the client's bookings and the waiting count in the menu.
 - **Then:** `feature/api-webhook-log` — `feat(api): webhook delivery log`
