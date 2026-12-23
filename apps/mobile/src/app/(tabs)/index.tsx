@@ -1,6 +1,7 @@
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { AppointmentRow } from "@/components/AppointmentRow";
 import { BookingNoticeBar } from "@/components/BookingNoticeBar";
 import { BotOffBanner } from "@/components/BotOffBanner";
@@ -19,6 +20,7 @@ import { appointmentRouteParams } from "@/lib/data/appointmentCard";
 import { BOOK_CLIENT_LABEL, clearBookingNotice } from "@/lib/data/bookingNotice";
 import { useWaitingCount } from "@/lib/data/conversationHooks";
 import { useTodayAppointments, useTomorrowAppointments } from "@/lib/data/hooks";
+import { queryKeys } from "@/lib/data/queryKeys";
 import { todaySchedule, tomorrowSummary } from "@/lib/data/todaySchedule";
 import { EMPTY_TITLE, FINISHED_TITLE, RETRY_LABEL, moreClientsTitle, todayState } from "@/lib/data/todayState";
 import { useOnline } from "@/lib/query/online";
@@ -31,6 +33,7 @@ export default function TodayScreen() {
   const router = useRouter();
   const now = useNow();
   const online = useOnline();
+  const queryClient = useQueryClient();
   const waiting = useWaitingCount();
   const today = useTodayAppointments(now);
   const hasData = today.appointments !== undefined;
@@ -42,6 +45,11 @@ export default function TodayScreen() {
     timeZone !== undefined && today.dataUpdatedAt > 0
       ? formatTime(new Date(today.dataUpdatedAt), timeZone)
       : null;
+
+  const refresh = () => {
+    today.refetch();
+    void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.all });
+  };
 
   const bookClient = () => {
     clearBookingNotice();
@@ -67,14 +75,14 @@ export default function TodayScreen() {
         {state.view === "error" && state.errorText !== null && (
           <View style={styles.errorBox}>
             <ErrorBanner message={state.errorText} />
-            {state.canRetry && <Button label={RETRY_LABEL} onPress={today.refetch} />}
+            {state.canRetry && <Button label={RETRY_LABEL} onPress={refresh} />}
           </View>
         )}
 
         {state.view === "list" && (
           <>
             {state.showOfflineBanner && <OfflineBanner savedAt={savedAt} />}
-            {state.refreshFailed && <RefreshFailedBanner savedAt={savedAt} onRetry={today.refetch} />}
+            {state.refreshFailed && <RefreshFailedBanner savedAt={savedAt} onRetry={refresh} />}
             {today.botEnabled === false && <BotOffBanner online={online} />}
             {online && today.botEnabled !== false && waiting > 0 && (
               <WaitingBanner count={waiting} onPress={() => router.push("/chats")} />

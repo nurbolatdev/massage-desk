@@ -311,6 +311,28 @@ describe("today screen", () => {
       expect(screen.queryByText(WAITING_HINT)).toBeNull();
     });
 
+    it("asks for the number again on refresh", async () => {
+      const { ApiError } = jest.requireActual<typeof import("@/lib/api/errors")>("@/lib/api/errors");
+      const user = userEvent.setup();
+      let failing = true;
+      mockGet.mockImplementation(async (path) => {
+        if (failing) throw new ApiError("server", { status: 500 });
+        if (path === "/settings") return ok({ timeZone: "Asia/Tashkent", botEnabled: true, address: null });
+        if (path === "/appointments") return ok([visit]);
+        if (path === "/working-hours") return ok({ blocks: [] });
+        if (path === "/conversations/summary") return two();
+        throw new Error(`unexpected GET ${path}`);
+      });
+      await renderScreen();
+      const refresh = await screen.findByText("Обновить");
+      await waitFor(() => expect(summaryState()?.status).toBe("error"));
+
+      failing = false;
+      await user.press(refresh);
+
+      expect(await screen.findByText(waitingTitle(2))).toBeOnTheScreen();
+    });
+
     it("is shown on an empty day", async () => {
       mockWaiting(two, { appointments: [] });
       await renderScreen();
