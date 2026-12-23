@@ -24,6 +24,8 @@ type Props = {
   sending: boolean;
   /** The "who answers" switch is in progress. */
   disabled: boolean;
+  /** The system keyboard covers the lower part of the screen. */
+  keyboardOpen: boolean;
   onSend: () => void;
   onQuickReply: (text: string) => void;
 };
@@ -54,6 +56,7 @@ export function ReplyPanel({
   botAnswers,
   sending,
   disabled,
+  keyboardOpen,
   onSend,
   onQuickReply,
 }: Props) {
@@ -66,7 +69,7 @@ export function ReplyPanel({
   const status = !online ? REPLY_OFFLINE_TEXT : botAnswers && text !== "" ? REPLY_BOT_PLACEHOLDER : null;
 
   return (
-    <View style={styles.panel}>
+    <View style={[styles.panel, keyboardOpen && styles.panelAboveKeyboard]}>
       <ScrollView
         style={[styles.top, { maxHeight: TOP_MAX_SHARE * height }]}
         contentContainerStyle={styles.topContent}
@@ -78,20 +81,22 @@ export function ReplyPanel({
             {status}
           </Text>
         ) : null}
-        <View style={styles.chips}>
-          {QUICK_REPLIES.map((reply) => (
-            <Pressable
-              key={reply}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: blocked }}
-              disabled={blocked}
-              onPress={() => onQuickReply(reply)}
-              style={({ pressed }) => [styles.chip, blocked && styles.chipDisabled, pressed && styles.pressed]}
-            >
-              <Text style={styles.chipText}>{reply}</Text>
-            </Pressable>
-          ))}
-        </View>
+        {keyboardOpen ? null : (
+          <View style={styles.chips}>
+            {QUICK_REPLIES.map((reply) => (
+              <Pressable
+                key={reply}
+                accessibilityRole="button"
+                accessibilityState={{ disabled: blocked }}
+                disabled={blocked}
+                onPress={() => onQuickReply(reply)}
+                style={({ pressed }) => [styles.chip, blocked && styles.chipDisabled, pressed && styles.pressed]}
+              >
+                <Text style={styles.chipText}>{reply}</Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
       </ScrollView>
       <View style={styles.row}>
         <TextInput
@@ -147,6 +152,7 @@ const styles = StyleSheet.create({
     paddingBottom: space[20],
     gap: space[10],
   },
+  panelAboveKeyboard: { paddingBottom: space[10] },
   top: { flexGrow: 0 },
   topContent: { gap: space[10] },
   status: { ...typography.secondary, color: colors.muted },

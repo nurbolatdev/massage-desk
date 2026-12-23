@@ -22,7 +22,7 @@ export function ChatMessages({ rows, status, older }: Props) {
   // that ignores `style` would be drawn upside down.
   if (rows.length === 0) {
     return (
-      <ScrollView contentContainerStyle={[styles.content, styles.empty]}>
+      <ScrollView contentContainerStyle={[styles.content, styles.empty]} keyboardShouldPersistTaps="handled">
         <Text style={styles.emptyText}>{NO_MESSAGES_TEXT}</Text>
         {status}
       </ScrollView>
@@ -38,6 +38,7 @@ export function ChatMessages({ rows, status, older }: Props) {
       renderItem={renderMessage}
       ListHeaderComponent={status ?? undefined}
       ListFooterComponent={older ?? undefined}
+      keyboardShouldPersistTaps="handled"
     />
   );
 }

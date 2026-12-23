@@ -24,6 +24,7 @@ async function show(props: Partial<ComponentProps<typeof ReplyPanel>> = {}) {
       botAnswers={false}
       sending={false}
       disabled={false}
+      keyboardOpen={false}
       {...handlers}
       {...props}
     />,
@@ -120,6 +121,15 @@ describe("ReplyPanel", () => {
 
     expect(alerts()).toHaveLength(1);
     expect(alerts()[0]).toHaveTextContent("Сообщение не отправлено.");
+  });
+
+  it("hides the quick replies above the keyboard but keeps the notice", async () => {
+    await show({ keyboardOpen: true, notice: "Сообщение не отправлено." });
+
+    for (const reply of QUICK) expect(screen.queryByRole("button", { name: reply })).not.toBeOnTheScreen();
+    expect(alerts()).toHaveLength(1);
+    expect(field()).toBeOnTheScreen();
+    expect(button("Отправить")).toBeEnabled();
   });
 
   it("does not fix the height of anything with text", async () => {

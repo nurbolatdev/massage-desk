@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, userEvent, waitFor } from "@testing-library/react-native";
+import { DeviceEventEmitter, Keyboard } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import ChatScreen from "@/app/chat/[id]";
@@ -42,6 +43,7 @@ const YES = "Да, отправить";
 const NO = "Нет, не отправлять";
 const WINDOW_EXPLAINED = /WhatsApp разрешает отправить только/;
 const QUICK = "Да, приходите";
+const BOT_SILENT = "Бот молчит. Отвечаете вы.";
 const OPEN_UNTIL = "2026-09-19T09:00:00+05:00";
 const CLOSED_SINCE = "2026-09-17T09:00:00+05:00";
 
@@ -109,6 +111,10 @@ async function renderLoaded() {
 
 const refresh = () => act(async () => queryClient.refetchQueries({ queryKey: queryKeys.conversations.all }));
 const goOffline = () => act(async () => onlineManager.setOnline(false));
+const keyboard = (event: "keyboardDidShow" | "keyboardDidHide") =>
+  act(async () => {
+    DeviceEventEmitter.emit(event, {});
+  });
 
 const field = () => screen.getByLabelText("Сообщение");
 const type = (text: string) => fireEvent.changeText(field(), text);
@@ -134,6 +140,9 @@ beforeEach(() => {
 
 afterEach(async () => {
   await cleanup();
+  // `Keyboard` remembers the last event for the whole file.
+  DeviceEventEmitter.emit("keyboardDidHide", {});
+  jest.restoreAllMocks();
   onlineManager.setOnline(true);
   queryClient.clear();
 });
@@ -378,5 +387,49 @@ describe("chat screen: reply", () => {
     expect(await screen.findByText("Сообщений пока нет")).toBeTruthy();
     expect(field()).toBeTruthy();
     expect(button(QUICK)).toBeEnabled();
+  });
+
+  it("gives the room of the quick replies and the plate to the keyboard and back", async () => {
+    await renderLoaded();
+    await type("Добрый день");
+    expect(screen.getByText(BOT_SILENT)).toBeTruthy();
+
+    await keyboard("keyboardDidShow");
+
+    expect(screen.queryByRole("button", { name: QUICK })).toBeNull();
+    expect(screen.queryByText(BOT_SILENT)).toBeNull();
+    expect(field()).toBeTruthy();
+    expect(button("Отправить")).toBeEnabled();
+    expect(tab("Бот")).toBeEnabled();
+    expect(button("Позвонить")).toBeEnabled();
+
+    await keyboard("keyboardDidHide");
+
+    expect(button(QUICK)).toBeEnabled();
+    expect(screen.getByText(BOT_SILENT)).toBeTruthy();
+    expect(field().props.value).toBe("Добрый день");
+  });
+
+  it("closes the keyboard on sending", async () => {
+    const dismiss = jest.spyOn(Keyboard, "dismiss");
+    const user = userEvent.setup();
+    await renderLoaded();
+    await type("Добрый день");
+
+    await user.press(button("Отправить"));
+
+    expect(dismiss).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(field().props.value).toBe(""));
+  });
+
+  it("closes the keyboard on switching who answers", async () => {
+    mockPatch.mockImplementation(pending);
+    const dismiss = jest.spyOn(Keyboard, "dismiss");
+    const user = userEvent.setup();
+    await renderLoaded();
+
+    await user.press(tab("Бот"));
+
+    expect(dismiss).toHaveBeenCalledTimes(1);
   });
 });

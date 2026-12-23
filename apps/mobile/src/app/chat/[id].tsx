@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 
@@ -42,6 +42,7 @@ import { RETRY_LABEL } from "@/lib/data/todayState";
 import { formatTime } from "@/lib/format";
 import { useOnline } from "@/lib/query/online";
 import { useNow } from "@/lib/time/useNow";
+import { useKeyboardVisible } from "@/lib/useKeyboardVisible";
 import { colors, radii, space, typography } from "@/theme";
 
 const SKELETON_BUBBLES = [0, 1, 2, 3];
@@ -54,6 +55,7 @@ export default function ChatScreen() {
   const id = typeof params.id === "string" ? params.id : "";
   const now = useNow();
   const online = useOnline();
+  const keyboardOpen = useKeyboardVisible();
   const chat = useConversation(id);
   const change = useChangeHumanMode(id);
   const { messages, timeZone, notFound } = chat;
@@ -80,7 +82,8 @@ export default function ChatScreen() {
       : chatHeader(conversation, chat.nextAppointmentAt, now, timeZone);
   const humanMode = change.isPending ? change.variables : (conversation?.humanMode ?? false);
   const modeFailed = conversation !== undefined && change.isError && conversation.humanMode !== change.variables;
-  const answers = conversation === undefined ? null : answersNotice(humanMode, chat.botEnabled);
+  // The keyboard leaves little room, so the "who answers" plate gives its place to the messages.
+  const answers = conversation === undefined || keyboardOpen ? null : answersNotice(humanMode, chat.botEnabled);
   const hasPanel = conversation !== undefined && state.view === "list";
   // A reply on its way keeps the panel: it shows that the sending is not over.
   const closedNotice = hasPanel && !reply.sending ? windowNotice(conversation, now, reply.windowRefused) : null;
@@ -149,71 +152,82 @@ export default function ChatScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safe} edges={["top"]}>
-      <ChatHeader
-        title={header.title}
-        subtitle={header.subtitle}
-        phone={conversation?.clientPhone ?? null}
-        answers={
-          conversation === undefined
-            ? null
-            : {
-                humanMode,
-                disabled: !online || change.isPending || reply.sending,
-                onChange: (next) => change.mutate(next),
-              }
-        }
-        onBack={goBack}
-      />
-      <SafeAreaView style={[styles.inner, hasPanel && styles.innerPanel]} edges={["bottom"]}>
-        <View style={styles.body}>
-          {(modeFailed || answers !== null) && (
-            <View style={styles.top}>
-              {modeFailed && <ErrorBanner message={MODE_FAILED_TEXT} />}
-              {answers !== null && <AnswersNotice text={answers} />}
-            </View>
-          )}
-          {body()}
-        </View>
-        {hasPanel &&
-          (closedNotice !== null ? (
-            <View style={styles.panel}>
-              {closedOutcomeText !== null && <ErrorBanner message={closedOutcomeText} />}
-              <WindowClosedNotice notice={closedNotice} />
-            </View>
-          ) : (
-            <ReplyPanel
-              text={reply.fieldText}
-              onChangeText={reply.setDraft}
-              notice={replyNotice(reply.outcome)}
-              online={online}
-              botAnswers={!humanMode && chat.botEnabled !== false}
-              sending={reply.sending}
-              disabled={change.isPending}
-              onSend={() => reply.send(reply.fieldText, false)}
-              onQuickReply={(text) => reply.send(text, true)}
-            />
-          ))}
-      </SafeAreaView>
-      {/* Mounted only with a question: its text would vanish while the sheet closes. */}
-      {reply.repeat !== null && (
-        <ConfirmSheet
-          visible
-          title={REPEAT_TITLE}
-          text={REPEAT_TEXT[reply.repeat]}
-          confirmLabel={REPEAT_YES}
-          cancelLabel={REPEAT_NO}
-          confirmDisabled={!online || change.isPending}
-          error={online ? undefined : REPLY_OFFLINE_TEXT}
-          onConfirm={reply.confirmRepeat}
-          onCancel={reply.cancelRepeat}
+    // Around the header too: in the "height" mode it keeps its first height, and the header grows after the load.
+    <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === "ios" ? "padding" : "height"}>
+      <SafeAreaView style={styles.safe} edges={["top"]}>
+        <ChatHeader
+          title={header.title}
+          subtitle={header.subtitle}
+          phone={conversation?.clientPhone ?? null}
+          answers={
+            conversation === undefined
+              ? null
+              : {
+                  humanMode,
+                  disabled: !online || change.isPending || reply.sending,
+                  onChange: (next) => {
+                    Keyboard.dismiss();
+                    change.mutate(next);
+                  },
+                }
+          }
+          onBack={goBack}
         />
-      )}
-    </SafeAreaView>
+        <SafeAreaView style={[styles.inner, hasPanel && styles.innerPanel]} edges={keyboardOpen ? [] : ["bottom"]}>
+          <View style={styles.body}>
+            {(modeFailed || answers !== null) && (
+              <View style={styles.top}>
+                {modeFailed && <ErrorBanner message={MODE_FAILED_TEXT} />}
+                {answers !== null && <AnswersNotice text={answers} />}
+              </View>
+            )}
+            {body()}
+          </View>
+          {hasPanel &&
+            (closedNotice !== null ? (
+              <View style={styles.panel}>
+                {closedOutcomeText !== null && <ErrorBanner message={closedOutcomeText} />}
+                <WindowClosedNotice notice={closedNotice} />
+              </View>
+            ) : (
+              <ReplyPanel
+                text={reply.fieldText}
+                onChangeText={reply.setDraft}
+                notice={replyNotice(reply.outcome)}
+                online={online}
+                botAnswers={!humanMode && chat.botEnabled !== false}
+                sending={reply.sending}
+                disabled={change.isPending}
+                keyboardOpen={keyboardOpen}
+                onSend={() => {
+                  Keyboard.dismiss();
+                  reply.send(reply.fieldText, false);
+                }}
+                onQuickReply={(text) => reply.send(text, true)}
+              />
+            ))}
+        </SafeAreaView>
+        {/* Mounted only with a question: its text would vanish while the sheet closes. */}
+        {reply.repeat !== null && (
+          <ConfirmSheet
+            visible
+            title={REPEAT_TITLE}
+            text={REPEAT_TEXT[reply.repeat]}
+            confirmLabel={REPEAT_YES}
+            cancelLabel={REPEAT_NO}
+            confirmDisabled={!online || change.isPending}
+            error={online ? undefined : REPLY_OFFLINE_TEXT}
+            onConfirm={reply.confirmRepeat}
+            onCancel={reply.cancelRepeat}
+          />
+        )}
+      </SafeAreaView>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: { flex: 1 },
   safe: { flex: 1, backgroundColor: colors.surface },
   inner: { flex: 1, backgroundColor: colors.bg },
   innerPanel: { backgroundColor: colors.surface },
