@@ -993,6 +993,7 @@ Owner step, no code.
     1. `feat(mobile): choose whether to notify the client when booking`
     1. `feat(mobile): choose whether to notify the client when moving`
     1. `docs: checkbox to notify the client in the app`
+    1. `fix(mobile): lock the notify choice only after an unconfirmed booking`
 - **Then:** `feature/admin-notify-client` — `feat(admin): choose whether to notify the client`
   - The checkbox in the admin panel when moving.
 - **Then:** `feature/messaging-notice-templates` — `feat(messaging): notice templates and delivery status`

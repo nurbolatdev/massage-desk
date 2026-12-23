@@ -9,10 +9,12 @@ export class ApiError extends Error {
   readonly status?: number;
   readonly code?: ErrorCode;
   readonly conflicts?: AppointmentConflict[];
+  /** The request never left the device. */
+  readonly unsent: boolean;
 
   constructor(
     kind: ApiErrorKind,
-    options: { status?: number; code?: ErrorCode; conflicts?: AppointmentConflict[] } = {},
+    options: { status?: number; code?: ErrorCode; conflicts?: AppointmentConflict[]; unsent?: boolean } = {},
   ) {
     // The message never carries the server's `detail`.
     super(kind);
@@ -21,6 +23,7 @@ export class ApiError extends Error {
     this.status = options.status;
     this.code = options.code;
     this.conflicts = options.conflicts;
+    this.unsent = options.unsent ?? false;
   }
 }
 

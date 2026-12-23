@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 
 import { formatTime } from "../format";
 import { shortDayParts } from "./newBooking";
-import { notifyText } from "./notifyClient";
+import { noticeNotifyText } from "./notifyClient";
 
 export const BOOK_CLIENT_LABEL = "Записать клиента";
 export const NOTICE_TITLE = "Записано";
@@ -22,7 +22,7 @@ export function firstName(name: string): string {
 export function noticeText(notice: BookingNotice, timeZone: string): string {
   const { weekday, day, month } = shortDayParts(notice.start, timeZone);
   const time = formatTime(notice.start, timeZone);
-  return `${firstName(notice.clientName)}, ${weekday} ${day} ${month}, ${time}. ${notifyText(notice.notifyClient)}`;
+  return `${firstName(notice.clientName)}, ${weekday} ${day} ${month}, ${time}. ${noticeNotifyText(notice.notifyClient)}`;
 }
 
 let current: BookingNotice | null = null;

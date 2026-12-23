@@ -29,9 +29,9 @@ export function NotifyClientCheckbox({ value, onValueChange, disabled = false, l
       accessibilityState={{ checked: value, disabled: inactive }}
       disabled={inactive}
       onPress={() => onValueChange(!value)}
-      style={({ pressed }) => [styles.card, pressed && styles.pressed, inactive && styles.disabled]}
+      style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
-      <View style={[styles.box, value ? styles.boxOn : styles.boxOff]}>
+      <View style={[styles.box, value ? styles.boxOn : styles.boxOff, inactive && styles.disabled]}>
         {value ? <Feather name="check" size={CHECK_SIZE} color={colors.onPrimary} accessible={false} /> : null}
       </View>
       <View style={styles.texts}>

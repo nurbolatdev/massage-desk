@@ -16,6 +16,7 @@ import { NotifyClientCheckbox } from "@/components/NotifyClientCheckbox";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { ServicePicker } from "@/components/ServicePicker";
 import { LOADING_LABEL } from "@/lib/data/appointmentCard";
+import { UnconfirmedBookingError } from "@/lib/data/booking";
 import { bookingErrorKind, bookingErrorText, bookingFormReducer, initialForm } from "@/lib/data/bookingForm";
 import { showBookingNotice } from "@/lib/data/bookingNotice";
 import { clientStatus, pickerView, searchQuery } from "@/lib/data/clientPicker";
@@ -142,7 +143,7 @@ export default function NewAppointmentScreen() {
           dispatch({ type: "bookFailed", kind });
           if (kind === "notFound") void services.refetch();
           // The booking may have been saved, and for one key the server keeps the first decision.
-          if (kind === "failed") setNotifyLocked(true);
+          if (error instanceof UnconfirmedBookingError) setNotifyLocked(true);
         },
       },
     );

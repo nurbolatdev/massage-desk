@@ -23,7 +23,7 @@ afterEach(() => {
 describe("noticeText", () => {
   it("names the client, the time and when the message goes", () => {
     expect(noticeText({ ...notice, notifyClient: true }, "Asia/Tashkent")).toBe(
-      "Айгуль, вт 3 нояб., 15:00. Клиенту придёт сообщение, если он писал в WhatsApp за последние сутки.",
+      "Айгуль, вт 3 нояб., 15:00. Сообщение придёт, если клиент писал за сутки.",
     );
   });
 

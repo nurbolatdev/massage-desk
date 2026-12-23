@@ -69,6 +69,19 @@ export interface BookInput {
   notifyClient: boolean;
 }
 
+/** POST /appointments went out and its answer is unknown: the booking may have been saved. */
+export class UnconfirmedBookingError extends Error {
+  constructor(cause: ApiError) {
+    super(cause.message, { cause });
+    this.name = "UnconfirmedBookingError";
+  }
+}
+
+function mayBeSaved(error: unknown): error is ApiError {
+  if (!(error instanceof ApiError) || error.unsent) return false;
+  return error.kind === "network" || (error.status ?? 0) >= 500;
+}
+
 export async function bookAppointment(
   api: Api,
   { client, serviceId, start, idempotencyKey, notifyClient }: BookInput,
@@ -79,6 +92,8 @@ export async function bookAppointment(
       params: { header: { "Idempotency-Key": idempotencyKey } },
       body: { clientId: resolved.id, serviceId, start, notifyClient },
     }),
-  );
+  ).catch((error: unknown) => {
+    throw mayBeSaved(error) ? new UnconfirmedBookingError(error) : error;
+  });
   return { appointment, clientId: resolved.id, clientName: resolved.name };
 }

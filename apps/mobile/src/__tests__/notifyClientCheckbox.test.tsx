@@ -1,5 +1,6 @@
 import { describe, expect, it, jest } from "@jest/globals";
 import { render, screen, userEvent } from "@testing-library/react-native";
+import { StyleSheet, type ViewStyle } from "react-native";
 
 import { NotifyClientCheckbox } from "@/components/NotifyClientCheckbox";
 import { NOTIFY_LABEL, NOTIFY_LOCKED_HINT, notifyText } from "@/lib/data/notifyClient";
@@ -31,6 +32,14 @@ describe("NotifyClientCheckbox", () => {
     await userEvent.press(box);
     expect(onValueChange).not.toHaveBeenCalled();
     expect(box.props.accessibilityState).toMatchObject({ disabled: true });
+  });
+
+  it.each([{ disabled: true }, { locked: true }])("dims only the box, not the texts, with %o", async (options) => {
+    const card = await renderCheckbox(true, jest.fn(), options);
+    const box = card.children[0];
+    if (box === undefined || typeof box === "string") throw new Error("no box");
+    expect(StyleSheet.flatten(card.props?.style as ViewStyle)?.opacity).toBeUndefined();
+    expect(StyleSheet.flatten(box.props?.style as ViewStyle)?.opacity).toBe(0.6);
   });
 
   it("shows why the choice is locked", async () => {

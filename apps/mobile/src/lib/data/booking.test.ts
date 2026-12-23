@@ -3,7 +3,7 @@ import { describe, expect, it, jest } from "@jest/globals";
 import { createApi } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 
-import { bookAppointment, fetchSlots, searchClients } from "./booking";
+import { UnconfirmedBookingError, bookAppointment, fetchSlots, searchClients } from "./booking";
 
 const START = "2026-11-03T15:00:00+05:00";
 const KEY = "6f1c2a8e-3b4d-4e5f-9a0b-1c2d3e4f5a6b";
@@ -232,5 +232,42 @@ describe("bookAppointment", () => {
     }).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(ApiError);
     expect(error).toMatchObject({ status: 409, code: "TIME_TAKEN" });
+  });
+
+  const existing = {
+    client: { kind: "existing" as const, id: "c1", name: "Айгуль" },
+    serviceId: "s1",
+    start: START,
+    idempotencyKey: KEY,
+    notifyClient: true,
+  };
+
+  it("marks a server error of POST /appointments as unconfirmed", async () => {
+    const { api } = setup({ "POST /appointments": { status: 503, body: {} } });
+    await expect(bookAppointment(api, existing)).rejects.toBeInstanceOf(UnconfirmedBookingError);
+  });
+
+  it("marks a lost response of POST /appointments as unconfirmed", async () => {
+    const { api, fetch } = setup({});
+    fetch.mockRejectedValueOnce(new TypeError("Network request failed"));
+    await expect(bookAppointment(api, existing)).rejects.toBeInstanceOf(UnconfirmedBookingError);
+  });
+
+  it.each([401, 403])("keeps a refusal with status %s as it is", async (status) => {
+    const { api } = setup({ "POST /appointments": { status, body: {} } });
+    await expect(bookAppointment(api, existing)).rejects.toBeInstanceOf(ApiError);
+  });
+
+  it("does not mark a request that never left without a token", async () => {
+    const fetch = jest.fn<(input: Request) => Promise<Response>>();
+    const api = createApi({ baseUrl: "https://api.test", getAccessToken: async () => null, onUnauthorized: jest.fn(), fetch });
+    await expect(bookAppointment(api, existing)).rejects.toMatchObject({ name: "ApiError", unsent: true });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("does not mark a failed POST /clients", async () => {
+    const { api } = setup({ "POST /clients": { status: 503, body: {} } });
+    const input = { ...existing, client: { kind: "new" as const, phone: PHONE, name: "Айгуль" } };
+    await expect(bookAppointment(api, input)).rejects.toBeInstanceOf(ApiError);
   });
 });

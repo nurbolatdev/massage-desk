@@ -618,4 +618,22 @@ describe("new appointment screen", () => {
     expect(bodyOfBooking(1)).toMatchObject({ notifyClient: false });
     expect(keyOf(1)).toBe(keyOf(0));
   });
+
+  it("keeps the choice open when the client could not be created", async () => {
+    mockPost.mockReset();
+    mockPost.mockRejectedValueOnce(new TypeError("Network request failed"));
+    await renderScreen();
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText(PHONE_STEP), "+7 701 999 88 77");
+    await user.press(await screen.findByText(NEW_CLIENT_LINK));
+    await user.type(screen.getByLabelText(NAME_LABEL), "Дана");
+    await user.press(await screen.findByText("10:00"));
+    await user.press(screen.getByRole("button", { name: /^Записать ·/ }));
+    expect(await screen.findByText(BOOK_FAILED)).toBeOnTheScreen();
+
+    expect(mockPost).toHaveBeenCalledTimes(1);
+    expect(mockPost.mock.calls[0]?.[0]).toBe("/clients");
+    expect(notifyBox().props.accessibilityState).toMatchObject({ checked: true, disabled: false });
+    expect(screen.queryByText(NOTIFY_LOCKED_HINT)).toBeNull();
+  });
 });

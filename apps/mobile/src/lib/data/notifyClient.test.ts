@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@jest/globals";
 
-import { NOTIFY_LABEL, NOTIFY_LOCKED_HINT, notifyText } from "./notifyClient";
+import { NOTIFY_LABEL, NOTIFY_LOCKED_HINT, noticeNotifyText, notifyText } from "./notifyClient";
 
 describe("notify client texts", () => {
   it("names the checkbox", () => {
@@ -13,6 +13,11 @@ describe("notify client texts", () => {
 
   it("says that nothing will be sent", () => {
     expect(notifyText(false)).toBe("Клиенту сообщение не придёт.");
+  });
+
+  it("is shorter in the notice", () => {
+    expect(noticeNotifyText(true)).toBe("Сообщение придёт, если клиент писал за сутки.");
+    expect(noticeNotifyText(false)).toBe("Клиенту сообщение не придёт.");
   });
 
   it("explains why the choice is locked", () => {
