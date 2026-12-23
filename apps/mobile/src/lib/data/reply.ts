@@ -80,28 +80,47 @@ export function replyNotice(outcome: ReplyOutcome, closed = false): string | nul
 
 export interface ReplyNotices {
   notice: string | null;
-  /** A refused quick reply, worded so that it does not read as the outcome of `notice`. */
-  quickNotice: string | null;
+  /** The refusal of a later reply, shown next to the warning in `notice`. */
+  refusalNotice: string | null;
 }
 
 /**
- * What to say about the replies. `typed` is the outcome of the last reply written in the field:
- * while it is unknown, a later quick reply does not take the warning away.
+ * What to say about the replies. While a typed reply is unconfirmed (`typed`), the refusal
+ * of a later one does not take the warning away. `typedLast`: the last reply was typed.
  */
-export function replyNotices(outcome: ReplyOutcome, typed: ReplyOutcome, closed = false): ReplyNotices {
-  // With `typed` unknown, any other outcome belongs to a later quick reply.
+export function replyNotices(
+  outcome: ReplyOutcome,
+  typed: ReplyOutcome,
+  closed = false,
+  typedLast = false,
+): ReplyNotices {
   if (typed !== "unknown" || outcome === "unknown" || outcome === "sending") {
-    return { notice: replyNotice(outcome, closed), quickNotice: null };
+    return { notice: replyNotice(outcome, closed), refusalNotice: null };
   }
-  let quickNotice: string | null = null;
-  if (outcome === "failed") quickNotice = closed ? QUICK_WINDOW_CLOSED_TEXT : QUICK_FAILED_TEXT;
-  if (outcome === "windowClosed") quickNotice = QUICK_WINDOW_CLOSED_TEXT;
-  return { notice: REPLY_UNKNOWN_TEXT, quickNotice };
+  let refusalNotice = replyNotice(outcome, closed);
+  // A quick reply is named, so that its refusal does not read as the outcome of the typed one.
+  if (!typedLast && refusalNotice !== null) {
+    refusalNotice = outcome === "failed" && !closed ? QUICK_FAILED_TEXT : QUICK_WINDOW_CLOSED_TEXT;
+  }
+  return { notice: REPLY_UNKNOWN_TEXT, refusalNotice };
 }
 
 /** The last reply written in the field. */
 export function lastTyped(attempts: readonly ReplyState[]): ReplyState | undefined {
   return [...attempts].reverse().find((attempt) => attempt.variables?.quick === false);
+}
+
+/**
+ * Whether some typed reply after the last delivered one has an unknown result.
+ * A refused repeat, or one still on its way, settles nothing about the earlier attempt.
+ */
+export function typedUnconfirmed(attempts: readonly ReplyState[], messages: readonly Message[] | undefined): boolean {
+  const decisive = [...attempts]
+    .reverse()
+    .filter((attempt) => attempt.variables?.quick === false)
+    .map((attempt) => replyOutcome(attempt, messages))
+    .find((outcome) => outcome === "sent" || outcome === "unknown");
+  return decisive === "unknown";
 }
 
 /** Why sending `text` needs a confirmation, or `null` when it does not. */
@@ -120,7 +139,7 @@ export function repeatRisk(
  * `repeatRisk` against all the replies, oldest first. An unconfirmed reply with this text stays
  * so until the history has it or a later send of the same text succeeds: a refused retry or
  * a reply with another text does not settle whether it has reached the client.
- * A typed text also asks while the last typed reply is unconfirmed: it may be the same one corrected.
+ * A typed text also asks while a typed reply is unconfirmed: it may be the same one corrected.
  */
 export function sendRisk(
   text: string,
@@ -136,7 +155,7 @@ export function sendRisk(
         (attempt.status === "success" || replyOutcome(attempt, messages) === "unknown"),
     );
   if (decisive !== undefined && decisive.status !== "success") return "unknown";
-  if (!quick && replyOutcome(lastTyped(attempts), messages) === "unknown") return "unknown";
+  if (!quick && typedUnconfirmed(attempts, messages)) return "unknown";
   return repeatRisk(text, messages, replyOutcome(attempts[attempts.length - 1], messages));
 }
 

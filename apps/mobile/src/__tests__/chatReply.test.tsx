@@ -383,6 +383,39 @@ describe("chat screen: reply", () => {
     expect(screen.queryByText(NOT_SENT)).toBeNull();
   });
 
+  async function repeatRefused(status: number, code?: string) {
+    mockPost.mockResolvedValueOnce(failure(502)).mockResolvedValueOnce(failure(status, code));
+    const user = userEvent.setup();
+    await renderLoaded();
+    await type("Добрый день");
+    await user.press(button("Отправить"));
+    await screen.findByText(UNKNOWN);
+    await user.press(button("Отправить"));
+    await user.press(button(YES));
+    return user;
+  }
+
+  it("asks about a corrected text after a repeat of the unknown reply is refused", async () => {
+    const user = await repeatRefused(400);
+
+    expect(await screen.findByText(FAILED)).toBeTruthy();
+    expect(screen.getByText(UNKNOWN)).toBeTruthy();
+
+    await type("Добрый вечер");
+    await user.press(button("Отправить"));
+
+    expect(screen.getByText(QUESTION)).toBeTruthy();
+    expect(posted()).toEqual(["Добрый день", "Добрый день"]);
+  });
+
+  it("keeps the unknown text above the closed window after the repeat is refused", async () => {
+    await repeatRefused(409, "REPLY_WINDOW_CLOSED");
+
+    expect(await screen.findByText(WINDOW_EXPLAINED)).toBeTruthy();
+    expect(screen.getByText(UNKNOWN)).toBeTruthy();
+    expect(screen.getByText(NOT_SENT)).toBeTruthy();
+  });
+
   it.each<[string, () => void, string | RegExp]>([
     [
       "the window closes",

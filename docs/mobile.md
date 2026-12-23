@@ -83,11 +83,11 @@ Done ([M2-5](roadmap.md#m2)): reading one conversation, choosing who answers it 
 - A reply is being sent, is not sent, or has an unknown result. The text of a typed reply that did not go through stays in the field.
   - Not sent: the server refused it. The master can send it again. If the refusal is the closed window, the explanation replaces the field.
   - Unknown: a server error, a lost connection or no answer within 90 seconds. The client may have received the message. If it shows up in the history, it counts as sent, but only when the history was up to date at the moment of the press: loaded at most 10 minutes before, not being reloaded and not marked as outdated.
-- A later quick reply does not remove the warning about a typed reply with an unknown result. If that quick reply is refused, a second message names it: «Быстрый ответ не отправлен. Попробуйте ещё раз.», or «Быстрый ответ не отправлен.» when the 24-hour window is closed.
+- The warning about a typed reply with an unknown result stays until a later typed reply is sent or the history has it. A refused repeat adds its own «Сообщение не отправлено» message next to the warning. A later quick reply does not remove the warning either; if that quick reply is refused, a second message names it: «Быстрый ответ не отправлен. Попробуйте ещё раз.», or «Быстрый ответ не отправлен.» when the 24-hour window is closed.
 - The app never repeats a reply on its own, also not after the connection returns: the client would get every request that reaches the server. The question «Отправить ещё раз?» is asked:
   - before the next reply, when the result of the last one is unknown;
   - before sending an unconfirmed text again, also after other replies, until the history has it or a later send of the same text succeeds;
-  - before any typed reply while the last typed one is unconfirmed, since it may be the same text corrected;
+  - before any typed reply while an earlier typed one is unconfirmed, even after a refused repeat, since it may be the same text corrected;
   - before sending the text of the master's latest message again.
 - The question is dropped when replying becomes impossible: the chat is not found or the 24-hour window is closed.
 - While the keyboard is open, the field and the button stay above it, and the quick replies and the banner about who answers are hidden. «Отправить» and the switch close the keyboard.

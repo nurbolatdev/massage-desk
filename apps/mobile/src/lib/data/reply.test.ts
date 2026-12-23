@@ -153,6 +153,15 @@ describe("sendRisk for a corrected text", () => {
     expect(sendRisk(corrected, false, [network(), quickSent], [OLD])).toBe("unknown");
   });
 
+  it("asks after a repeat of the unknown reply is refused", () => {
+    const refused = failedWith(new ApiError("server", { status: 400 }));
+    expect(sendRisk(corrected, false, [network(), refused], [OLD])).toBe("unknown");
+  });
+
+  it("does not ask once a later typed reply succeeds", () => {
+    expect(sendRisk(corrected, false, [network(), succeeded], [OLD])).toBeNull();
+  });
+
   it("does not ask about a quick reply with another text", () => {
     expect(sendRisk(corrected, true, [network(), quickSent], [OLD])).toBeNull();
   });
@@ -165,16 +174,24 @@ describe("replyNotices", () => {
     ["failed", false, QUICK_FAILED_TEXT],
     ["failed", true, QUICK_WINDOW_CLOSED_TEXT],
     ["windowClosed", true, QUICK_WINDOW_CLOSED_TEXT],
-  ])("keeps the warning of an unknown typed reply after a later one is %s", (outcome, closed, quickNotice) => {
-    expect(replyNotices(outcome, "unknown", closed)).toEqual({ notice: REPLY_UNKNOWN_TEXT, quickNotice });
+  ])("keeps the warning of an unknown typed reply after a later one is %s", (outcome, closed, refusalNotice) => {
+    expect(replyNotices(outcome, "unknown", closed)).toEqual({ notice: REPLY_UNKNOWN_TEXT, refusalNotice });
   });
 
   it("says nothing while sending", () => {
-    expect(replyNotices("sending", "unknown")).toEqual({ notice: null, quickNotice: null });
+    expect(replyNotices("sending", "unknown")).toEqual({ notice: null, refusalNotice: null });
+  });
+
+  it.each<[ReplyOutcome, boolean, string]>([
+    ["failed", false, REPLY_FAILED_TEXT],
+    ["failed", true, REPLY_WINDOW_CLOSED_TEXT],
+    ["windowClosed", true, REPLY_WINDOW_CLOSED_TEXT],
+  ])("words a typed repeat that is %s as a typed reply", (outcome, closed, refusalNotice) => {
+    expect(replyNotices(outcome, "unknown", closed, true)).toEqual({ notice: REPLY_UNKNOWN_TEXT, refusalNotice });
   });
 
   it("words only the last reply otherwise", () => {
-    expect(replyNotices("failed", "sent")).toEqual({ notice: REPLY_FAILED_TEXT, quickNotice: null });
+    expect(replyNotices("failed", "sent")).toEqual({ notice: REPLY_FAILED_TEXT, refusalNotice: null });
   });
 });
 

@@ -90,7 +90,7 @@ export default function ChatScreen() {
   const canReply = hasPanel && closedNotice === null;
   // A question that can no longer be answered is dropped, so that it does not come back later.
   if (!canReply && reply.repeat !== null) reply.cancelRepeat();
-  const notices = replyNotices(reply.outcome, reply.typedOutcome, closedNotice !== null);
+  const notices = replyNotices(reply.outcome, reply.typedOutcome, closedNotice !== null, reply.typedLast);
 
   const goBack = () => {
     if (router.canGoBack()) router.back();
@@ -190,7 +190,7 @@ export default function ChatScreen() {
             (closedNotice !== null ? (
               <View style={styles.panel}>
                 {notices.notice !== null && <ErrorBanner message={notices.notice} />}
-                {notices.quickNotice !== null && <ErrorBanner message={notices.quickNotice} />}
+                {notices.refusalNotice !== null && <ErrorBanner message={notices.refusalNotice} />}
                 <WindowClosedNotice notice={closedNotice} />
               </View>
             ) : (
@@ -198,7 +198,7 @@ export default function ChatScreen() {
                 text={reply.fieldText}
                 onChangeText={reply.setDraft}
                 notice={notices.notice}
-                quickNotice={notices.quickNotice}
+                refusalNotice={notices.refusalNotice}
                 online={online}
                 botAnswers={!humanMode && chat.botEnabled !== false}
                 sending={reply.sending}

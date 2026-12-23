@@ -8,7 +8,7 @@ import type { Conversation } from "./conversations";
 import type { Message } from "./messages";
 import { sendMessage, toMessages, withMessage } from "./messages";
 import { queryKeys } from "./queryKeys";
-import { isHistoryFresh, lastTyped, replyFieldText, replyOutcome, sendRisk, windowRefused } from "./reply";
+import { isHistoryFresh, lastTyped, replyFieldText, replyOutcome, sendRisk, typedUnconfirmed, windowRefused } from "./reply";
 import type { RepeatRisk, ReplyAttempt, ReplyState } from "./reply";
 
 interface Question {
@@ -121,7 +121,9 @@ export function useReply(id: string, conversation: Conversation | undefined, mes
     fieldText: replyFieldText(draft, typed, typedOutcome),
     setDraft: (text: string) => setDraft(text),
     outcome,
-    typedOutcome,
+    // "unknown" also when a later typed reply was refused: the earlier one may still have arrived.
+    typedOutcome: typedUnconfirmed(attempts, messages) ? ("unknown" as const) : typedOutcome,
+    typedLast: last !== undefined && last === typed,
     sending: outcome === "sending",
     windowRefused: windowRefused(last, outcome, conversation),
     repeat: question === null || resolved ? null : question.risk,

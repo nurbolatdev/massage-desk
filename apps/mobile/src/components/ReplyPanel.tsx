@@ -20,7 +20,7 @@ type Props = {
   onChangeText: (text: string) => void;
   notice: string | null;
   /** A second message, about a quick reply sent after the one in `notice`. */
-  quickNotice?: string | null;
+  refusalNotice?: string | null;
   online: boolean;
   botAnswers: boolean;
   sending: boolean;
@@ -54,7 +54,7 @@ export function ReplyPanel({
   text,
   onChangeText,
   notice,
-  quickNotice = null,
+  refusalNotice = null,
   online,
   botAnswers,
   sending,
@@ -79,7 +79,7 @@ export function ReplyPanel({
         keyboardShouldPersistTaps="handled"
       >
         {notice !== null ? <ErrorBanner message={notice} /> : null}
-        {quickNotice !== null ? <ErrorBanner message={quickNotice} /> : null}
+        {refusalNotice !== null ? <ErrorBanner message={refusalNotice} /> : null}
         {status !== null ? (
           <Text accessibilityLiveRegion="polite" style={styles.status}>
             {status}
