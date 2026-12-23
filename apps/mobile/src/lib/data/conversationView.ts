@@ -34,6 +34,8 @@ export const SENDING_LABEL = "Отправляется";
 export const REPLY_OFFLINE_TEXT = "Ответить можно, когда телефон подключится к интернету.";
 export const REPLY_FAILED_TEXT = "Сообщение не отправлено. Попробуйте ещё раз.";
 export const REPLY_WINDOW_CLOSED_TEXT = "Сообщение не отправлено.";
+export const QUICK_FAILED_TEXT = "Быстрый ответ не отправлен. Попробуйте ещё раз.";
+export const QUICK_WINDOW_CLOSED_TEXT = "Быстрый ответ не отправлен.";
 export const REPLY_UNKNOWN_TEXT =
   "Неизвестно, дошло ли сообщение. Клиент мог его получить, даже если в переписке его нет. Подождите немного или позвоните.";
 export const REPEAT_TITLE = "Отправить ещё раз?";

@@ -944,6 +944,14 @@ Owner step, no code.
     1. `fix(mobile): keep the unconfirmed reply text in step with the history`
 - **Then:** `feature/mobile-chat-composer` — `feat(mobile): reply as the master`
   - The reply field and quick replies.
+  - **Commits:**
+    1. `feat(mobile): reply panel`
+    1. `feat(mobile): reply from the conversation screen`
+    1. `feat(mobile): keep the reply field above the keyboard`
+    1. `docs: reply as the master`
+    1. `fix(mobile): keep the unconfirmed reply warning after a quick reply`
+    1. `docs: repeat and quick reply rules`
+    1. `fix(mobile): keep the unknown reply after a refused repeat`
 - **Then:** `feature/mobile-chat-templates` — `feat(mobile): whatsapp templates`
   - Choosing and sending a template; depends on templates approved by Meta.
 
