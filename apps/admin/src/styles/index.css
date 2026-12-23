@@ -130,6 +130,9 @@
   --spacing-calendar-min: 760px;
   --spacing-calendar-basis: 640px;
   --spacing-panel-basis: 280px;
+  /* Dialogs mockup: conversation panel height (760 px, in rem so it grows with the system font) and flex basis. */
+  --spacing-chat: 47.5rem;
+  --spacing-chat-basis: 420px;
   /* Dashboard mockup: KPI card minimum width (190 px), in rem so it grows with the system font. */
   --spacing-kpi-min: 11.875rem;
   /* Dashboard mockup: report card minimum width (380 px) and chart area (200 px), in rem so they grow with the system font. */
@@ -206,6 +209,11 @@
 /* Appointment block outline, 2 px. */
 @utility border-appointment {
   border-width: var(--spacing-2);
+}
+
+/* Keeps the browser from holding the scroll position by this element when content is added. */
+@utility no-scroll-anchor {
+  overflow-anchor: none;
 }
 
 @layer base {

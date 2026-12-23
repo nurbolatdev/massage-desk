@@ -27,9 +27,12 @@ import {
 import {
   type ConversationFilter,
   CONVERSATIONS_REFRESH_MS,
+  fetchConversation,
   fetchConversations,
   fetchConversationsSummary,
+  fetchMessages,
   nextConversationsOffset,
+  nextMessagesCursor,
 } from "./conversations";
 import { saveSettings, type SettingsUpdate } from "./businessSettings";
 import { queryKeys } from "./queryKeys";
@@ -295,7 +298,9 @@ export function useConversations(filter: ConversationFilter) {
     queryFn: ({ pageParam }) => fetchConversations(api, filter, pageParam),
     initialPageParam: 0,
     getNextPageParam: nextConversationsOffset,
-    refetchInterval: CONVERSATIONS_REFRESH_MS,
+    // Polling a query without data would swap the error card for the skeleton.
+    refetchInterval: (query) =>
+      query.state.data === undefined ? false : CONVERSATIONS_REFRESH_MS,
   });
 }
 
@@ -304,5 +309,25 @@ export function useConversationsSummary() {
     queryKey: queryKeys.conversations.summary,
     queryFn: () => fetchConversationsSummary(api),
     refetchInterval: CONVERSATIONS_REFRESH_MS,
+  });
+}
+
+export function useConversation(id: string) {
+  return useQuery({
+    queryKey: queryKeys.conversations.one(id),
+    queryFn: () => fetchConversation(api, id),
+    refetchInterval: CONVERSATIONS_REFRESH_MS,
+  });
+}
+
+export function useConversationMessages(id: string) {
+  return useInfiniteQuery({
+    queryKey: queryKeys.conversations.messages(id),
+    queryFn: ({ pageParam }) => fetchMessages(api, id, pageParam),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: nextMessagesCursor,
+    // Polling a query without data would swap the error card for the skeleton.
+    refetchInterval: (query) =>
+      query.state.data === undefined ? false : CONVERSATIONS_REFRESH_MS,
   });
 }
