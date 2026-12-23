@@ -122,6 +122,16 @@ describe("sendRisk", () => {
     expect(sendRisk(TEXT, [network(), later], [OLD])).toBe("unknown");
   });
 
+  const refused = failedWith(new ApiError("server", { status: 400 }));
+
+  it("asks about an unknown reply even after a retry of it is refused", () => {
+    expect(sendRisk(TEXT, [network(), refused, other(succeeded)], [OLD])).toBe("unknown");
+  });
+
+  it("does not ask once a later send of the same text succeeds", () => {
+    expect(sendRisk(TEXT, [network(), succeeded, other(succeeded)], [OLD])).toBeNull();
+  });
+
   it("does not ask once the reply is found in the history", () => {
     const messages = [message("later", "client", "Ок"), message("new", "master"), OLD];
     expect(sendRisk(TEXT, [network(), other(succeeded)], messages)).toBeNull();

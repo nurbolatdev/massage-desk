@@ -380,6 +380,35 @@ describe("useReply with an earlier unconfirmed reply", () => {
     expect(mockPost).toHaveBeenCalledTimes(3);
   });
 
+  it("keeps asking after a retry is refused until a confirmed one is sent", async () => {
+    mockPost.mockResolvedValue(failure(502));
+    const { result } = await renderLoaded();
+    await send(result);
+    mockPost.mockResolvedValue(failure(400));
+    await send(result);
+    await run(() => result.current.reply.confirmRepeat());
+    await settled();
+    await expectOutcome(result, "failed");
+    accept();
+    await send(result, OTHER, true);
+    await expectOutcome(result, "sent");
+
+    await send(result);
+
+    await waitFor(() => expect(result.current.reply.repeat).toBe("unknown"));
+    expect(mockPost).toHaveBeenCalledTimes(3);
+    await run(() => result.current.reply.confirmRepeat());
+    await settled();
+    expect(mockPost).toHaveBeenCalledTimes(4);
+    serverHistory = [message("message-9", "client", "Ок"), ...serverHistory];
+    await refetch(result);
+
+    await send(result);
+
+    expect(result.current.reply.repeat).toBeNull();
+    expect(mockPost).toHaveBeenCalledTimes(5);
+  });
+
   it("does not trust a match when the history was old at the press", async () => {
     mockPost.mockResolvedValue(failure(502));
     const { result } = await renderLoaded();

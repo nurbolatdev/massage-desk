@@ -81,16 +81,23 @@ export function repeatRisk(
 }
 
 /**
- * `repeatRisk` against all the replies, oldest first: a later reply with another text
- * does not settle whether an earlier one with this text has reached the client.
+ * `repeatRisk` against all the replies, oldest first. An unconfirmed reply with this text stays
+ * so until the history has it or a later send of the same text succeeds: a refused retry or
+ * a reply with another text does not settle whether it has reached the client.
  */
 export function sendRisk(
   text: string,
   attempts: readonly ReplyState[],
   messages: readonly Message[] | undefined,
 ): RepeatRisk | null {
-  const sameText = [...attempts].reverse().find(({ variables }) => variables?.text === text);
-  if (replyOutcome(sameText, messages) === "unknown") return "unknown";
+  const decisive = [...attempts]
+    .reverse()
+    .find(
+      (attempt) =>
+        attempt.variables?.text === text &&
+        (attempt.status === "success" || replyOutcome(attempt, messages) === "unknown"),
+    );
+  if (decisive !== undefined && decisive.status !== "success") return "unknown";
   return repeatRisk(text, messages, replyOutcome(attempts[attempts.length - 1], messages));
 }
 
