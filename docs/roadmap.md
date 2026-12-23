@@ -893,8 +893,20 @@ Owner step, no code.
     1. `feat(mobile): waiting banner on today`
     1. `feat(mobile): waiting badge on the chats tab`
     1. `docs: waiting banner and chats badge`
+    1. `fix(mobile): refresh the waiting count on today`
 - **Then:** `feature/mobile-chats-list` — `feat(mobile): chat list`
-  - The list of conversations, the waiting ones first.
+  - The list of conversations, the waiting ones first: data, row texts and row components.
+  - **Commits:**
+    1. `feat(mobile): conversation list data`
+    1. `feat(mobile): chat row texts and list states`
+    1. `feat(mobile): full-width segmented control`
+    1. `feat(mobile): chat rows`
+    1. `fix(mobile): chat list errors and phone wrapping`
+- **Then:** `feature/mobile-chats-screen` — `feat(mobile): chat list screen`
+  - The Chats tab with the list, the filter and its states.
+  - **Commits:**
+    1. `feat(mobile): chat list screen`
+    1. `docs: chat list`
 - **Then:** `feature/mobile-chat` — `feat(mobile): conversation screen`
   - Reading a conversation and choosing who answers.
 - **Then:** `feature/mobile-chat-reply` — `feat(mobile): reply as the master`
