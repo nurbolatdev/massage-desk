@@ -36,7 +36,7 @@ Every documented error response is an `ApiProblem` (`application/problem+json`):
 
 Client errors raised by the framework (malformed body, wrong type, missing field or parameter, unknown path, wrong method or media type) carry the code `INVALID_REQUEST` and the framework's `detail`.
 
-`401` and `403` come from the security layer with an empty body and no `code`; handle them by status. `5xx` are not part of the contract: show a generic error and retry later.
+`401` and `403` come from the security layer with an empty body and no `code`; handle them by status. `5xx` are not part of the contract: show a generic error and retry later. The one exception is `502` with `MESSAGE_NOT_SENT` from `POST /conversations/{id}/messages`; do not repeat that request automatically (see [Messages](#messages)).
 
 | `code` | Status | `detail` |
 |---|---|---|
@@ -57,6 +57,8 @@ Client errors raised by the framework (malformed body, wrong type, missing field
 | `NOT_STARTED` | 409 | `appointment has not started yet` |
 | `PHONE_TAKEN` | 409 | `client with this phone already exists` |
 | `APPOINTMENT_CONFLICT` | 409 | `time off overlaps confirmed appointments`, `confirmed appointments are outside the new working hours` or `confirmed appointments are outside the working hours in the new time zone`, with `conflicts` |
+| `REPLY_WINDOW_CLOSED` | 409 | `the 24-hour reply window is closed` |
+| `MESSAGE_NOT_SENT` | 502 | `WhatsApp did not accept the message` |
 
 The `422` title is `Unprocessable Content` (RFC 9110 name); the status code is `422`.
 
@@ -99,7 +101,8 @@ insert into profiles (user_id, role, display_name) values ('<auth user id>', 'ma
 | GET | `/conversations/summary` | ✅ M2 | Number of conversations waiting for the master |
 | GET | `/conversations/{id}` | ✅ M2 | One conversation |
 | PATCH | `/conversations/{id}` | ✅ M2 | Choose who answers: the master or the bot |
-| GET/POST | `/conversations/{id}/messages` | M2, planned | Message history and master replies |
+| GET | `/conversations/{id}/messages?before&limit` | ✅ M2 | Message history, newest first |
+| POST | `/conversations/{id}/messages` | ✅ M2 | Reply as the master; the bot stops answering |
 | POST | `/devices` | ✅ M4 | Register this phone's push token; repeating is safe |
 | DELETE | `/devices/{id}` | ✅ M4 | Stop notifications on this phone |
 | GET | `/stats/overview?period&date` | ✅ M4 | Bookings, revenue, bot share, no-shows and repeat clients for a week, month or quarter (master and admin) |
@@ -235,7 +238,7 @@ A conversation is the WhatsApp chat with one client. `GET /conversations` return
 - `clientName` is `null` when the client has no name.
 - `humanMode`: `true` when the master answers and the bot stays silent.
 - `windowClosesAt`: the client's last message plus 24 hours, in the master's offset; free-text replies are possible before this moment. It is `null` when the client has not written.
-- `lastMessage`: the newest message, by creation time and then id. `author` is `client`, `bot` or `master`; `at` carries the master's offset. The member is absent when the conversation has no messages.
+- `lastMessage`: the newest message in the order the server saw the messages, which is not necessarily the one with the latest `at`. `author` is `client`, `bot` or `master`; `at` carries the master's offset. The member is absent when the conversation has no messages.
 - `preview`: the first 200 characters of the message; `null` for media and templates.
 
 **Waiting.** `waiting` is `true` in two cases:
@@ -245,7 +248,7 @@ A conversation is the WhatsApp chat with one client. `GET /conversations` return
 
 While the bot is on and answers the conversation, a new client message does not make it wait.
 
-**List.** Waiting conversations come first, then by the newest message, conversations without messages last, then by id. Paging: `limit` 1..200 (default 50), `offset` from 0 (default 0); there is no total count and no filter.
+**List.** Waiting conversations come first, then by the latest message time, conversations without messages last, then by id. Paging: `limit` 1..200 (default 50), `offset` from 0 (default 0); there is no total count and no filter.
 
 **Summary.** `GET /conversations/summary` returns the number of waiting conversations among all of them, regardless of paging.
 
@@ -263,7 +266,48 @@ Known limits:
 - A bot reply that was already being prepared when the mode changed can still be sent.
 - After the conversation is handed back to the bot, the booking flow continues from its saved step if that step is less than 24 hours old.
 - A conversation that waits because the client had the last word (for example a "thank you") keeps waiting until the master replies, or hands it back to the bot while the bot is on.
-- `waiting` picks the newest message by its stored time, and the two directions use different clocks: a client message carries the time it was sent, a reply the server time. A delayed or re-delivered client message written before the master's reply therefore does not mark the conversation as waiting.
+- A client message stored just before a reply is sent counts as seen: the reply is the newer message, even if the master had not read the client's one.
+- The mode changes only after WhatsApp accepted the reply, so the bot can still answer a client who writes while the master's first reply is being sent.
+
+### Messages
+
+`GET /conversations/{id}/messages?before&limit` returns a JSON array of the messages of one conversation, the newest first.
+
+```json
+[{"id":"<uuid>","author":"master","text":"See you at 11","at":"2026-11-03T10:20:00+05:00"},{"id":"<uuid>","author":"client","text":null,"at":"2026-11-03T10:15:00+05:00"}]
+```
+
+- `author` is `client`, `bot` or `master`.
+- `text` is the whole text; it is `null` (with the key present) for media and templates.
+- `at` carries the master's offset.
+
+**Paging.** `limit` 1..200 (default 50). For older messages pass `before=<id>`, the `id` of the oldest message already loaded. Messages that arrive between two requests do not repeat or skip older ones. A `before` that is unknown or belongs to another conversation gives `200` with an empty array, as does a conversation without messages.
+
+**Order.** Messages are listed in the order the server saw them: a client message when it was received, a reply when its sending started. `at` can therefore be out of order: a client message carries the time it was sent, so one delivered late stands above the master's reply although its `at` is earlier. The first item is the `lastMessage` of the conversation.
+
+**Reply.** `POST /conversations/{id}/messages` sends a text to the client as the master and answers `201` with the new message, in the same shape as a list item.
+
+```json
+{"text":"See you at 11"}
+```
+
+- `text` is required: at most 4096 characters, not blank, without the NUL character. Surrounding whitespace is removed.
+- `author` is `master`, also when an admin sends the reply.
+- After WhatsApp accepted the message, `humanMode` becomes `true` and the request for help is cleared. Read the conversation again to get its new state.
+- A refused reply (`4xx` or `502`) changes nothing: no message is stored and the mode stays.
+- Free text can be sent only within 24 hours of the client's last message (`windowClosesAt`).
+
+**Retries.** There is no `Idempotency-Key`: every accepted request sends a new message, so never repeat one automatically.
+
+- No response from the API (timeout, lost connection): the message may have been sent. Read the history before sending it again.
+- `502`: the message is not in the history. If WhatsApp did not answer in time or its answer could not be read, the client may still have received it, so sending again can deliver it twice.
+
+Errors (`application/problem+json`):
+
+- `400` (`INVALID_REQUEST`): `limit` is out of range, `id` or `before` is not a UUID, the body is not valid JSON, or `text` is missing or invalid.
+- `404` (`CONVERSATION_NOT_FOUND`): `conversation not found`.
+- `409` (`REPLY_WINDOW_CLOSED`): the client has not written in the last 24 hours, or has never written.
+- `502` (`MESSAGE_NOT_SENT`): `WhatsApp did not accept the message`; the reason is in the server log.
 
 ## Services
 
