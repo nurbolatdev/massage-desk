@@ -932,7 +932,14 @@ Owner step, no code.
     1. `feat(mobile): conversation screen`
     1. `feat(mobile): open a conversation from the chat list`
     1. `docs: conversation screen`
-- **Then:** `feature/mobile-chat-reply` — `feat(mobile): reply as the master`
+- **Then:** `feature/mobile-chat-reply` — `feat(mobile): reply sending`
+  - Sending a reply, its outcome and no accidental repeats.
+  - **Commits:**
+    1. `feat(mobile): send a message request`
+    1. `feat(mobile): reply outcome and repeat rules`
+    1. `feat(mobile): reply hook without accidental repeats`
+    1. `docs: split of the reply`
+- **Then:** `feature/mobile-chat-composer` — `feat(mobile): reply as the master`
   - The reply field and quick replies.
 - **Then:** `feature/mobile-chat-templates` — `feat(mobile): whatsapp templates`
   - Choosing and sending a template; depends on templates approved by Meta.
