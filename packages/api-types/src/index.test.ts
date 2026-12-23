@@ -324,6 +324,12 @@ describe("generated /conversations types", () => {
     expectTypeOf<SummaryOk["waiting"]>().toEqualTypeOf<number>();
     expect(true).toBe(true);
   });
+
+  it("requires the mode in the change body", () => {
+    type Body = paths["/conversations/{id}"]["patch"]["requestBody"]["content"]["application/json"];
+    expectTypeOf<Body>().toEqualTypeOf<{ humanMode: boolean }>();
+    expect(true).toBe(true);
+  });
 });
 
 describe("error types", () => {

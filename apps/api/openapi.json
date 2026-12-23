@@ -879,6 +879,62 @@
         },
         "summary" : "One conversation",
         "tags" : [ "messaging" ]
+      },
+      "patch" : {
+        "operationId" : "updateConversation",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateConversationRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConversationResponse"
+                }
+              }
+            },
+            "description" : "the conversation after the change"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description" : "invalid id or body"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description" : "no such conversation"
+          }
+        },
+        "summary" : "Choose who answers: the master or the bot",
+        "tags" : [ "messaging" ]
       }
     },
     "/devices" : {
@@ -2458,6 +2514,16 @@
             "minLength" : 0
           }
         }
+      },
+      "UpdateConversationRequest" : {
+        "type" : "object",
+        "properties" : {
+          "humanMode" : {
+            "type" : "boolean",
+            "description" : "true: the master answers and the bot stays silent; false: the bot answers"
+          }
+        },
+        "required" : [ "humanMode" ]
       },
       "UpdateServiceRequest" : {
         "type" : "object",

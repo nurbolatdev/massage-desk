@@ -117,4 +117,24 @@ class ConversationStore {
                 .query(UUID.class)
                 .optional();
     }
+
+    /** The current mode; the row stays locked until the transaction ends, new messages do not wait for it. */
+    Optional<Boolean> lockHumanMode(UUID id) {
+        return jdbc.sql("select human_mode from conversations where id = :id for no key update")
+                .param("id", id)
+                .query(Boolean.class)
+                .optional();
+    }
+
+    /** Handing the conversation back to the bot also clears the request for help. */
+    void changeHumanMode(UUID id, boolean humanMode) {
+        jdbc.sql("""
+                update conversations
+                set human_mode = cast(:humanMode as boolean),
+                    needs_attention = needs_attention and cast(:humanMode as boolean)
+                where id = :id""")
+                .param("humanMode", humanMode)
+                .param("id", id)
+                .update();
+    }
 }

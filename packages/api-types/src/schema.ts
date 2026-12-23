@@ -225,7 +225,8 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** Choose who answers: the master or the bot */
+        patch: operations["updateConversation"];
         trace?: never;
     };
     "/devices": {
@@ -936,6 +937,10 @@ export interface components {
             /** @description blank clears the notes */
             notes?: string;
         };
+        UpdateConversationRequest: {
+            /** @description true: the master answers and the bot stays silent; false: the bot answers */
+            humanMode: boolean;
+        };
         UpdateServiceRequest: {
             /** @description false hides the service from booking */
             active?: boolean;
@@ -1635,6 +1640,50 @@ export interface operations {
                 };
             };
             /** @description invalid id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description no such conversation */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    updateConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateConversationRequest"];
+            };
+        };
+        responses: {
+            /** @description the conversation after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationResponse"];
+                };
+            };
+            /** @description invalid id or body */
             400: {
                 headers: {
                     [name: string]: unknown;
