@@ -6,6 +6,21 @@ import {
   BOT_DISABLED_TEXT,
   BOT_SILENT_TEXT,
   CHAT_LOAD_ERROR_TEXT,
+  QUICK_REPLIES,
+  REPEAT_NO,
+  REPEAT_TEXT,
+  REPEAT_TITLE,
+  REPEAT_YES,
+  REPLY_BOT_PLACEHOLDER,
+  REPLY_FAILED_TEXT,
+  REPLY_FIELD_LABEL,
+  REPLY_MAX_LENGTH,
+  REPLY_OFFLINE_TEXT,
+  REPLY_PLACEHOLDER,
+  REPLY_UNKNOWN_TEXT,
+  REPLY_WINDOW_CLOSED_TEXT,
+  SENDING_LABEL,
+  SEND_LABEL,
   answersNotice,
   chatHeader,
   chatOfflineText,
@@ -69,6 +84,47 @@ describe("windowNotice", () => {
 
   it("is absent while the window is open", () => {
     expect(text("2026-11-03T09:00:00+05:00")).toBeNull();
+  });
+
+  it("explains a refused reply while the window still looks open", () => {
+    const open = conversation();
+    const closed = conversation({ windowClosesAt: "2026-11-01T10:00:00+05:00" });
+    expect(windowNotice(open, NOW, true)).toEqual(windowNotice(closed, NOW));
+    expect(windowNotice(open, NOW, false)).toBeNull();
+  });
+});
+
+describe("reply texts", () => {
+  it("matches the mockup", () => {
+    expect(QUICK_REPLIES).toEqual(["Здравствуйте! Отвечу лично.", "Перезвоню через 10 минут", "Да, приходите"]);
+    expect([REPLY_FIELD_LABEL, REPLY_PLACEHOLDER, REPLY_BOT_PLACEHOLDER, SEND_LABEL]).toEqual([
+      "Сообщение",
+      "Ваше сообщение",
+      "Нажмите «Я», чтобы ответить",
+      "Отправить",
+    ]);
+  });
+
+  it("words the states that have no mockup", () => {
+    expect([SENDING_LABEL, REPLY_OFFLINE_TEXT, REPLY_FAILED_TEXT, REPLY_WINDOW_CLOSED_TEXT]).toEqual([
+      "Отправляется",
+      "Ответить можно, когда телефон подключится к интернету.",
+      "Сообщение не отправлено. Попробуйте ещё раз.",
+      "Сообщение не отправлено.",
+    ]);
+    expect(REPLY_UNKNOWN_TEXT).toBe(
+      "Неизвестно, дошло ли сообщение. Клиент мог его получить, даже если в переписке его нет. Подождите немного или позвоните.",
+    );
+    expect([REPEAT_TITLE, REPEAT_YES, REPEAT_NO]).toEqual([
+      "Отправить ещё раз?",
+      "Да, отправить",
+      "Нет, не отправлять",
+    ]);
+    expect(REPEAT_TEXT).toEqual({
+      unknown: "Неизвестно, дошло ли прошлое сообщение. Клиент может получить его дважды.",
+      same: "Это сообщение вы уже отправили.",
+    });
+    expect(REPLY_MAX_LENGTH).toBe(4096);
   });
 });
 

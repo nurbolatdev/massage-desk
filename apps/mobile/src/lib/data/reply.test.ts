@@ -1,0 +1,149 @@
+import { describe, expect, it } from "@jest/globals";
+
+import { ApiError } from "@/lib/api/errors";
+
+import { REPLY_FAILED_TEXT, REPLY_UNKNOWN_TEXT, REPLY_WINDOW_CLOSED_TEXT } from "./conversationView";
+import type { Conversation } from "./conversations";
+import type { Message } from "./messages";
+import { repeatRisk, replyFieldText, replyNotice, replyOutcome, windowRefused } from "./reply";
+import type { ReplyAttempt, ReplyOutcome, ReplyState } from "./reply";
+
+const TEXT = "Да, приходите";
+const CLOSES_AT = "2026-11-03T09:00:00+05:00";
+
+const message = (id: string, author: Message["author"], text = TEXT): Message => ({
+  id,
+  author,
+  text,
+  at: "2026-11-02T09:00:00+05:00",
+});
+
+const attempt = (overrides: Partial<ReplyAttempt> = {}): ReplyAttempt => ({
+  text: TEXT,
+  quick: false,
+  windowClosesAt: CLOSES_AT,
+  after: "old",
+  ...overrides,
+});
+
+const pending: ReplyState = { status: "pending", error: null, variables: attempt() };
+const succeeded: ReplyState = { status: "success", error: null, variables: attempt() };
+const failedWith = (error: Error, overrides: Partial<ReplyAttempt> = {}): ReplyState => ({
+  status: "error",
+  error,
+  variables: attempt(overrides),
+});
+const network = (overrides: Partial<ReplyAttempt> = {}) => failedWith(new ApiError("network"), overrides);
+
+const OLD = message("old", "client", "Можно завтра?");
+
+describe("replyOutcome", () => {
+  it("follows the state of the sending", () => {
+    expect(replyOutcome(undefined, [OLD])).toBe("none");
+    expect(replyOutcome({ status: "idle", error: null, variables: undefined }, [OLD])).toBe("none");
+    expect(replyOutcome(pending, [OLD])).toBe("sending");
+    expect(replyOutcome(succeeded, [OLD])).toBe("sent");
+  });
+
+  it.each<[string, Error, ReplyOutcome]>([
+    ["409 window", new ApiError("problem", { status: 409, code: "REPLY_WINDOW_CLOSED" }), "windowClosed"],
+    ["409 without a code", new ApiError("server", { status: 409 }), "failed"],
+    ["400", new ApiError("server", { status: 400 }), "failed"],
+    ["403", new ApiError("forbidden", { status: 403 }), "failed"],
+    ["404", new ApiError("server", { status: 404 }), "failed"],
+    ["500", new ApiError("server", { status: 500 }), "unknown"],
+    ["502", new ApiError("server", { status: 502 }), "unknown"],
+    ["503", new ApiError("server", { status: 503 }), "unknown"],
+    ["no answer", new ApiError("network"), "unknown"],
+    ["any other error", new Error("boom"), "unknown"],
+  ])("reads %s", (_, error, expected) => {
+    expect(replyOutcome(failedWith(error), [OLD])).toBe(expected);
+  });
+
+  it("is sent once the reply shows up above the starting point", () => {
+    const own = message("new", "master");
+    expect(replyOutcome(network(), [own, OLD])).toBe("sent");
+    expect(replyOutcome(network(), [message("later", "client", "Спасибо"), own, OLD])).toBe("sent");
+    expect(replyOutcome(network({ after: null }), [own])).toBe("sent");
+  });
+
+  it.each<[string, Message[] | undefined]>([
+    ["the same text is older", [OLD, message("earlier", "master")]],
+    ["it is from the bot", [message("new", "bot"), OLD]],
+    ["it is from the client", [message("new", "client"), OLD]],
+    ["the text differs", [message("new", "master", "Нет"), OLD]],
+    ["the starting point is not loaded", [message("new", "master")]],
+    ["there is no history", undefined],
+  ])("stays unknown when %s", (_, messages) => {
+    expect(replyOutcome(network(), messages)).toBe("unknown");
+  });
+});
+
+describe("replyNotice", () => {
+  it.each<[ReplyOutcome, string | null]>([
+    ["none", null],
+    ["sending", null],
+    ["sent", null],
+    ["failed", REPLY_FAILED_TEXT],
+    ["windowClosed", REPLY_WINDOW_CLOSED_TEXT],
+    ["unknown", REPLY_UNKNOWN_TEXT],
+  ])("words %s", (outcome, expected) => {
+    expect(replyNotice(outcome)).toBe(expected);
+  });
+});
+
+describe("repeatRisk", () => {
+  it("asks about any text while the last reply is unknown", () => {
+    expect(repeatRisk(TEXT, [OLD], "unknown")).toBe("unknown");
+    expect(repeatRisk("Другой текст", [], "unknown")).toBe("unknown");
+  });
+
+  it("asks when the newest message is the same reply of the master", () => {
+    const own = message("new", "master");
+    expect(repeatRisk(TEXT, [own, OLD], "sent")).toBe("same");
+    expect(repeatRisk("Другой текст", [own, OLD], "sent")).toBeNull();
+    expect(repeatRisk(TEXT, [message("new", "bot"), OLD], "none")).toBeNull();
+    expect(repeatRisk(TEXT, [message("later", "client", "Ок"), own, OLD], "sent")).toBeNull();
+    expect(repeatRisk(TEXT, undefined, "none")).toBeNull();
+  });
+});
+
+describe("replyFieldText", () => {
+  it("prefers the draft, even an empty one", () => {
+    expect(replyFieldText("Набрано", network(), "unknown")).toBe("Набрано");
+    expect(replyFieldText("", network(), "unknown")).toBe("");
+  });
+
+  it.each<ReplyOutcome>(["sending", "failed", "unknown", "windowClosed"])("keeps the text while %s", (outcome) => {
+    expect(replyFieldText(null, network(), outcome)).toBe(TEXT);
+  });
+
+  it("is empty after success, for a quick reply and before any sending", () => {
+    expect(replyFieldText(null, succeeded, "sent")).toBe("");
+    expect(replyFieldText(null, network({ quick: true }), "unknown")).toBe("");
+    expect(replyFieldText(null, undefined, "none")).toBe("");
+  });
+});
+
+describe("windowRefused", () => {
+  const conversation = (windowClosesAt: string | null): Conversation => ({
+    id: "c1",
+    clientId: "cl1",
+    clientName: null,
+    clientPhone: "+77051184021",
+    humanMode: true,
+    waiting: false,
+    windowClosesAt,
+  });
+  const refused = failedWith(new ApiError("problem", { status: 409, code: "REPLY_WINDOW_CLOSED" }));
+
+  it("lasts until the client writes again", () => {
+    expect(windowRefused(refused, "windowClosed", conversation(CLOSES_AT))).toBe(true);
+    expect(windowRefused(refused, "windowClosed", conversation("2026-11-04T09:00:00+05:00"))).toBe(false);
+  });
+
+  it("needs a refusal and a loaded conversation", () => {
+    expect(windowRefused(network(), "unknown", conversation(CLOSES_AT))).toBe(false);
+    expect(windowRefused(refused, "windowClosed", undefined)).toBe(false);
+  });
+});
