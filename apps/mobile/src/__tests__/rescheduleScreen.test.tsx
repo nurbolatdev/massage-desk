@@ -7,6 +7,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import RescheduleScreen from "@/app/reschedule/[id]";
 import { BACK_LABEL, LOADING_LABEL, NOT_FOUND_TITLE } from "@/lib/data/appointmentCard";
 import { localDay } from "@/lib/data/days";
+import { NOTIFY_LABEL } from "@/lib/data/notifyClient";
 import { CHOOSE_TIME, conflictTitle, OUTSIDE_TEXT, serviceMeta, takenA11y } from "@/lib/data/newBooking";
 import { queryKeys } from "@/lib/data/queryKeys";
 import { LOAD_ERROR_TEXT } from "@/lib/data/todayState";
@@ -234,7 +235,7 @@ describe("reschedule screen", () => {
     await waitFor(() => expect(mockPost).toHaveBeenCalledTimes(1));
     expect(mockPost).toHaveBeenCalledWith("/appointments/{id}/reschedule", {
       params: { path: { id: "a1" } },
-      body: { start: BUSY },
+      body: { start: BUSY, notifyClient: true },
     });
 
     expect(await screen.findByText(conflictTitle("10:00"))).toBeOnTheScreen();
@@ -253,12 +254,66 @@ describe("reschedule screen", () => {
     await waitFor(() => expect(mockPost).toHaveBeenCalledTimes(2));
     expect(mockPost).toHaveBeenLastCalledWith("/appointments/{id}/reschedule", {
       params: { path: { id: "a1" } },
-      body: { start: FREE },
+      body: { start: FREE, notifyClient: true },
     });
 
     await waitFor(() => expect(mockDismissTo).toHaveBeenCalled());
     expect(mockDismissTo).toHaveBeenCalledWith({ pathname: "/appointment/[id]", params: { id: "a1", day: DAY } });
     expect(appointmentRequests()).toBeGreaterThan(before);
+  });
+
+  it("is ticked by default and says in the sheet that the client may get a message", async () => {
+    mockPost.mockResolvedValue(ok(moved));
+    await renderScreen();
+    const user = userEvent.setup();
+
+    await user.press(await screen.findByText("10:00"));
+    expect(screen.getByRole("checkbox", { name: NOTIFY_LABEL })).toBeChecked();
+    await user.press(screen.getByRole("button", { name: /^Перенести на / }));
+    expect(screen.getByText(rescheduleConfirmText(new Date(START), new Date(BUSY), TIME_ZONE, true))).toBeOnTheScreen();
+    await user.press(screen.getByRole("button", { name: RESCHEDULE_CONFIRM_YES }));
+
+    await waitFor(() => expect(mockDismissTo).toHaveBeenCalled());
+    expect(mockPost).toHaveBeenCalledWith("/appointments/{id}/reschedule", {
+      params: { path: { id: "a1" } },
+      body: { start: BUSY, notifyClient: true },
+    });
+  });
+
+  it("keeps the box unticked through a taken time and sends false both times", async () => {
+    mockPost.mockResolvedValueOnce(failure(409, "TIME_TAKEN")).mockResolvedValueOnce(ok(moved));
+    await renderScreen();
+    const user = userEvent.setup();
+
+    await user.press(await screen.findByText("10:00"));
+    await user.press(screen.getByRole("checkbox", { name: NOTIFY_LABEL }));
+    await user.press(screen.getByRole("button", { name: /^Перенести на / }));
+    expect(screen.getByText(rescheduleConfirmText(new Date(START), new Date(BUSY), TIME_ZONE, false))).toBeOnTheScreen();
+    await user.press(screen.getByRole("button", { name: RESCHEDULE_CONFIRM_YES }));
+
+    expect(await screen.findByText(conflictTitle("10:00"))).toBeOnTheScreen();
+    expect(screen.getByRole("checkbox", { name: NOTIFY_LABEL })).not.toBeChecked();
+    expect(screen.getByRole("checkbox", { name: NOTIFY_LABEL })).toBeEnabled();
+
+    await user.press(screen.getByText("11:30"));
+    await user.press(screen.getByRole("button", { name: /^Перенести на / }));
+    await user.press(screen.getByRole("button", { name: RESCHEDULE_CONFIRM_YES }));
+
+    await waitFor(() => expect(mockDismissTo).toHaveBeenCalled());
+    expect(mockPost.mock.calls.map(([, init]) => (init as { body: unknown }).body)).toEqual([
+      { start: BUSY, notifyClient: false },
+      { start: FREE, notifyClient: false },
+    ]);
+  });
+
+  it("has no checkbox for a cancelled appointment", async () => {
+    oneAnswer = () => ({ ...listItem, status: "cancelled" });
+    queryClient.setQueryData(queryKeys.appointments.range(DAY, DAY), [{ ...listItem, status: "cancelled" }]);
+    appointmentsAnswer = () => [{ ...listItem, status: "cancelled" }];
+    await renderScreen();
+
+    expect(await screen.findByText(RESCHEDULE_GONE_TITLE)).toBeOnTheScreen();
+    expect(screen.queryByRole("checkbox")).toBeNull();
   });
 
   it("tells that the appointment has changed when it is no longer confirmed", async () => {
@@ -335,7 +390,7 @@ describe("reschedule screen", () => {
         { ...listItem, start: BUSY, end: `${DAY}T11:00:00+05:00` },
       ]),
     );
-    expect(screen.getByText(rescheduleConfirmText(new Date(START), new Date(BUSY), TIME_ZONE))).toBeOnTheScreen();
+    expect(screen.getByText(rescheduleConfirmText(new Date(START), new Date(BUSY), TIME_ZONE, true))).toBeOnTheScreen();
 
     release();
     await waitFor(() => expect(mockDismissTo).toHaveBeenCalled());
