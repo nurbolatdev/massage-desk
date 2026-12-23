@@ -42,7 +42,7 @@ com.massagedesk.api
 ├── events       domain event log, written in the caller's transaction; also published in-process for after-commit reactions
 ├── clients      clients and notes
 ├── messaging    WhatsApp webhook and client, delivery log
-├── bot          conversation flow (buttons)
+├── bot          conversation flow (buttons), client notices about staff bookings
 ├── ai           AI assistant: model client, tools, guardrails, run log
 ├── reminders    scheduled reminders
 ├── push         device registration, push notifications to staff phones
