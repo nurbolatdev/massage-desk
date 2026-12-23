@@ -5,6 +5,7 @@ import { formatDayMonth, formatTime } from "../format";
 import { ACTION_CONFLICT, ACTION_FAILED } from "./appointmentCard";
 import { bookingErrorKind } from "./bookingForm";
 import { type DayChoice, serviceMeta, shortDayParts } from "./newBooking";
+import { notifyText } from "./notifyClient";
 
 export const RESCHEDULE_TITLE = "Перенос записи";
 export const NOW_LABEL = "Сейчас";
@@ -40,8 +41,11 @@ export function rescheduleLabel(start: Date, timeZone: string): string {
   return `${RESCHEDULE_LABEL} на ${shortWhen(start, timeZone)}`;
 }
 
-export function rescheduleConfirmText(from: Date, to: Date, timeZone: string): string {
-  return `Запись переедет с ${shortWhen(from, timeZone)} на ${shortWhen(to, timeZone)}. Клиенту сообщение не придёт — если нужно, напишите ему сами.`;
+export function rescheduleConfirmText(from: Date, to: Date, timeZone: string, notifyClient: boolean): string {
+  const client = notifyClient
+    ? notifyText(true)
+    : "Клиенту сообщение не придёт — если нужно, напишите ему сами.";
+  return `Запись переедет с ${shortWhen(from, timeZone)} на ${shortWhen(to, timeZone)}. ${client}`;
 }
 
 export type RescheduleErrorKind = "taken" | "outside" | "conflict" | "failed";

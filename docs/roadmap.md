@@ -1009,12 +1009,19 @@ Owner step, no code.
   1. `feat(messaging): send a message by client`
   1. `feat(messaging): notify client about booking by master`
   1. `docs: client notices about staff bookings`
+- **Then:** `feature/mobile-notify-client` — `feat(mobile): choose whether to notify the client`
+  - The checkbox in the app when booking and moving, and honest texts.
+  - **Commits:**
+    1. `feat(mobile): checkbox to notify the client`
+    1. `feat(mobile): choose whether to notify the client when booking`
+    1. `feat(mobile): choose whether to notify the client when moving`
+    1. `docs: checkbox to notify the client in the app`
+    1. `fix(mobile): lock the notify choice only after an unconfirmed booking`
+- **Then:** `feature/admin-notify-client` — `feat(admin): choose whether to notify the client`
+  - The checkbox in the admin panel when moving.
 - **Then:** `feature/messaging-notice-templates` — `feat(messaging): notice templates and delivery status`
-  - Template messages outside the window and the result of a notice; depends on templates approved by Meta.
-- **Then:** `feature/mobile-appointment-notice` — `feat(mobile): choose whether to notify the client`
-  - The choice in the app when booking and moving, and honest dialog texts.
-- **Then:** `feature/admin-appointment-notice` — `feat(admin): choose whether to notify the client`
-  - The same in the admin panel when moving.
+  - Template messages outside the window, `GET /clients/{id}/notice` and the result of a notice; depends on templates approved by Meta.
+- **Then:** an exact warning and the result of the notice in the app and the admin panel; closes #94.
 
 ## M3 · AI assistant <a id="m3"></a>
 

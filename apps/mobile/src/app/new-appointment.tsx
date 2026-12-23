@@ -12,9 +12,11 @@ import { Button } from "@/components/Button";
 import { ClientPicker } from "@/components/ClientPicker";
 import { CHIP_GAP, DAY_CHIP_HEIGHT, DayTimePicker, TIME_CHIP_HEIGHT } from "@/components/DayTimePicker";
 import { ErrorBanner } from "@/components/ErrorBanner";
+import { NotifyClientCheckbox } from "@/components/NotifyClientCheckbox";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { ServicePicker } from "@/components/ServicePicker";
 import { LOADING_LABEL } from "@/lib/data/appointmentCard";
+import { UnconfirmedBookingError } from "@/lib/data/booking";
 import { bookingErrorKind, bookingErrorText, bookingFormReducer, initialForm } from "@/lib/data/bookingForm";
 import { showBookingNotice } from "@/lib/data/bookingNotice";
 import { clientStatus, pickerView, searchQuery } from "@/lib/data/clientPicker";
@@ -62,6 +64,8 @@ export default function NewAppointmentScreen() {
   const [form, dispatch] = useReducer(bookingFormReducer, null, () => initialForm(null));
   const book = useBookAppointment();
   const inFlight = useRef(false);
+  const [notifyClient, setNotifyClient] = useState(true);
+  const [notifyLocked, setNotifyLocked] = useState(false);
   // One key per opened form. Every try sends it, so a retry after a lost response gets the first result
   // back instead of a second booking or a false "taken". It is kept after errors (the server stores a key
   // only for a created appointment) and renewed only after a success.
@@ -119,14 +123,15 @@ export default function NewAppointmentScreen() {
       ? { kind: "existing" as const, id: form.clientId, name: form.clientLabel ?? form.phoneText.trim() }
       : { kind: "new" as const, phone: phone ?? "", name: form.name.trim() };
     book.mutate(
-      { client, serviceId, start: form.start, idempotencyKey },
+      { client, serviceId, start: form.start, idempotencyKey, notifyClient },
       {
-        onSuccess: (result) => {
+        onSuccess: (result, sent) => {
           setIdempotencyKey(randomUUID());
           showBookingNotice({
             appointmentId: result.appointment.id,
             clientName: result.clientName,
             start: new Date(result.appointment.start),
+            notifyClient: sent.notifyClient,
           });
           close();
         },
@@ -137,6 +142,8 @@ export default function NewAppointmentScreen() {
           const kind = bookingErrorKind(error);
           dispatch({ type: "bookFailed", kind });
           if (kind === "notFound") void services.refetch();
+          // The booking may have been saved, and for one key the server keeps the first decision.
+          if (error instanceof UnconfirmedBookingError) setNotifyLocked(true);
         },
       },
     );
@@ -210,6 +217,12 @@ export default function NewAppointmentScreen() {
         {form.error === "taken" && form.taken !== null && tz !== undefined ? (
           <BookingConflictAlert title={conflictTitle(formatTime(new Date(form.taken), tz))} text={CONFLICT_TEXT} />
         ) : null}
+        <NotifyClientCheckbox
+          value={notifyClient}
+          onValueChange={setNotifyClient}
+          disabled={book.isPending}
+          locked={notifyLocked}
+        />
         {errorText !== null ? <ErrorBanner message={errorText} /> : null}
       </ScrollView>
       <View style={styles.footer}>

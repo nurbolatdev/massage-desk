@@ -99,7 +99,7 @@ describe("today screen", () => {
   });
 
   describe("booking notice", () => {
-    const notice = { appointmentId: "n1", clientName: "Айгуль Сапарова", start: new Date("2026-11-05T15:00:00+05:00") };
+    const notice = { appointmentId: "n1", clientName: "Айгуль Сапарова", start: new Date("2026-11-05T15:00:00+05:00"), notifyClient: true };
 
     beforeEach(() => {
       mockGet.mockImplementation(async (path) => {

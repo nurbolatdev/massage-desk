@@ -75,7 +75,10 @@ describe("lines", () => {
   });
 
   it("rescheduleConfirmText", () => {
-    expect(rescheduleConfirmText(FROM, TO, TZ)).toBe(
+    expect(rescheduleConfirmText(FROM, TO, TZ, true)).toBe(
+      "Запись переедет с пн, 2 нояб., 10:00 на вт, 3 нояб., 11:30. Клиенту придёт сообщение, если он писал в WhatsApp за последние сутки.",
+    );
+    expect(rescheduleConfirmText(FROM, TO, TZ, false)).toBe(
       "Запись переедет с пн, 2 нояб., 10:00 на вт, 3 нояб., 11:30. Клиенту сообщение не придёт — если нужно, напишите ему сами.",
     );
   });

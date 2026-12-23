@@ -25,9 +25,10 @@ export function rescheduleAppointment(
   api: ReturnType<typeof createApi>,
   id: string,
   start: string,
+  notifyClient: boolean,
 ): Promise<AppointmentResponse> {
   return unwrap(
-    api.POST("/appointments/{id}/reschedule", { params: { path: { id } }, body: { start } }),
+    api.POST("/appointments/{id}/reschedule", { params: { path: { id } }, body: { start, notifyClient } }),
   );
 }
 
