@@ -937,6 +937,78 @@
         "tags" : [ "messaging" ]
       }
     },
+    "/conversations/{id}/messages" : {
+      "get" : {
+        "operationId" : "listMessages",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "id of the oldest message already loaded; older messages are returned",
+          "in" : "query",
+          "name" : "before",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "page size, 1..200",
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 50,
+            "maximum" : 200,
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/MessageResponse"
+                  }
+                }
+              }
+            },
+            "description" : "messages in the reverse order of arrival"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description" : "invalid id or query parameter"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description" : "no such conversation"
+          }
+        },
+        "summary" : "Messages of a conversation, the newest first",
+        "tags" : [ "messaging" ]
+      }
+    },
     "/devices" : {
       "post" : {
         "operationId" : "registerDevice",
@@ -2233,6 +2305,29 @@
           }
         },
         "required" : [ "at", "author", "preview" ]
+      },
+      "MessageResponse" : {
+        "type" : "object",
+        "properties" : {
+          "at" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "ISO-8601 with the master's UTC offset"
+          },
+          "author" : {
+            "type" : "string",
+            "enum" : [ "client", "bot", "master" ]
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "text" : {
+            "type" : [ "string", "null" ],
+            "description" : "null for media and templates"
+          }
+        },
+        "required" : [ "at", "author", "id", "text" ]
       },
       "OverviewStatsResponse" : {
         "type" : "object",

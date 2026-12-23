@@ -229,6 +229,23 @@ export interface paths {
         patch: operations["updateConversation"];
         trace?: never;
     };
+    "/conversations/{id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Messages of a conversation, the newest first */
+        get: operations["listMessages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/devices": {
         parameters: {
             query?: never;
@@ -775,6 +792,19 @@ export interface components {
             author: "client" | "bot" | "master";
             /** @description first 200 characters; null for media and templates */
             preview: string | null;
+        };
+        MessageResponse: {
+            /**
+             * Format: date-time
+             * @description ISO-8601 with the master's UTC offset
+             */
+            at: string;
+            /** @enum {string} */
+            author: "client" | "bot" | "master";
+            /** Format: uuid */
+            id: string;
+            /** @description null for media and templates */
+            text: string | null;
         };
         OverviewStatsResponse: {
             current: components["schemas"]["PeriodTotalsResponse"];
@@ -1684,6 +1714,51 @@ export interface operations {
                 };
             };
             /** @description invalid id or body */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description no such conversation */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    listMessages: {
+        parameters: {
+            query?: {
+                /** @description id of the oldest message already loaded; older messages are returned */
+                before?: string;
+                /** @description page size, 1..200 */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description messages in the reverse order of arrival */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponse"][];
+                };
+            };
+            /** @description invalid id or query parameter */
             400: {
                 headers: {
                     [name: string]: unknown;

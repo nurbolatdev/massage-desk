@@ -69,7 +69,8 @@ class StaffEndpointsAccessTests {
                         new Operation(HttpMethod.GET, "/conversations", false, 200),
                         new Operation(HttpMethod.GET, "/conversations/summary", false, 200),
                         new Operation(HttpMethod.GET, "/conversations/" + id, false, 404),
-                        new Operation(HttpMethod.PATCH, "/conversations/" + id, true, 400))
+                        new Operation(HttpMethod.PATCH, "/conversations/" + id, true, 400),
+                        new Operation(HttpMethod.GET, "/conversations/" + id + "/messages", false, 404))
                 .map(op -> Arguments.of(Named.of(op.toString(), op)));
     }
 

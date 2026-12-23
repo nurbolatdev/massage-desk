@@ -332,6 +332,23 @@ describe("generated /conversations types", () => {
   });
 });
 
+describe("generated /conversations/{id}/messages types", () => {
+  type History = paths["/conversations/{id}/messages"]["get"];
+  type Message = History["responses"][200]["content"]["application/json"][number];
+
+  it("types a message", () => {
+    expectTypeOf<Message["text"]>().toEqualTypeOf<string | null>();
+    expectTypeOf<Message["author"]>().toEqualTypeOf<"client" | "bot" | "master">();
+    expect(true).toBe(true);
+  });
+
+  it("types the history cursor", () => {
+    type Query = NonNullable<History["parameters"]["query"]>;
+    expectTypeOf<Query["before"]>().toEqualTypeOf<string | undefined>();
+    expect(true).toBe(true);
+  });
+});
+
 describe("error types", () => {
   type Problem<Op extends { responses: object }, S extends number> = Op["responses"] extends Record<
     S,
