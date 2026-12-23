@@ -88,7 +88,10 @@ Opened from «Перенести» on the card of a confirmed appointment. The m
 - The app asks for confirmation first; no request is sent before «Да, перенести».
 - Only free times are offered. If the time was taken meanwhile (409), the master sees an alert and the list of times is refreshed.
 - Offline, the button is disabled.
-- The client gets no message about the move.
+- The checkbox «Уведомить клиента» decides whether the client is told in WhatsApp about the move. It is ticked every time the screen opens. The hint under it says «Клиенту придёт сообщение, если он писал в WhatsApp за последние сутки.», or «Клиенту сообщение не придёт.» when it is unticked.
+- The confirmation repeats the choice: the first hint when ticked, «Клиенту сообщение не придёт — если нужно, напишите ему сами.» when unticked.
+- A message goes, one to two minutes after saving, only to a client who wrote in the last 24 hours.
+- Known gap: the app does not show whether the message was delivered.
 - Times that overlap the current appointment are offered too: the free-time list is asked without the appointment being moved (`excludeAppointmentId`).
 
 ## New appointment
@@ -100,7 +103,10 @@ Done in M1-13. Opened from «Записать клиента» on Today. Three s
 - Each opened form sends one `Idempotency-Key` with every try, so a retry after a lost connection returns the first booking instead of booking twice or showing a false «taken» alert. The key is kept after errors and a new one is made when the form is opened again.
 - If an earlier try from the same form was already saved and the time, service or client was then changed, the master sees «Похоже, запись уже сохранилась, когда пропадал интернет. Закройте это окно и проверьте расписание.»; the schedule is refreshed.
 - Offline, a banner explains that booking needs the internet, and the button is disabled.
-- The client gets no message about the booking yet.
+- The checkbox «Уведомить клиента» decides whether the client is told in WhatsApp about the booking. It is ticked every time the form opens. The hint under it says «Клиенту придёт сообщение, если он писал в WhatsApp за последние сутки.», or «Клиенту сообщение не придёт.» when it is unticked; the «Записано» notice ends with the same sentence.
+- A message goes, one to two minutes after saving, only to a client who wrote in the last 24 hours.
+- After a lost connection the checkbox is locked, because the first try may already have been saved with its choice: «Выбор уже отправлен. Чтобы изменить его, закройте это окно и проверьте расписание.»
+- Known gap: the app does not show whether the message was delivered.
 
 ## Days off and vacation
 
