@@ -82,7 +82,7 @@ Official **WhatsApp Cloud API** by Meta. Unofficial clients are not used: they v
   - `day_before`: at `18:00` on the day before the visit, for the appointments of the next day;
   - `same_day`: at `08:30` on the day of the visit, for the appointments of that day which have not started yet.
 - **Catch-up window:** the job runs every minute and sends a kind only within two hours from its time, so after an outage nobody is written to late. Only `confirmed` appointments are reminded.
-- **Three-hour rule:** an appointment created or moved later than three hours before the reminder time gets no reminder of that kind: the client has only just agreed the time.
+- **Three-hour rule:** an appointment created or moved later than three hours before the reminder time gets no reminder of that kind, also when staff made the change and did not tell the client.
 - **Nothing is sent, and nothing is claimed,** while the template name of the kind is empty (the default), sending is not configured (`WHATSAPP_*`) or `settings.bot_enabled` is `false`. `conversations.human_mode` does not stop reminders: it is about replies in the chat.
 - **Always a template,** also while the 24-hour window is open. Three body parameters, in this order: client name, service name, time (`HH:mm`). Line breaks, tabs and repeated spaces become one space; a client without a name is addressed as `уважаемый клиент`.
 - **Proposed template texts** (category Utility, language `ru`), to be submitted to Meta for approval; changing the number or order of the parameters requires a code change:
