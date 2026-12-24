@@ -997,6 +997,8 @@ Owner step, no code.
     1. `feat(admin): reply hook without accidental repeats`
     1. `feat(admin): reply to a client`
     1. `docs: replying to a client in the admin`
+    1. `fix(admin): never resend a delivered reply silently`
+    1. `fix(admin): keep the send lock and focus while replying`
 - **Then:** `feature/admin-conversation-client` — `feat(admin): client's appointments in a conversation`
   - The client's appointments next to the conversation, opening a conversation from the client card, the waiting count in the menu and the «Перезвоню» quick text.
 - **Then:** `feature/api-webhook-log` — `feat(api): webhook delivery log`
