@@ -34,11 +34,13 @@ class WebhookDeliveriesFailureTests {
 
     private final WebhookLogRepository logs = mock(WebhookLogRepository.class);
     private final InboundMessages inbound = mock(InboundMessages.class);
+    private final MessageDeliveryStore statuses = mock(MessageDeliveryStore.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     private final WebhookDeliveries deliveries = new WebhookDeliveries(
             logs,
             JsonMapper.builder().build(),
             inbound,
+            statuses,
             Clock.fixed(NOW, ZoneOffset.UTC),
             events);
 
@@ -171,6 +173,33 @@ class WebhookDeliveriesFailureTests {
         assertThat(saved.getProcessedAt()).isEqualTo(NOW);
         assertThat(saved.getPayload()).isNotNull();
         assertThat(saved.isSignatureValid()).isTrue();
+    }
+
+    @Test
+    void statusSaveFailureMarksDeliveryFailedAndStillPublishesClientMessages() {
+        ClientMessageReceived message = new ClientMessageReceived(
+                UUID.fromString("10000000-0000-0000-0000-000000000001"),
+                UUID.fromString("20000000-0000-0000-0000-000000000001"),
+                "wamid.ev-status-1",
+                "Здравствуйте",
+                null);
+        when(inbound.store(any())).thenReturn(new InboundMessages.Stored(List.of(message), 0));
+        doThrow(new IllegalStateException("boom"))
+                .when(statuses)
+                .save("wamid.out-1", "delivered", null, NOW);
+
+        deliveries.accept("""
+                {"entry":[{"changes":[{"field":"messages","value":{
+                  "statuses":[{"id":"wamid.out-1","status":"delivered"}]}}]}]}
+                """.getBytes(StandardCharsets.UTF_8));
+
+        verify(events).publishEvent(message);
+        ArgumentCaptor<WebhookLog> captor = ArgumentCaptor.forClass(WebhookLog.class);
+        verify(logs, times(2)).save(captor.capture());
+        WebhookLog saved = captor.getValue();
+        assertThat(saved.getStatus()).isEqualTo(WebhookStatus.FAILED);
+        assertThat(saved.getError()).isEqualTo("java.lang.IllegalStateException");
+        assertThat(saved.getPayload()).isNotNull();
     }
 
     @Test

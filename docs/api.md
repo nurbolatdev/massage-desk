@@ -288,12 +288,15 @@ Known limits:
 `GET /conversations/{id}/messages?before&limit` returns a JSON array of the messages of one conversation, the newest first.
 
 ```json
-[{"id":"<uuid>","author":"master","text":"See you at 11","at":"2026-11-03T10:20:00+05:00"},{"id":"<uuid>","author":"client","text":null,"at":"2026-11-03T10:15:00+05:00"}]
+[{"id":"<uuid>","author":"master","text":"See you at 11","at":"2026-11-03T10:20:00+05:00","deliveryFailed":false},{"id":"<uuid>","author":"client","text":null,"at":"2026-11-03T10:15:00+05:00","deliveryFailed":false}]
 ```
 
 - `author` is `client`, `bot` or `master`.
 - `text` is the whole text; it is `null` (with the key present) for media and templates.
 - `at` carries the master's offset.
+- `deliveryFailed` is `true` when WhatsApp [reported](whatsapp.md#webhook) that a message sent to the client (`bot` or `master`) was not delivered. It is always present, although the OpenAPI schema does not require it.
+
+**Delivery.** `deliveryFailed: false` does not mean that the message was delivered: it is also the value of client messages and of messages without a report. The report arrives after the message was sent, and a later report that the client got the message turns the value back to `false`, so read the history again to see the current state. A reply that was not delivered still counts as an answer for [`waiting`](#conversations).
 
 **Paging.** `limit` 1..200 (default 50). For older messages pass `before=<id>`, the `id` of the oldest message already loaded. Messages that arrive between two requests do not repeat or skip older ones. A `before` that is unknown or belongs to another conversation gives `200` with an empty array, as does a conversation without messages.
 

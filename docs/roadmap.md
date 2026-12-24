@@ -1008,11 +1008,28 @@ Owner step, no code.
     1. `feat(api): webhook delivery log`
     1. `docs: webhook delivery log`
 - **Then:** `feature/admin-webhook-log` — `feat(admin): webhook delivery log`
-  - The webhook card on the System page and the webhook status in the menu.
+  - The webhook card on the System page: status and delivery log. The webhook status in the menu comes with M5-3.
+  - **Commits:**
+    1. `feat(admin): webhook log data`
+    1. `feat(admin): webhook status card and log table`
+    1. `fix(admin): unsigned requests do not mark the webhook as broken`
+- **Then:** `feature/admin-system-page` — `feat(admin): system page with the webhook log`
+  - The System page shows the webhook card and the delivery log to the administrator.
+  - **Commits:**
+    1. `feat(admin): system page with the webhook log`
+    1. `docs: webhook log in the admin`
+    1. `fix(admin): loading more does not cancel a refresh`
 - **Then:** `feature/admin-message-templates` — `feat(admin): message templates`
   - Templates in Settings and in a conversation; depends on templates approved by Meta.
 - **Then:** `feature/api-delivery-errors` — `feat(api): delivery errors of messages`
-  - Saving delivery statuses, then showing failed messages in the admin.
+  - Delivery statuses from the webhook are saved, and the message history marks messages that were not delivered.
+  - **Commits:**
+    1. `feat(messaging): store delivery statuses of messages`
+    1. `feat(messaging): save delivery statuses from the webhook`
+    1. `feat(api): mark messages that were not delivered`
+    1. `docs: delivery errors of messages`
+- **Then:** `feature/admin-delivery-errors` — `feat(admin): show messages that were not delivered`
+  - The mark on such messages in a conversation.
 
 ### M2-7 · Notify the client about a booking by the master
 

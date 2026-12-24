@@ -93,7 +93,8 @@ class MasterReplyTests {
                 .andExpect(jsonPath("$.id").isNotEmpty())
                 .andExpect(jsonPath("$.author").value("master"))
                 .andExpect(jsonPath("$.text").value("Приходите в пять"))
-                .andExpect(jsonPath("$.at").value(org.hamcrest.Matchers.endsWith("+05:00")));
+                .andExpect(jsonPath("$.at").value(org.hamcrest.Matchers.endsWith("+05:00")))
+                .andExpect(jsonPath("$.deliveryFailed").value(false));
 
         verify(whatsApp).send("+998900001501", new OutboundMessage.Text("Приходите в пять"));
         assertThat(flags(id)).containsEntry("human_mode", true).containsEntry("needs_attention", false);

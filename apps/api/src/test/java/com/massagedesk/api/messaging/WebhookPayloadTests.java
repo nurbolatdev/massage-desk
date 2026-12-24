@@ -2,6 +2,7 @@ package com.massagedesk.api.messaging;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.massagedesk.api.messaging.WebhookPayload.DeliveryStatus;
 import com.massagedesk.api.messaging.WebhookPayload.InboundMessage;
 import java.time.Instant;
 import java.util.List;
@@ -565,6 +566,96 @@ class WebhookPayloadTests {
                 .extracting(InboundMessage::sentAt)
                 .containsOnlyNulls();
         assertThat(messages.get(5).sentAt()).isEqualTo(Instant.ofEpochSecond(1700000000L));
+    }
+
+    @Test
+    void readsFourStatusesInOrder() {
+        JsonNode root = withStatuses("""
+                [
+                  { "id": "wamid.s-1", "status": "sent" },
+                  { "id": "wamid.s-1", "status": "delivered" },
+                  { "id": "wamid.s-2", "status": "read" },
+                  { "id": "wamid.s-3", "status": "failed", "errors": [{ "code": 131026 }, { "code": 1 }] }
+                ]
+                """);
+
+        assertThat(WebhookPayload.statuses(root)).containsExactly(
+                new DeliveryStatus("wamid.s-1", "sent", null),
+                new DeliveryStatus("wamid.s-1", "delivered", null),
+                new DeliveryStatus("wamid.s-2", "read", null),
+                new DeliveryStatus("wamid.s-3", "failed", 131026));
+    }
+
+    @Test
+    void keepsErrorCodeOnlyWhenItIsAnIntOfFailedStatus() {
+        JsonNode root = withStatuses("""
+                [
+                  { "id": "wamid.e-none", "status": "failed" },
+                  { "id": "wamid.e-empty", "status": "failed", "errors": [] },
+                  { "id": "wamid.e-string", "status": "failed", "errors": [{ "code": "131026" }] },
+                  { "id": "wamid.e-fraction", "status": "failed", "errors": [{ "code": 1.5 }] },
+                  { "id": "wamid.e-long", "status": "failed", "errors": [{ "code": 3000000000 }] },
+                  { "id": "wamid.e-sent", "status": "sent", "errors": [{ "code": 131026 }] }
+                ]
+                """);
+
+        assertThat(WebhookPayload.statuses(root))
+                .hasSize(6)
+                .extracting(DeliveryStatus::errorCode)
+                .containsOnlyNulls();
+    }
+
+    @Test
+    void skipsMalformedStatusesAndKeepsValidNeighbours() {
+        String longest = "w".repeat(512);
+        JsonNode root = withStatuses("""
+                [
+                  { "id": "wamid.ok-1", "status": "sent" },
+                  { "id": "wamid.deleted", "status": "deleted" },
+                  { "id": "", "status": "sent" },
+                  { "id": "%s", "status": "sent" },
+                  { "id": "wamid.object", "status": { "name": "sent" } },
+                  "sent",
+                  null,
+                  { "id": "%s", "status": "read" }
+                ]
+                """.formatted("w".repeat(513), longest));
+
+        assertThat(WebhookPayload.statuses(root)).containsExactly(
+                new DeliveryStatus("wamid.ok-1", "sent", null),
+                new DeliveryStatus(longest, "read", null));
+    }
+
+    @Test
+    void readsNoStatusesFromNonArrayOrOtherField() {
+        assertThat(WebhookPayload.statuses(withStatuses("""
+                { "id": "wamid.s-1", "status": "sent" }
+                """))).isEmpty();
+        assertThat(WebhookPayload.statuses(parse("""
+                {"entry":[{"changes":[{"field":"account_update","value":{
+                  "statuses":[{"id":"wamid.s-1","status":"sent"}]}}]}]}
+                """))).isEmpty();
+    }
+
+    @Test
+    void readsBothMessageAndStatusOfOneDelivery() {
+        JsonNode root = parse("""
+                {"entry":[{"changes":[{"field":"messages","value":{
+                  "messages":[{"from":"998901234567","id":"wamid.in-1","type":"text"}],
+                  "statuses":[{"id":"wamid.out-1","status":"delivered"}]}}]}]}
+                """);
+
+        assertThat(WebhookPayload.messages(root))
+                .extracting(InboundMessage::waMessageId)
+                .containsExactly("wamid.in-1");
+        assertThat(WebhookPayload.statuses(root))
+                .containsExactly(new DeliveryStatus("wamid.out-1", "delivered", null));
+    }
+
+    private static JsonNode withStatuses(String statuses) {
+        return parse("""
+                {"entry":[{"changes":[{"field":"messages","value":{"statuses":%s}}]}]}
+                """.formatted(statuses));
     }
 
     private static JsonNode parse(String json) {

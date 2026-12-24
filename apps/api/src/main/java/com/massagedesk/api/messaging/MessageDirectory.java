@@ -15,8 +15,16 @@ import org.springframework.stereotype.Repository;
 @Repository
 class MessageDirectory {
 
-    record Row(UUID id, String author, @Nullable String text, Instant at) {
+    record Row(UUID id, String author, @Nullable String text, Instant at, boolean deliveryFailed) {
     }
+
+    /** Messages with their delivery status; only one of ours can be marked as not delivered. */
+    private static final String SELECT_ROWS = """
+            select m.id, m.author, m.body, m.created_at,
+                   m.direction = 'out' and coalesce(d.status = 'failed', false) as delivery_failed
+            from messages m
+            left join message_deliveries d on d.wa_message_id = m.wa_message_id
+            """;
 
     private final JdbcClient jdbc;
 
@@ -29,14 +37,12 @@ class MessageDirectory {
      * of another conversation or an unknown id gives an empty page.
      */
     List<Row> page(UUID conversationId, @Nullable UUID before, int limit) {
-        return jdbc.sql("""
-                select id, author, body, created_at
-                from messages
-                where conversation_id = :conversationId
+        return jdbc.sql(SELECT_ROWS + """
+                where m.conversation_id = :conversationId
                   and (cast(:before as uuid) is null
-                       or seq < (select seq from messages
-                                 where id = cast(:before as uuid) and conversation_id = :conversationId))
-                order by seq desc
+                       or m.seq < (select seq from messages
+                                   where id = cast(:before as uuid) and conversation_id = :conversationId))
+                order by m.seq desc
                 limit :limit""")
                 .param("conversationId", conversationId)
                 .param("before", before)
@@ -46,7 +52,7 @@ class MessageDirectory {
     }
 
     Optional<Row> byId(UUID messageId) {
-        return jdbc.sql("select id, author, body, created_at from messages where id = :id")
+        return jdbc.sql(SELECT_ROWS + "where m.id = :id")
                 .param("id", messageId)
                 .query((rs, rowNum) -> row(rs))
                 .optional();
@@ -57,6 +63,7 @@ class MessageDirectory {
                 rs.getObject("id", UUID.class),
                 rs.getString("author"),
                 rs.getString("body"),
-                rs.getObject("created_at", OffsetDateTime.class).toInstant());
+                rs.getObject("created_at", OffsetDateTime.class).toInstant(),
+                rs.getBoolean("delivery_failed"));
     }
 }

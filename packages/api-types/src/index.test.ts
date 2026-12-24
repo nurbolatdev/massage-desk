@@ -345,6 +345,7 @@ describe("generated /conversations/{id}/messages types", () => {
 
   it("types a message", () => {
     expectTypeOf<Message["text"]>().toEqualTypeOf<string | null>();
+    expectTypeOf<Message["deliveryFailed"]>().toEqualTypeOf<boolean | undefined>();
     expectTypeOf<Message["author"]>().toEqualTypeOf<"client" | "bot" | "master">();
     expect(true).toBe(true);
   });
