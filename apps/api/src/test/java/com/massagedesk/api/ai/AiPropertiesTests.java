@@ -9,6 +9,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import tools.jackson.databind.json.JsonMapper;
 
 class AiPropertiesTests {
 
@@ -123,6 +124,7 @@ class AiPropertiesTests {
     @Test
     void contextBindsPropertiesFromConfiguration() {
         new ApplicationContextRunner()
+                .withBean(JsonMapper.class, () -> JsonMapper.builder().build())
                 .withUserConfiguration(AiConfig.class)
                 .withPropertyValues(
                         "app.ai.url=" + URL,
@@ -144,6 +146,7 @@ class AiPropertiesTests {
     @Test
     void contextStartsNotConfiguredWithEmptyValues() {
         new ApplicationContextRunner()
+                .withBean(JsonMapper.class, () -> JsonMapper.builder().build())
                 .withUserConfiguration(AiConfig.class)
                 .withPropertyValues("app.ai.url=", "app.ai.model=", "app.ai.api-key=")
                 .run(context -> {
