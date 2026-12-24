@@ -17,4 +17,10 @@ record AiMessage(Role role, String content) {
             throw new IllegalArgumentException("message content must not be empty");
         }
     }
+
+    /** The text is left out: it is the client's conversation and must not reach logs. */
+    @Override
+    public String toString() {
+        return "AiMessage[role=" + role + ", content=<hidden>]";
+    }
 }

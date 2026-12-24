@@ -206,6 +206,14 @@ class AiClientTests {
         server.verify();
     }
 
+    @Test
+    void keepsMessageTextOutOfStringRepresentations() {
+        assertThat(new AiMessage(Role.USER, CLIENT_TEXT))
+                .hasToString("AiMessage[role=USER, content=<hidden>]");
+        assertThat(new AiReply(CLIENT_TEXT, 42, 7))
+                .hasToString("AiReply[text=<hidden>, inputTokens=42, outputTokens=7]");
+    }
+
     private AiCallException failure() {
         return catchThrowableOfType(AiCallException.class, () -> client.complete(MESSAGES));
     }
