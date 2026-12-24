@@ -403,6 +403,19 @@ describe("ConversationView reply", () => {
     await waitFor(() => expect(pressed(master())).toBe("true"));
   });
 
+  it("fills in a call back reply and sends it only with the send button", async () => {
+    renderView(openWindow("a"));
+    await screen.findByText("Текст a");
+    fireEvent.click(screen.getByRole("button", { name: "Перезвоню" }));
+    expect(field().value).toBe("Перезвоню");
+    expect(document.activeElement).toBe(field());
+    expect(postReply).not.toHaveBeenCalled();
+
+    fireEvent.click(sendButton());
+    await waitFor(() => expect(postReply).toHaveBeenCalledTimes(1));
+    expect(await postReply.mock.calls[0]?.[0].json()).toEqual({ text: "Перезвоню" });
+  });
+
   it("scrolls to the newest message when sending", async () => {
     renderView(openWindow("a"));
     await screen.findByText("Текст a");
