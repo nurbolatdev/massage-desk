@@ -116,6 +116,8 @@ class SupabasePoliciesTests {
 					insert into daily_summaries (day, sent_at) values ('2030-01-01', now());
 					insert into client_notices (event_id, claimed_at) select id, now() from events limit 1;
 					insert into message_deliveries (wa_message_id, status, updated_at) values ('wamid.1', 'sent', now());
+					insert into visit_reminders (appointment_id, kind, start_at, claimed_at)
+					  select id, 'day_before', lower(period), now() from appointments limit 1;
 					""".formatted(STAFF, STAFF_2, STAFF, STAFF));
 		}
 	}
@@ -301,7 +303,8 @@ class SupabasePoliciesTests {
 	@ParameterizedTest
 	@ValueSource(strings = {"clients", "services", "working_hours", "time_off", "appointments", "conversations",
 			"messages", "profiles", "devices", "settings", "events", "ai_runs", "webhook_logs",
-			"idempotency_keys", "bot_sessions", "daily_summaries", "client_notices", "message_deliveries"})
+			"idempotency_keys", "bot_sessions", "daily_summaries", "client_notices", "message_deliveries",
+			"visit_reminders"})
 	void nonStaffSeesNothing(String table) throws SQLException {
 		long stranger = as("authenticated", STRANGER, c -> count(c, "select count(*) from " + table));
 		long anonymous = as("anon", null, c -> count(c, "select count(*) from " + table));
@@ -351,6 +354,15 @@ class SupabasePoliciesTests {
 		assertThat(staffRows).isZero();
 		try (Connection connection = owner()) {
 			assertThat(count(connection, "select count(*) from message_deliveries")).isGreaterThanOrEqualTo(1);
+		}
+	}
+
+	@Test
+	void staffSeesNoVisitReminders() throws SQLException {
+		long staffRows = as("authenticated", STAFF, c -> count(c, "select count(*) from visit_reminders"));
+		assertThat(staffRows).isZero();
+		try (Connection connection = owner()) {
+			assertThat(count(connection, "select count(*) from visit_reminders")).isGreaterThanOrEqualTo(1);
 		}
 	}
 
@@ -405,7 +417,10 @@ class SupabasePoliciesTests {
 				Arguments.of("client_notices",
 						"insert into client_notices (event_id, claimed_at) values (gen_random_uuid(), now())"),
 				Arguments.of("message_deliveries",
-						"insert into message_deliveries (wa_message_id, status, updated_at) values ('wamid.2', 'sent', now())"));
+						"insert into message_deliveries (wa_message_id, status, updated_at) values ('wamid.2', 'sent', now())"),
+				Arguments.of("visit_reminders", """
+						insert into visit_reminders (appointment_id, kind, start_at, claimed_at)
+						  select id, 'same_day', lower(period), now() from appointments limit 1"""));
 	}
 
 	@ParameterizedTest(name = "{0}")
@@ -436,7 +451,7 @@ class SupabasePoliciesTests {
 			"devices,expo_push_token", "settings,address", "events,actor", "ai_runs,model",
 			"webhook_logs,status", "idempotency_keys,created_at", "bot_sessions,step",
 			"daily_summaries,sent_at", "client_notices,claimed_at",
-			"message_deliveries,status"})
+			"message_deliveries,status", "visit_reminders,claimed_at"})
 	void staffUpdatesAndDeletesNothing(String table, String column) throws SQLException {
 		int updated = as("authenticated", STAFF, c -> {
 			try (Statement statement = c.createStatement()) {
