@@ -15,12 +15,14 @@ const SchedulePage = lazy(() => import("./schedule/SchedulePage").then((m) => ({
 const ClientsPage = lazy(() => import("./clients/ClientsPage").then((m) => ({ default: m.ClientsPage })));
 const SettingsPage = lazy(() => import("./settings/SettingsPage").then((m) => ({ default: m.SettingsPage })));
 const ConversationsPage = lazy(() => import("./conversations/ConversationsPage").then((m) => ({ default: m.ConversationsPage })));
+const SystemPage = lazy(() => import("./system/SystemPage").then((m) => ({ default: m.SystemPage })));
 const pages: Partial<Record<string, ComponentType>> = {
   overview: OverviewPage,
   schedule: SchedulePage,
   clients: ClientsPage,
   conversations: ConversationsPage,
   settings: SettingsPage,
+  system: SystemPage,
 };
 
 // Shown when a page chunk cannot be loaded (for example, the connection dropped).

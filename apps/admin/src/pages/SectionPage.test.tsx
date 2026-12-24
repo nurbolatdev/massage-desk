@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 
 import { sections } from "@/sections";
 
-vi.mock("@/lib/auth/roleContext", () => ({ useStaffRole: () => "admin" }));
+const staff = vi.hoisted((): { role: "admin" | "master" } => ({ role: "admin" }));
+
+vi.mock("@/lib/auth/roleContext", () => ({ useStaffRole: () => staff.role }));
 
 const overview = sections.find((s) => s.id === "overview");
 if (!overview) throw new Error("overview section is missing");
@@ -19,7 +21,11 @@ if (!settings) throw new Error("settings section is missing");
 const conversations = sections.find((s) => s.id === "conversations");
 if (!conversations) throw new Error("conversations section is missing");
 
+const system = sections.find((s) => s.id === "system");
+if (!system) throw new Error("system section is missing");
+
 beforeEach(() => {
+  staff.role = "admin";
   vi.resetModules();
 });
 
@@ -30,6 +36,7 @@ afterEach(() => {
   vi.doUnmock("./clients/ClientsPage");
   vi.doUnmock("./settings/SettingsPage");
   vi.doUnmock("./conversations/ConversationsPage");
+  vi.doUnmock("./system/SystemPage");
   vi.restoreAllMocks();
 });
 
@@ -87,5 +94,25 @@ describe("SectionPage", () => {
     render(<SectionPage section={overview} />);
     expect(await screen.findByRole("heading", { name: "Overview page stub" })).not.toBeNull();
     expect(screen.queryByText("Раздел появится позже")).toBeNull();
+  });
+
+  it("раздел system грузит страницу системы для администратора", async () => {
+    vi.doMock("./system/SystemPage", () => ({ SystemPage: () => <h1>System page stub</h1> }));
+    const { SectionPage } = await import("./SectionPage");
+    render(<SectionPage section={system} />);
+    expect(await screen.findByRole("heading", { name: "System page stub" })).not.toBeNull();
+    expect(screen.queryByText("Раздел появится позже")).toBeNull();
+  });
+
+  it("раздел system не открывается мастеру и не загружает страницу", async () => {
+    staff.role = "master";
+    const load = vi.fn(() => ({ SystemPage: () => <h1>System page stub</h1> }));
+    vi.doMock("./system/SystemPage", load);
+    const { SectionPage } = await import("./SectionPage");
+    render(<SectionPage section={system} />);
+    expect(screen.getByText("Раздел только для администратора")).not.toBeNull();
+    await act(() => vi.dynamicImportSettled());
+    expect(load).not.toHaveBeenCalled();
+    expect(screen.queryByRole("heading", { name: "System page stub" })).toBeNull();
   });
 });
