@@ -66,3 +66,60 @@ describe("MessageList", () => {
     expect(bot?.lastElementChild?.classList.contains("whitespace-pre-wrap")).toBe(true);
   });
 });
+
+const NOT_DELIVERED = "Не доставлено: клиент не получил это сообщение.";
+
+function reply(id: string, author: Message["author"], deliveryFailed?: boolean): Message {
+  return { id, author, at: "2026-01-10T10:00:00+05:00", text: id, deliveryFailed };
+}
+
+// Takes the messages from the oldest to the newest.
+function list(...messages: Message[]) {
+  return <MessageList rows={messageRows([[...messages].reverse()], "2026-01-10")} />;
+}
+
+describe("MessageList, messages that were not delivered", () => {
+  it("puts the mark under the reply of the bot and of the master", () => {
+    render(list(reply("from bot", "bot", true), reply("from master", "master", true)));
+    const [bot, master] = screen.getAllByRole("listitem");
+    for (const [item, text, colour] of [
+      [bot, "from bot", "bg-primary-soft"],
+      [master, "from master", "bg-primary"],
+    ] as const) {
+      const mark = within(item as HTMLElement).getByText(NOT_DELIVERED);
+      expect(item?.lastElementChild).toBe(mark);
+      expect(mark.previousElementSibling?.textContent).toBe(text);
+      expect(mark.previousElementSibling?.classList.contains(colour)).toBe(true);
+      expect(mark.classList.contains("bg-danger-soft")).toBe(true);
+      expect(mark.classList.contains("text-danger-strong")).toBe(true);
+    }
+  });
+
+  it("marks a message without text", () => {
+    render(list({ ...reply("empty", "bot", true), text: null }));
+    const item = screen.getByRole("listitem");
+    expect(within(item).getByText("Сообщение без текста")).not.toBeNull();
+    expect(within(item).getByText(NOT_DELIVERED)).not.toBeNull();
+  });
+
+  it("marks each of the messages in a row", () => {
+    render(list(reply("one", "bot", true), reply("two", "bot", true)));
+    expect(screen.getAllByText(NOT_DELIVERED)).toHaveLength(2);
+  });
+
+  it("leaves the other messages without a mark", () => {
+    render(list(reply("asked", "client"), reply("sent", "bot", false), reply("old", "master")));
+    expect(screen.queryByText(NOT_DELIVERED)).toBeNull();
+  });
+
+  it("adds and removes the mark after a refresh, without announcing it", () => {
+    const { rerender } = render(list(reply("sent", "bot", false)));
+    expect(screen.queryByText(NOT_DELIVERED)).toBeNull();
+    rerender(list(reply("sent", "bot", true)));
+    expect(screen.getByText(NOT_DELIVERED)).not.toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByRole("status")).toBeNull();
+    rerender(list(reply("sent", "bot", false)));
+    expect(screen.queryByText(NOT_DELIVERED)).toBeNull();
+  });
+});
