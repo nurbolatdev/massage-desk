@@ -18,6 +18,18 @@ import {
   PICK_CONVERSATION,
 } from "@/lib/data/conversations";
 import { queryKeys } from "@/lib/data/queryKeys";
+import {
+  REPEAT_CANCEL_LABEL,
+  REPEAT_CONFIRM_LABEL,
+  REPEAT_TITLE,
+  REPLY_BOT_HINT,
+  REPLY_NEVER_WROTE_NOTICE,
+  REPLY_NOT_SENT_TEXT,
+  REPLY_OFFLINE_TEXT,
+  REPLY_UNKNOWN_TEXT,
+  REPLY_WINDOW_CLOSED_NOTICE,
+  SENDING_LABEL,
+} from "@/lib/data/reply";
 
 import { ConversationView } from "./ConversationView";
 
@@ -25,6 +37,7 @@ const oneReply = vi.hoisted(() => vi.fn<(r: Request) => Promise<Response>>());
 const messagesReply = vi.hoisted(() => vi.fn<(r: Request) => Promise<Response>>());
 const settingsReply = vi.hoisted(() => vi.fn<() => Promise<Response>>());
 const patchReply = vi.hoisted(() => vi.fn<(r: Request) => Promise<Response>>());
+const postReply = vi.hoisted(() => vi.fn<(r: Request) => Promise<Response>>());
 
 vi.mock("@/lib/api", () => ({
   api: createApi({
@@ -35,6 +48,7 @@ vi.mock("@/lib/api", () => ({
       const path = new URL(r.url).pathname;
       if (path === "/settings") return settingsReply();
       if (r.method === "PATCH") return patchReply(r);
+      if (r.method === "POST") return postReply(r);
       return path.endsWith("/messages") ? messagesReply(r) : oneReply(r);
     },
   }),
@@ -101,10 +115,13 @@ beforeEach(() => {
   settingsReply.mockImplementation(async () => Response.json({ botEnabled: true }));
   patchReply.mockReset();
   patchReply.mockImplementation(async () => Response.json(mastered("a")));
+  postReply.mockReset();
+  postReply.mockImplementation(never);
 });
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.restoreAllMocks();
   onlineManager.setOnline(true);
 });
@@ -342,5 +359,228 @@ describe("ConversationView", () => {
     select(conversation("b"));
     expect(screen.queryByRole("alert")).toBeNull();
     expect(pressed(bot())).toBe("true");
+  });
+});
+
+const openWindow = (id: string): Conversation => ({
+  ...mastered(id),
+  windowClosesAt: "2999-01-01T00:00:00Z",
+});
+const sentMessage: Message = { ...message("sent", "Жду вас"), author: "master" };
+const field = () => screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Ответ" });
+const queryField = () => screen.queryByRole("textbox", { name: "Ответ" });
+const sendButton = () => screen.getByRole("button", { name: /^(Отправить|Отправляется)$/ });
+const dialog = () => screen.queryByRole("dialog", { name: REPEAT_TITLE });
+const type = (text: string) => fireEvent.change(field(), { target: { value: text } });
+
+async function typeAndSend(text: string) {
+  await screen.findByText("Текст a");
+  type(text);
+  fireEvent.click(sendButton());
+}
+
+describe("ConversationView reply", () => {
+  it("sends once, shows the message and hands the conversation to the master", async () => {
+    settingsReply.mockImplementation(async () => Response.json({ botEnabled: false }));
+    const botMode = { ...openWindow("a"), humanMode: false };
+    oneReply.mockImplementationOnce(async () => Response.json(botMode));
+    let history = [message("a")];
+    messagesReply.mockImplementation(async () => Response.json(history));
+    postReply.mockImplementation(async () => {
+      history = [sentMessage, ...history];
+      return Response.json(sentMessage, { status: 201 });
+    });
+    const { client } = renderView(botMode);
+    await waitFor(() =>
+      expect(client.getQueryData(queryKeys.conversations.one("a"))).toBeDefined(),
+    );
+
+    await typeAndSend("Жду вас");
+    await waitFor(() => expect(field().value).toBe(""));
+    expect(await screen.findByText("Жду вас")).not.toBeNull();
+    expect(postReply).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(field());
+    await waitFor(() => expect(pressed(master())).toBe("true"));
+  });
+
+  it("scrolls to the newest message when sending", async () => {
+    renderView(openWindow("a"));
+    await screen.findByText("Текст a");
+    scroller().scrollTop = -200;
+    type("Жду вас");
+    fireEvent.click(sendButton());
+    expect(scroller().scrollTop).toBe(0);
+    expect(document.activeElement).toBe(field());
+  });
+
+  it("does not switch who answers while sending", async () => {
+    renderView(openWindow("a"));
+    await typeAndSend("Жду вас");
+    await waitFor(() => expect(disabled(bot())).toBe("true"));
+    fireEvent.click(bot());
+    expect(patchReply).not.toHaveBeenCalled();
+  });
+
+  it("does not send while who answers is being switched", async () => {
+    patchReply.mockImplementation(never);
+    renderView(openWindow("a"));
+    await screen.findByText("Текст a");
+    type("Жду вас");
+
+    fireEvent.click(bot());
+    await waitFor(() => expect(disabled(sendButton())).toBe("true"));
+    fireEvent.click(sendButton());
+    expect(postReply).not.toHaveBeenCalled();
+  });
+
+  it("keeps the send lock after leaving and returning during a switch", async () => {
+    // With the bot turned off the field stays writable, so only the switch holds the send back.
+    settingsReply.mockImplementation(async () => Response.json({ botEnabled: false }));
+    let answer: (response: Response) => void = () => {};
+    patchReply.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    const { select } = renderView(openWindow("a"));
+    await screen.findByText("Текст a");
+    fireEvent.click(bot());
+    await waitFor(() => expect(patchReply).toHaveBeenCalled());
+
+    select(openWindow("b"));
+    await waitFor(() => expect(disabled(bot())).toBe("false"));
+
+    select(openWindow("a"));
+    type("Жду вас");
+    expect(pressed(bot())).toBe("true");
+    expect(disabled(master())).toBe("true");
+    expect(disabled(sendButton())).toBe("true");
+    fireEvent.click(sendButton());
+    expect(postReply).not.toHaveBeenCalled();
+
+    await act(async () => answer(Response.json({ ...openWindow("a"), humanMode: false })));
+    await waitFor(() => expect(disabled(sendButton())).toBe("false"));
+  });
+
+  it("asks before repeating a reply with an unknown result", async () => {
+    postReply.mockImplementation(async () => Response.json({ title: "error" }, { status: 502 }));
+    renderView(openWindow("a"));
+    await typeAndSend("Жду вас");
+    expect((await screen.findByRole("alert")).textContent).toBe(REPLY_UNKNOWN_TEXT);
+    expect(field().value).toBe("Жду вас");
+
+    fireEvent.click(sendButton());
+    expect(dialog()).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: REPEAT_CANCEL_LABEL }));
+    await waitFor(() => expect(dialog()).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(field()));
+    expect(postReply).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(sendButton());
+    fireEvent.click(screen.getByRole("button", { name: REPEAT_CONFIRM_LABEL }));
+    await waitFor(() => expect(postReply).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(dialog()).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(field()));
+  });
+
+  it("does not repeat when the connection is lost while asking", async () => {
+    postReply.mockImplementation(async () => failure());
+    renderView(openWindow("a"));
+    await typeAndSend("Жду вас");
+    await screen.findByRole("alert");
+    fireEvent.click(sendButton());
+
+    act(goOffline);
+    fireEvent.click(screen.getByRole("button", { name: REPEAT_CONFIRM_LABEL }));
+    await waitFor(() => expect(dialog()).toBeNull());
+    expect(postReply).toHaveBeenCalledTimes(1);
+    expect(field().value).toBe("Жду вас");
+  });
+
+  it("explains the window the server has closed", async () => {
+    postReply.mockImplementation(async () =>
+      Response.json({ code: "REPLY_WINDOW_CLOSED" }, { status: 409 }),
+    );
+    renderView(openWindow("a"));
+    await typeAndSend("Жду вас");
+    expect((await screen.findByRole("alert")).textContent).toBe(REPLY_NOT_SENT_TEXT);
+    expect(screen.getByText(REPLY_WINDOW_CLOSED_NOTICE)).not.toBeNull();
+    expect(queryField()).toBeNull();
+    // The focus was in the field, which is gone now.
+    expect(document.activeElement).toBe(screen.getByText(REPLY_WINDOW_CLOSED_NOTICE));
+  });
+
+  it.each([
+    [null, REPLY_NEVER_WROTE_NOTICE],
+    ["2020-01-01T00:00:00Z", REPLY_WINDOW_CLOSED_NOTICE],
+  ])("has no field when the window ends at %s", async (windowClosesAt, notice) => {
+    renderView({ ...mastered("a"), windowClosesAt });
+    expect(await screen.findByText(notice)).not.toBeNull();
+    expect(queryField()).toBeNull();
+  });
+
+  it("lets the master write only when the bot is not answering", async () => {
+    renderView({ ...openWindow("a"), humanMode: false });
+    await screen.findByText("Текст a");
+    expect(field().readOnly).toBe(true);
+    expect(screen.getByText(REPLY_BOT_HINT)).not.toBeNull();
+    cleanup();
+
+    settingsReply.mockImplementation(async () => Response.json({ botEnabled: false }));
+    renderView({ ...openWindow("a"), humanMode: false });
+    await screen.findByText("Текст a");
+    await waitFor(() => expect(field().readOnly).toBe(false));
+    type("Жду вас");
+    fireEvent.click(sendButton());
+    await waitFor(() => expect(postReply).toHaveBeenCalledTimes(1));
+  });
+
+  it("does not send offline", async () => {
+    renderView(openWindow("a"));
+    await screen.findByText("Текст a");
+    type("Жду вас");
+    act(goOffline);
+    expect(screen.getByText(REPLY_OFFLINE_TEXT)).not.toBeNull();
+    fireEvent.click(sendButton());
+    expect(postReply).not.toHaveBeenCalled();
+  });
+
+  it("has no reply panel until the history is loaded", async () => {
+    let answer: (response: Response) => void = () => {};
+    messagesReply.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    renderView(openWindow("a"));
+    expect(queryField()).toBeNull();
+
+    await waitFor(() => expect(messagesReply).toHaveBeenCalled());
+    await act(async () => answer(failure()));
+    expect(await screen.findByText(MESSAGES_LOAD_FAILED)).not.toBeNull();
+    expect(queryField()).toBeNull();
+    expect(screen.queryByRole("button", { name: "Отправить" })).toBeNull();
+  });
+
+  it("keeps a reply in flight to its own conversation", async () => {
+    const { select } = renderView(openWindow("a"));
+    await typeAndSend("Жду вас");
+    await waitFor(() => expect(sendButton().textContent).toBe(SENDING_LABEL));
+
+    select(openWindow("b"));
+    await waitFor(() => expect(field().value).toBe(""));
+    expect(sendButton().textContent).toBe("Отправить");
+    expect(screen.queryByRole("alert")).toBeNull();
+    type("Черновик");
+
+    select(openWindow("a"));
+    expect(field().value).toBe("Жду вас");
+    expect(sendButton().textContent).toBe(SENDING_LABEL);
+
+    select(openWindow("b"));
+    expect(field().value).toBe("");
+  });
+
+  it("asks for the history once per refresh period", async () => {
+    vi.useFakeTimers();
+    renderView(openWindow("a"));
+    await act(() => vi.advanceTimersByTimeAsync(100));
+    expect(field()).not.toBeNull();
+    expect(messagesReply).toHaveBeenCalledTimes(1);
+
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+    expect(messagesReply).toHaveBeenCalledTimes(2);
   });
 });

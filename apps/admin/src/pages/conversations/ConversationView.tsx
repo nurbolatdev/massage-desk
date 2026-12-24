@@ -1,6 +1,7 @@
-import { type Ref, useEffect, useRef } from "react";
+import { type Ref, type RefObject, useEffect, useRef } from "react";
 import { CircleAlert, RefreshCw, WifiOff } from "lucide-react";
 
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { StateCard } from "@/components/StateCard";
 import { icon } from "@/components/icon";
@@ -28,8 +29,18 @@ import {
   useChangeHumanMode,
   useConversation,
   useConversationMessages,
+  useRequestedHumanMode,
   useSettings,
 } from "@/lib/data/hooks";
+import {
+  REPEAT_CANCEL_LABEL,
+  REPEAT_CONFIRM_LABEL,
+  REPEAT_TEXT,
+  REPEAT_TITLE,
+  replyNotices,
+  windowClosedNotice,
+} from "@/lib/data/reply";
+import { useReply } from "@/lib/data/replyHooks";
 import { RETRY_LABEL } from "@/lib/data/rescheduleTime";
 import { cn } from "@/lib/utils";
 import { useNow } from "@/lib/useNow";
@@ -37,6 +48,7 @@ import { useOnline } from "@/lib/useOnline";
 
 import { AnswerSwitch } from "./AnswerSwitch";
 import { MessageList } from "./MessageList";
+import { ReplyPanel } from "./ReplyPanel";
 
 type ConversationViewProps = {
   /** The row picked in the list, shown until the conversation itself is loaded. */
@@ -45,7 +57,7 @@ type ConversationViewProps = {
   nameRef?: Ref<HTMLHeadingElement>;
 };
 
-/** One conversation: who answers it and its message history. */
+/** One conversation: who answers it, its message history and the reply. */
 export function ConversationView({ conversation, today, nameRef }: ConversationViewProps) {
   return (
     <section
@@ -80,7 +92,9 @@ function OpenConversation({
   const online = useOnline();
   const settings = useSettings();
   const change = useChangeHumanMode(conversation.id);
-  const humanMode = change.isPending ? change.variables : current.humanMode;
+  const requested = useRequestedHumanMode(conversation.id);
+  const switching = requested !== undefined;
+  const humanMode = requested ?? current.humanMode;
   // A lost answer may still have switched the server: the refresh then clears the error.
   const reached = change.isError && current.humanMode === change.variables;
   const failed = change.isError && !reached;
@@ -90,6 +104,26 @@ function OpenConversation({
     if (reached) reset();
   }, [reached, reset]);
   const notice = botDisabledNotice(humanMode, settings.data?.botEnabled);
+
+  // One history for both the list and the reply: a second query would double the polling.
+  const query = useConversationMessages(conversation.id);
+  const messages = query.data?.pages.flat();
+  const reply = useReply(current, messages);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const fieldRef = useRef<HTMLTextAreaElement>(null);
+  const botAnswers = !humanMode && settings.data?.botEnabled !== false;
+  const closedNotice = windowClosedNotice(current.windowClosesAt, now, reply.windowRefused);
+
+  const showSending = () => {
+    fieldRef.current?.focus();
+    // In the reversed column zero is the newest message.
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+  };
+  const confirmRepeat = () => {
+    // The connection, the mode or the window may have changed while the question was open.
+    if (!online || switching || botAnswers || closedNotice !== null) reply.cancelRepeat();
+    else if (reply.confirmRepeat()) showSending();
+  };
 
   return (
     <>
@@ -104,7 +138,7 @@ function OpenConversation({
         </div>
         <AnswerSwitch
           humanMode={humanMode}
-          disabled={!online || change.isPending}
+          disabled={!online || switching || reply.sending}
           onChange={(next) => change.mutate(next)}
         />
       </div>
@@ -124,21 +158,53 @@ function OpenConversation({
           {notice}
         </p>
       )}
-      <History conversationId={conversation.id} today={today} />
+      <History query={query} scrollRef={scrollRef} today={today} />
+      {messages !== undefined && (
+        <ReplyPanel
+          text={reply.fieldText}
+          onChangeText={reply.setDraft}
+          notices={replyNotices(reply.attempts, messages, closedNotice !== null)}
+          closedNotice={closedNotice}
+          online={online}
+          botAnswers={botAnswers}
+          sending={reply.sending}
+          sent={reply.outcome === "sent"}
+          disabled={switching}
+          onSend={() => {
+            if (reply.send(reply.fieldText)) showSending();
+          }}
+          fieldRef={fieldRef}
+        />
+      )}
+      <ConfirmDialog
+        open={reply.asking}
+        onOpenChange={(open) => {
+          if (!open) reply.cancelRepeat();
+        }}
+        title={REPEAT_TITLE}
+        text={REPEAT_TEXT}
+        confirmLabel={REPEAT_CONFIRM_LABEL}
+        cancelLabel={REPEAT_CANCEL_LABEL}
+        onConfirm={confirmRepeat}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          fieldRef.current?.focus();
+        }}
+      />
     </>
   );
 }
 
 function History({
-  conversationId,
+  query,
+  scrollRef,
   today,
 }: {
-  conversationId: string;
+  query: ReturnType<typeof useConversationMessages>;
+  scrollRef: RefObject<HTMLDivElement | null>;
   today: string | undefined;
 }) {
-  const query = useConversationMessages(conversationId);
   const online = useOnline();
-  const scrollRef = useRef<HTMLDivElement>(null);
   const moreRef = useRef<HTMLButtonElement>(null);
   const view = blockView({
     hasData: query.data !== undefined,
@@ -193,7 +259,7 @@ function History({
         </p>
       )}
       {rows.length === 0 ? (
-        <p className="p-20 text-body text-muted">{MESSAGES_EMPTY}</p>
+        <p className="min-h-0 flex-1 p-20 text-body text-muted">{MESSAGES_EMPTY}</p>
       ) : (
         // Reversed column with a single child: opens at the newest message and keeps the place
         // when older ones are added above, while the reading order stays as it is in the DOM.
