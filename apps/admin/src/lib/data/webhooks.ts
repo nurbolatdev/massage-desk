@@ -176,9 +176,12 @@ export function webhookStatus(
   // The address is public: unsigned requests of strangers say nothing about the webhook.
   const signed = deliveries.find((delivery) => delivery.signatureValid);
   if (signed === undefined) {
+    // Only a signature that did not match points at a broken webhook.
+    const mismatch = deliveries.some((delivery) => delivery.error === "invalid_signature");
     return {
-      label: "Подпись не проходит",
-      tone: "danger",
+      ...(mismatch
+        ? { label: "Подпись не проходит", tone: "danger" }
+        : { label: "Нет подтверждённых событий", tone: "neutral" }),
       text: "среди последних событий нет ни одного с верной подписью",
     };
   }

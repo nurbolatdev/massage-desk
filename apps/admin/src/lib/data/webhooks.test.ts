@@ -153,6 +153,25 @@ describe("webhookStatus", () => {
     });
   });
 
+  it("reports a mismatched signature under unsigned requests", () => {
+    const unsigned = { ...stranger, error: "missing_signature" };
+
+    expect(webhookStatus([unsigned, stranger], after(0))?.label).toBe("Подпись не проходит");
+  });
+
+  it.each(["missing_signature", "body_too_large", "app_secret_not_set"])(
+    "stays neutral when nothing is verified and the older refusal is %s",
+    (error) => {
+      const unsigned = { ...stranger, error: "missing_signature" };
+
+      expect(webhookStatus([unsigned, { ...stranger, error }], after(0))).toEqual({
+        label: "Нет подтверждённых событий",
+        tone: "neutral",
+        text: "среди последних событий нет ни одного с верной подписью",
+      });
+    },
+  );
+
   it("reports a failed delivery", () => {
     const failed: WebhookDelivery = { ...delivery, status: "failed", error: "invalid_json" };
 
