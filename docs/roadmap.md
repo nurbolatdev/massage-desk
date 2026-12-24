@@ -1040,6 +1040,9 @@ Owner step, no code.
     1. `docs: delivery errors of messages`
 - **Then:** `feature/admin-delivery-errors` — `feat(admin): show messages that were not delivered`
   - The mark on such messages in a conversation.
+  - **Commits:**
+    1. `feat(admin): show messages that were not delivered`
+    1. `docs: messages that were not delivered in the admin`
 
 ### M2-7 · Notify the client about a booking by the master
 
@@ -1075,12 +1078,15 @@ Free-text understanding, guardrails, evals, AI diagnostics. Ends with release **
 ### M3-1 · AI client and run log
 
 - **Branch:** `feature/ai-client`
-- **Pull request:** `feat(ai): model client and run log`
+- **Pull request:** `feat(ai): model client configured by environment`
 - **Depends on:** M1-2
 - **Commits:**
-  1. `feat(ai): http client configured by environment`
-  1. `feat(ai): ai_runs logging with tokens, cost and latency`
-  1. `test(ai): timeouts and errors are recorded`
+  1. `feat(ai): model settings from the environment`
+  1. `feat(ai): http client for the model`
+  1. `feat(ai): client bean with timeouts`
+  1. `docs: model client and its settings`
+- **Then:** `feature/ai-run-log` — `feat(ai): log of model calls`
+  - Tokens, cost and latency of every call, timeouts and errors included.
 
 ### M3-2 · Booking tools
 
@@ -1150,13 +1156,25 @@ Push, reminders, morning summary, dashboard and reports. Ends with release **v0.
 
 ### M4-2 · Reminders
 
+Split into two pull requests: sending the reminders, and showing them in the conversation.
+
+- **Depends on:** M2-3
+
+**Pull request 1 of 2**
+
 - **Branch:** `feature/bot-reminders`
 - **Pull request:** `feat(bot): visit reminders`
-- **Depends on:** M2-3
 - **Commits:**
-  1. `feat(bot): reminder scheduler`
+  1. `feat(bot): store visit reminders`
   1. `feat(bot): approved reminder templates`
+  1. `feat(bot): reminder scheduler`
   1. `test(bot): reminders sent once`
+  1. `docs: visit reminders`
+
+**Pull request 2 of 2**
+
+- **Branch:** `feature/bot-reminder-history`
+- **Pull request:** `feat(bot): show reminders in the conversation`
 
 ### M4-3 · Morning summary
 

@@ -145,6 +145,21 @@ describe("messageRows", () => {
     expect(rows.map((row) => row.text)).toEqual(["Сообщение без текста", "m2", "m3"]);
   });
 
+  it("marks only a message that was reported as not delivered", () => {
+    const at = "2026-11-04T09:05:00+05:00";
+    const rows = messageRows(
+      [
+        [
+          message("m3", at, { author: "bot" }),
+          message("m2", at, { author: "bot", deliveryFailed: false }),
+          message("m1", at, { author: "bot", deliveryFailed: true }),
+        ],
+      ],
+      "2026-11-04",
+    );
+    expect(rows.map((row) => row.notDelivered)).toEqual([true, false, false]);
+  });
+
   it("marks each day once", () => {
     const pages = [
       [

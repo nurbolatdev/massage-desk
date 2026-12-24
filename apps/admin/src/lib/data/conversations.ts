@@ -39,6 +39,7 @@ export const WINDOW_CLOSED = "окно WhatsApp закрыто";
 export const CLIENT_NEVER_WROTE = "клиент ещё не писал";
 export const MESSAGES_LABEL = "Сообщения";
 export const MESSAGES_EMPTY = "Сообщений пока нет";
+export const MESSAGE_NOT_DELIVERED = "Не доставлено: клиент не получил это сообщение.";
 export const MESSAGES_EARLIER = "Показать раньше";
 export const MESSAGES_TODAY = "Сегодня";
 export const MESSAGES_YESTERDAY = "Вчера";
@@ -192,6 +193,8 @@ export interface MessageRow {
   text: string;
   /** Day mark above the message: set when the day differs from the previous row. */
   day: string | null;
+  /** WhatsApp reported a failure; `false` does not mean that the message was delivered. */
+  notDelivered: boolean;
 }
 
 function dayLabel(day: string, today: string | undefined): string {
@@ -209,7 +212,7 @@ export function messageRows(
   today: string | undefined,
 ): MessageRow[] {
   const messages = uniqueById(pages).reverse();
-  return messages.map(({ id, author, at, text }, index) => {
+  return messages.map(({ id, author, at, text, deliveryFailed }, index) => {
     const day = at.slice(0, 10);
     return {
       id,
@@ -218,6 +221,7 @@ export function messageRows(
       time: at.slice(11, 16),
       text: text ?? NO_TEXT_PREVIEW,
       day: messages[index - 1]?.at.slice(0, 10) === day ? null : dayLabel(day, today),
+      notDelivered: deliveryFailed === true,
     };
   });
 }
