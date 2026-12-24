@@ -21,6 +21,7 @@ import {
 } from "./clients";
 import { fetchClientsSummary } from "./clientList";
 import {
+  APPOINTMENTS_LIMIT,
   fetchClientHistory,
   fetchClientStats,
   nextHistoryOffset,
@@ -275,6 +276,17 @@ export function useClientHistory(id: string) {
     queryFn: ({ pageParam }) => fetchClientHistory(api, id, pageParam),
     initialPageParam: 0,
     getNextPageParam: nextHistoryOffset,
+  });
+}
+
+/** The client's latest appointments, refreshed while shown: the bot may book during the chat. */
+export function useClientAppointments(id: string) {
+  return useQuery({
+    queryKey: queryKeys.clients.appointments(id),
+    queryFn: () => fetchClientHistory(api, id, 0, APPOINTMENTS_LIMIT),
+    // Polling a query without data would swap the error for the skeleton.
+    refetchInterval: (query) =>
+      query.state.data === undefined ? false : CONVERSATIONS_REFRESH_MS,
   });
 }
 

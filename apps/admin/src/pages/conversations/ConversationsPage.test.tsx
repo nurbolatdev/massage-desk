@@ -23,6 +23,7 @@ const listReply = vi.hoisted(() => vi.fn<(r: Request) => Promise<Response>>());
 const summaryReply = vi.hoisted(() => vi.fn<() => Promise<Response>>());
 const oneReply = vi.hoisted(() => vi.fn<(id: string) => Promise<Response>>());
 const messagesReply = vi.hoisted(() => vi.fn<(id: string) => Promise<Response>>());
+const appointmentsReply = vi.hoisted(() => vi.fn<() => Promise<Response>>());
 
 vi.mock("@/lib/api", () => ({
   api: createApi({
@@ -35,6 +36,7 @@ vi.mock("@/lib/api", () => ({
       if (path === "/settings") {
         return Promise.resolve(Response.json({ timeZone: "Asia/Almaty" }));
       }
+      if (path.startsWith("/clients/")) return appointmentsReply();
       const [, , id, part] = path.split("/");
       if (id) return part === "messages" ? messagesReply(id) : oneReply(id);
       return listReply(r);
@@ -99,6 +101,8 @@ beforeEach(() => {
   listReply.mockImplementation(async () => Response.json([conversation("a")]));
   summaryReply.mockReset();
   summaryReply.mockImplementation(async () => Response.json({ waiting: 2 }));
+  appointmentsReply.mockReset();
+  appointmentsReply.mockImplementation(async () => Response.json([]));
   oneReply.mockReset();
   oneReply.mockImplementation(async (id) => Response.json(conversation(id)));
   messagesReply.mockReset();

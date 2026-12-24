@@ -47,6 +47,7 @@ import { useNow } from "@/lib/useNow";
 import { useOnline } from "@/lib/useOnline";
 
 import { AnswerSwitch } from "./AnswerSwitch";
+import { ClientAppointments } from "./ClientAppointments";
 import { MessageList } from "./MessageList";
 import { ReplyPanel } from "./ReplyPanel";
 
@@ -142,6 +143,7 @@ function OpenConversation({
           onChange={(next) => change.mutate(next)}
         />
       </div>
+      <ClientAppointments clientId={current.clientId} today={today} />
       {failed && (
         <p role="alert" className="border-b border-divider px-14 py-12 text-secondary text-danger">
           {MODE_FAILED}

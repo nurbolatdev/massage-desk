@@ -3,7 +3,13 @@ import type { components } from "@massage-desk/api-types";
 import type { createApi } from "@/lib/api/client";
 import { unwrap } from "@/lib/api/client";
 import { dayDate } from "@massage-desk/shared";
-import { formatDayMonthAbbr, formatDayMonthYear, NBSP, plural } from "@/lib/format";
+import {
+  formatDayMonthAbbr,
+  formatDayMonthYear,
+  formatWeekdayDayMonth,
+  NBSP,
+  plural,
+} from "@/lib/format";
 
 import { STATUS_TEXT } from "./calendar";
 
@@ -13,6 +19,8 @@ export type ClientStats = components["schemas"]["ClientStatsResponse"];
 export type HistoryItem = components["schemas"]["AppointmentListItem"];
 
 export const HISTORY_PAGE_SIZE = 10;
+/** Newest first from the server: enough to reach the nearest one even after a long course. */
+export const APPOINTMENTS_LIMIT = 50;
 
 export const SPENT_LABEL = "всего";
 export const INTERVAL_LABEL = "ходит раз в";
@@ -27,15 +35,25 @@ export const HISTORY_OFFLINE = "История появится, когда бу
 export const HISTORY_EMPTY = "Записей пока нет.";
 export const HISTORY_MORE_FAILED =
   "Не получилось загрузить следующие записи. Нажмите «Показать ещё», чтобы попробовать снова.";
+export const APPOINTMENTS_TITLE = "Записи клиента";
+export const APPOINTMENTS_NONE = "Записей нет";
+export const APPOINTMENTS_NO_UPCOMING = "Предстоящих записей нет";
+export const APPOINTMENTS_LOAD_FAILED = "Не получилось загрузить записи.";
+export const APPOINTMENTS_OFFLINE = "Записи появятся, когда будет интернет.";
 
 export function fetchClientStats(api: Api, id: string): Promise<ClientStats> {
   return unwrap(api.GET("/clients/{id}/stats", { params: { path: { id } } }));
 }
 
-export function fetchClientHistory(api: Api, id: string, offset: number): Promise<HistoryItem[]> {
+export function fetchClientHistory(
+  api: Api,
+  id: string,
+  offset: number,
+  limit = HISTORY_PAGE_SIZE,
+): Promise<HistoryItem[]> {
   return unwrap(
     api.GET("/clients/{clientId}/appointments", {
-      params: { path: { clientId: id }, query: { limit: HISTORY_PAGE_SIZE, offset } },
+      params: { path: { clientId: id }, query: { limit, offset } },
     }),
   );
 }
@@ -91,4 +109,22 @@ export function historyStatus(
       return { text: HISTORY_PLANNED, tone: "planned" };
     }
   }
+}
+
+/** Confirmed appointments that have not ended yet, the nearest first. */
+export function upcomingAppointments(items: readonly HistoryItem[], now: Date): HistoryItem[] {
+  return items
+    .filter((item) => item.status === "confirmed" && new Date(item.end) > now)
+    .sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime());
+}
+
+/** "вт, 3 нояб., 9:00" or "сегодня, 10:00"; `start` is already in the master's zone. */
+export function appointmentWhen(start: string, today: string | undefined): string {
+  const day = start.slice(0, 10);
+  const date = day === today ? "сегодня" : formatWeekdayDayMonth(day);
+  return `${date}, ${Number(start.slice(11, 13))}:${start.slice(14, 16)}`;
+}
+
+export function moreAppointmentsLabel(n: number): string {
+  return `и ещё ${n}`;
 }
