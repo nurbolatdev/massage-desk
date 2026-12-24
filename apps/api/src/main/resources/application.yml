@@ -80,6 +80,16 @@ app:
     # morning summary push to staff phones at this local time of the master (HH:mm, before 22:00); overridable by APP_SUMMARY_ENABLED / APP_SUMMARY_TIME
     enabled: true
     time: "08:00"
+  reminders:
+    # visit reminders in WhatsApp: names of templates approved by Meta (body parameters: client name, service, time);
+    # an empty name turns that reminder off. Times are local times of the master (HH:mm, before 22:00)
+    language: ${REMINDER_LANGUAGE:ru}
+    day-before:
+      template: ${REMINDER_DAY_BEFORE_TEMPLATE:}
+      time: "${REMINDER_DAY_BEFORE_TIME:18:00}"
+    same-day:
+      template: ${REMINDER_SAME_DAY_TEMPLATE:}
+      time: "${REMINDER_SAME_DAY_TIME:08:30}"
   phone:
     # country used to read phone numbers typed without a plus sign
     default-region: UZ
