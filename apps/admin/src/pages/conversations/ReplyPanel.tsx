@@ -1,5 +1,5 @@
 import { CircleAlert } from "lucide-react";
-import { type Ref, useId } from "react";
+import { type Ref, useCallback, useId, useRef } from "react";
 
 import { icon } from "@/components/icon";
 import { Button } from "@/components/ui/button";
@@ -50,6 +50,19 @@ export function ReplyPanel({
 }: ReplyPanelProps) {
   const fieldId = useId();
   const hintId = useId();
+  // A closed window takes the field away; the focus it held moves to the explanation.
+  const focusLost = useRef(false);
+  const watchField = useCallback((row: HTMLDivElement) => {
+    // Runs while the row is still in the document.
+    return () => {
+      focusLost.current = row.contains(document.activeElement);
+    };
+  }, []);
+  const takeFocus = useCallback((notice: HTMLParagraphElement | null) => {
+    if (notice === null || !focusLost.current) return;
+    focusLost.current = false;
+    notice.focus();
+  }, []);
   const hint = !online
     ? REPLY_OFFLINE_TEXT
     : botAnswers
@@ -65,7 +78,10 @@ export function ReplyPanel({
         </p>
       ))}
       {closedNotice !== null && !sending ? (
-        <p className="flex items-center gap-8 rounded-10 bg-accent-soft px-12 py-10 text-secondary text-accent-strong">
+        <p
+          ref={takeFocus}
+          tabIndex={-1}
+          className="flex items-center gap-8 rounded-10 bg-accent-soft px-12 py-10 text-secondary text-accent-strong">
           <CircleAlert
             size={icon.banner}
             strokeWidth={icon.stroke}
@@ -81,7 +97,7 @@ export function ReplyPanel({
               {hint}
             </p>
           )}
-          <div className="flex items-end gap-8">
+          <div ref={watchField} className="flex items-end gap-8">
             <Label htmlFor={fieldId} className="sr-only">
               {REPLY_FIELD_LABEL}
             </Label>

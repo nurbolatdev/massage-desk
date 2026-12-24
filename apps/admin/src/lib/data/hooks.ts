@@ -2,6 +2,7 @@ import {
   type InfiniteData,
   useInfiniteQuery,
   useMutation,
+  useMutationState,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
@@ -322,10 +323,26 @@ export function useConversation(id: string) {
   });
 }
 
+const humanModeKey = (id: string) => ["humanMode", id];
+
+/**
+ * The mode being switched to, `undefined` when nothing is in flight. Read from the mutation
+ * cache, so a switch started before the conversation was left is still seen on return.
+ */
+export function useRequestedHumanMode(id: string): boolean | undefined {
+  const requested = useMutationState({
+    filters: { mutationKey: humanModeKey(id), status: "pending" },
+    // The cache does not type its entries; only `useChangeHumanMode` writes under this key.
+    select: (mutation) => mutation.state.variables as boolean,
+  });
+  return requested[requested.length - 1];
+}
+
 /** No optimistic update here: the caller shows the requested mode while the request runs. */
 export function useChangeHumanMode(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    mutationKey: humanModeKey(id),
     networkMode: "always",
     mutationFn: (humanMode: boolean) => updateHumanMode(api, id, humanMode),
     onSuccess: async (conversation) => {

@@ -29,6 +29,7 @@ import {
   useChangeHumanMode,
   useConversation,
   useConversationMessages,
+  useRequestedHumanMode,
   useSettings,
 } from "@/lib/data/hooks";
 import {
@@ -91,7 +92,9 @@ function OpenConversation({
   const online = useOnline();
   const settings = useSettings();
   const change = useChangeHumanMode(conversation.id);
-  const humanMode = change.isPending ? change.variables : current.humanMode;
+  const requested = useRequestedHumanMode(conversation.id);
+  const switching = requested !== undefined;
+  const humanMode = requested ?? current.humanMode;
   // A lost answer may still have switched the server: the refresh then clears the error.
   const reached = change.isError && current.humanMode === change.variables;
   const failed = change.isError && !reached;
@@ -118,7 +121,7 @@ function OpenConversation({
   };
   const confirmRepeat = () => {
     // The connection, the mode or the window may have changed while the question was open.
-    if (!online || change.isPending || botAnswers || closedNotice !== null) reply.cancelRepeat();
+    if (!online || switching || botAnswers || closedNotice !== null) reply.cancelRepeat();
     else if (reply.confirmRepeat()) showSending();
   };
 
@@ -135,7 +138,7 @@ function OpenConversation({
         </div>
         <AnswerSwitch
           humanMode={humanMode}
-          disabled={!online || change.isPending || reply.sending}
+          disabled={!online || switching || reply.sending}
           onChange={(next) => change.mutate(next)}
         />
       </div>
@@ -166,7 +169,7 @@ function OpenConversation({
           botAnswers={botAnswers}
           sending={reply.sending}
           sent={reply.outcome === "sent"}
-          disabled={change.isPending}
+          disabled={switching}
           onSend={() => {
             if (reply.send(reply.fieldText)) showSending();
           }}

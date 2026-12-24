@@ -433,6 +433,31 @@ describe("ConversationView reply", () => {
     expect(postReply).not.toHaveBeenCalled();
   });
 
+  it("keeps the send lock after leaving and returning during a switch", async () => {
+    // With the bot turned off the field stays writable, so only the switch holds the send back.
+    settingsReply.mockImplementation(async () => Response.json({ botEnabled: false }));
+    let answer: (response: Response) => void = () => {};
+    patchReply.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    const { select } = renderView(openWindow("a"));
+    await screen.findByText("Текст a");
+    fireEvent.click(bot());
+    await waitFor(() => expect(patchReply).toHaveBeenCalled());
+
+    select(openWindow("b"));
+    await waitFor(() => expect(disabled(bot())).toBe("false"));
+
+    select(openWindow("a"));
+    type("Жду вас");
+    expect(pressed(bot())).toBe("true");
+    expect(disabled(master())).toBe("true");
+    expect(disabled(sendButton())).toBe("true");
+    fireEvent.click(sendButton());
+    expect(postReply).not.toHaveBeenCalled();
+
+    await act(async () => answer(Response.json({ ...openWindow("a"), humanMode: false })));
+    await waitFor(() => expect(disabled(sendButton())).toBe("false"));
+  });
+
   it("asks before repeating a reply with an unknown result", async () => {
     postReply.mockImplementation(async () => Response.json({ title: "error" }, { status: 502 }));
     renderView(openWindow("a"));
@@ -477,6 +502,8 @@ describe("ConversationView reply", () => {
     expect((await screen.findByRole("alert")).textContent).toBe(REPLY_NOT_SENT_TEXT);
     expect(screen.getByText(REPLY_WINDOW_CLOSED_NOTICE)).not.toBeNull();
     expect(queryField()).toBeNull();
+    // The focus was in the field, which is gone now.
+    expect(document.activeElement).toBe(screen.getByText(REPLY_WINDOW_CLOSED_NOTICE));
   });
 
   it.each([
