@@ -19,14 +19,15 @@ public class TestcontainersConfiguration {
 	}
 
 	/**
-	 * Tests never send real messages or notifications, even when WHATSAPP_* or PUSH_* variables are
-	 * exported in the shell.
+	 * Tests never send real messages or notifications and never call a model, even when WHATSAPP_*,
+	 * PUSH_* or AI_* variables are exported in the shell.
 	 */
 	@Bean
 	public DynamicPropertyRegistrar noOutboundSending() {
 		return registry -> {
 			registry.add("app.whatsapp.api.url", () -> "");
 			registry.add("app.push.url", () -> "");
+			registry.add("app.ai.url", () -> "");
 		};
 	}
 

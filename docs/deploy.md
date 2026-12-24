@@ -30,6 +30,9 @@ The API runs on Render as a Docker image and talks to a production Supabase proj
 | `WHATSAPP_PHONE_NUMBER_ID` | secret | Phone Number ID from WhatsApp, API Setup; digits only |
 | `PUSH_API_URL` | not set | Expo push send endpoint; the default `https://exp.host/--/api/v2/push/send` is correct; set only to override, an empty value turns sending off |
 | `PUSH_ACCESS_TOKEN` | secret | optional access token of the Expo project, needed only when enhanced push security is on; empty sends without it |
+| `AI_API_URL` | secret | full `https` address of the chat completions request, without query |
+| `AI_MODEL` | secret | model name sent with every request |
+| `AI_API_KEY` | secret | API key of the model; any of the three empty → the AI assistant is off, the API still starts |
 | `APP_SUMMARY_ENABLED` | not set | default `true`; `false` turns the morning summary off |
 | `APP_SUMMARY_TIME` | not set | default `08:00`, local time of the master (`HH:mm`, before `22:00`) |
 | `REMINDER_LANGUAGE` | not set | default `ru`; language code of the approved reminder templates |
