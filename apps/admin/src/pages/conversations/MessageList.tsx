@@ -1,4 +1,4 @@
-import { MESSAGES_LABEL, type MessageRow } from "@/lib/data/conversations";
+import { MESSAGE_NOT_DELIVERED, MESSAGES_LABEL, type MessageRow } from "@/lib/data/conversations";
 import { cn } from "@/lib/utils";
 
 const BUBBLE_STYLES: Record<MessageRow["author"], string> = {
@@ -29,6 +29,11 @@ export function MessageList({ rows }: { rows: readonly MessageRow[] }) {
           >
             {row.text}
           </div>
+          {row.notDelivered && (
+            <p className="max-w-7/10 break-words rounded-14 border border-danger-border bg-danger-soft px-12 py-8 text-body text-danger-strong">
+              {MESSAGE_NOT_DELIVERED}
+            </p>
+          )}
         </li>
       ))}
     </ol>
