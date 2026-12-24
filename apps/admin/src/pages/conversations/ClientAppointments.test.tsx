@@ -78,6 +78,15 @@ describe("ClientAppointments", () => {
     expect(document.querySelector('[aria-busy="true"]')?.textContent).toBe("Загрузка…");
   });
 
+  it("takes a limited height and scrolls from the keyboard", () => {
+    renderBlock();
+    const block = screen.getByRole("region", { name: "Записи клиента" });
+    expect(block.classList).toContain("max-h-1/4");
+    expect(block.classList).toContain("shrink-0");
+    expect(block.classList).toContain("overflow-y-auto");
+    expect(block.tabIndex).toBe(0);
+  });
+
   it("reports a failure and loads on retry", async () => {
     respond.mockImplementationOnce(async () => failure());
     respond.mockImplementation(reply([appointment("a", "2026-11-03")]));

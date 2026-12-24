@@ -65,7 +65,7 @@ export function ConversationView({ conversation, today, nameRef }: ConversationV
       aria-label={CONVERSATION_LABEL}
       className={cn(
         "min-w-0 grow-999 basis-chat-basis rounded-16 border border-line bg-surface",
-        conversation && "sticky top-0 flex h-chat max-h-screen flex-col overflow-hidden",
+        conversation && "sticky top-0 flex h-chat max-h-screen flex-col overflow-x-hidden overflow-y-auto",
       )}
     >
       {conversation === null ? (

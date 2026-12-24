@@ -17,6 +17,7 @@ import {
   MODE_FAILED,
   type Message,
   PICK_CONVERSATION,
+  CONVERSATION_LABEL,
 } from "@/lib/data/conversations";
 import { queryKeys } from "@/lib/data/queryKeys";
 import {
@@ -172,6 +173,13 @@ describe("ConversationView", () => {
     type("Жду вас");
     fireEvent.click(sendButton());
     await waitFor(() => expect(postReply).toHaveBeenCalledTimes(1));
+  });
+
+  it("lets a low panel scroll down to the reply", () => {
+    renderView(conversation("a"));
+    const panel = screen.getByRole("region", { name: CONVERSATION_LABEL });
+    expect(panel.classList).toContain("overflow-y-auto");
+    expect(panel.classList).not.toContain("overflow-hidden");
   });
 
   it("shows a skeleton, then the messages", async () => {

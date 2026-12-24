@@ -40,7 +40,12 @@ export function ClientAppointments({ clientId, today }: ClientAppointmentsProps)
   const upcoming = upcomingAppointments(query.data ?? [], now);
 
   return (
-    <section aria-labelledby={headingId} className="border-b border-line px-20 py-10">
+    // Capped and scrollable, so a large font or a long service name leaves room for the reply.
+    <section
+      aria-labelledby={headingId}
+      tabIndex={0}
+      className="max-h-1/4 shrink-0 overflow-y-auto border-b border-line px-20 py-10 -outline-offset-3"
+    >
       <h3 id={headingId} className="text-secondary text-muted">
         {APPOINTMENTS_TITLE}
       </h3>

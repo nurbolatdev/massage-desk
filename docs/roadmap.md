@@ -1006,6 +1006,7 @@ Owner step, no code.
     1. `feat(admin): client's appointments in a conversation`
     1. `feat(admin): waiting count in the menu`
     1. `docs: the client's appointments in a conversation`
+    1. `fix(admin): keep the reply button reachable in a low window`
 - **Then:** `feature/api-conversation-by-client` — `feat(api): find a conversation by client`
   - `GET /conversations` can be filtered by client.
 - **Then:** `feature/admin-client-conversation` — `feat(admin): open a conversation from the client card`
