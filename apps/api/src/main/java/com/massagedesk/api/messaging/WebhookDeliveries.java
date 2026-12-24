@@ -1,6 +1,7 @@
 package com.massagedesk.api.messaging;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -15,9 +16,10 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Records incoming WhatsApp webhook delivery attempts in {@code webhook_logs}.
  * Signed deliveries are logged with their JSON object payload; refused ones are logged without it.
- * Signed deliveries are then processed in their own transaction: {@code processed}, {@code duplicate} when
- * every message of the delivery was already stored, or {@code failed} with the exception class name in
- * {@code error} (payload kept for replay).
+ * Signed deliveries are then processed: messages are stored in their own transaction, and each delivery status
+ * is saved on its own. The result is {@code processed}, {@code duplicate} when every message of the delivery was
+ * already stored (statuses do not count), or {@code failed} with the exception class name in {@code error}
+ * (payload kept for replay).
  * Each row is saved on its own (no outer transaction), so a refused delivery is persisted even when nothing else runs.
  * After the log row is saved, {@link ClientMessageReceived} events are published in delivery order for newly stored
  * messages; a listener failure is logged and does not fail the delivery.
@@ -66,6 +68,7 @@ class WebhookDeliveries {
     private final WebhookLogRepository logs;
     private final JsonMapper jsonMapper;
     private final InboundMessages inbound;
+    private final MessageDeliveryStore statuses;
     private final Clock clock;
     private final ApplicationEventPublisher events;
 
@@ -73,11 +76,13 @@ class WebhookDeliveries {
             WebhookLogRepository logs,
             JsonMapper jsonMapper,
             InboundMessages inbound,
+            MessageDeliveryStore statuses,
             Clock clock,
             ApplicationEventPublisher events) {
         this.logs = logs;
         this.jsonMapper = jsonMapper;
         this.inbound = inbound;
+        this.statuses = statuses;
         this.clock = clock;
         this.events = events;
     }
@@ -109,6 +114,10 @@ class WebhookDeliveries {
         try {
             InboundMessages.Stored stored = inbound.store(WebhookPayload.messages(tree));
             received = stored.received();
+            Instant now = clock.instant();
+            for (WebhookPayload.DeliveryStatus status : WebhookPayload.statuses(tree)) {
+                statuses.save(status.waMessageId(), status.status(), status.errorCode(), now);
+            }
             if (stored.isDuplicate()) {
                 log.markDuplicate(clock.instant());
             } else {

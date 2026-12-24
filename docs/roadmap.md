@@ -1013,7 +1013,14 @@ Owner step, no code.
 - **Then:** `feature/admin-message-templates` — `feat(admin): message templates`
   - Templates in Settings and in a conversation; depends on templates approved by Meta.
 - **Then:** `feature/api-delivery-errors` — `feat(api): delivery errors of messages`
-  - Saving delivery statuses, then showing failed messages in the admin.
+  - Delivery statuses from the webhook are saved, and the message history marks messages that were not delivered.
+  - **Commits:**
+    1. `feat(messaging): store delivery statuses of messages`
+    1. `feat(messaging): save delivery statuses from the webhook`
+    1. `feat(api): mark messages that were not delivered`
+    1. `docs: delivery errors of messages`
+- **Then:** `feature/admin-delivery-errors` — `feat(admin): show messages that were not delivered`
+  - The mark on such messages in a conversation.
 
 ### M2-7 · Notify the client about a booking by the master
 

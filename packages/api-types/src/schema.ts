@@ -821,6 +821,8 @@ export interface components {
             at: string;
             /** @enum {string} */
             author: "client" | "bot" | "master";
+            /** @description true when WhatsApp reported that the message was not delivered; false means no such report, it does not confirm delivery */
+            deliveryFailed?: boolean;
             /** Format: uuid */
             id: string;
             /** @description null for media and templates */

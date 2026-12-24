@@ -2478,6 +2478,10 @@
             "type" : "string",
             "enum" : [ "client", "bot", "master" ]
           },
+          "deliveryFailed" : {
+            "type" : "boolean",
+            "description" : "true when WhatsApp reported that the message was not delivered; false means no such report, it does not confirm delivery"
+          },
           "id" : {
             "type" : "string",
             "format" : "uuid"

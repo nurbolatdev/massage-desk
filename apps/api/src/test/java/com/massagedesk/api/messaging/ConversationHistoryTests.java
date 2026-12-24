@@ -50,6 +50,9 @@ class ConversationHistoryTests {
     private ClientService clients;
 
     @Autowired
+    private MessageDeliveryStore deliveries;
+
+    @Autowired
     private JdbcTemplate jdbc;
 
     @Test
@@ -141,6 +144,75 @@ class ConversationHistoryTests {
         assertThat(newest)
                 .containsEntry("author", last.get("author"))
                 .containsEntry("at", last.get("at"));
+    }
+
+    @Test
+    void marksAMessageThatWasNotDelivered() throws Exception {
+        UUID id = newConversation("+998900001450");
+        outbound(id, "master", "Да", "wamid.hist-failed", NOW);
+        deliveries.save("wamid.hist-failed", "failed", 131026, NOW);
+
+        assertThat(history(id, "").getFirst()).containsEntry("deliveryFailed", true);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"sent", "delivered", "read"})
+    void otherStatusesDoNotMarkAMessage(String deliveryStatus) throws Exception {
+        UUID id = newConversation("+998900001451");
+        outbound(id, "bot", "Да", "wamid.hist-status", NOW);
+        deliveries.save("wamid.hist-status", deliveryStatus, null, NOW);
+
+        assertThat(history(id, "").getFirst()).containsEntry("deliveryFailed", false);
+    }
+
+    @Test
+    void messageWithoutAStatusAndAClientMessageAreNotMarked() throws Exception {
+        UUID id = newConversation("+998900001452");
+        inbound(id, "wamid.hist-client", "Здравствуйте", NOW.minus(Duration.ofMinutes(1)));
+        outbound(id, "master", "Да", "wamid.hist-silent", NOW);
+        deliveries.save("wamid.hist-client", "failed", 131026, NOW);
+
+        assertThat(history(id, "")).hasSize(2)
+                .allSatisfy(m -> assertThat(m).containsEntry("deliveryFailed", false));
+    }
+
+    @Test
+    void statusStoredBeforeItsMessageStillMarksIt() throws Exception {
+        UUID id = newConversation("+998900001453");
+        deliveries.save("wamid.hist-early", "failed", null, NOW);
+        outbound(id, "bot", "Да", "wamid.hist-early", NOW);
+
+        assertThat(history(id, "").getFirst()).containsEntry("deliveryFailed", true);
+    }
+
+    @Test
+    void statusOfAnUnknownMessageMarksNothing() throws Exception {
+        UUID id = newConversation("+998900001454");
+        outbound(id, "master", "Да", "wamid.hist-own", NOW);
+        deliveries.save("wamid.hist-unknown", "failed", 131026, NOW);
+
+        assertThat(history(id, "")).singleElement()
+                .satisfies(m -> assertThat(m).containsEntry("deliveryFailed", false));
+    }
+
+    @Test
+    void cursorPagesThroughMessagesWithStatusesWithoutRepeatsOrGaps() throws Exception {
+        UUID id = newConversation("+998900001455");
+        for (int i = 1; i <= 5; i++) {
+            outbound(id, "master", "Ответ " + i, "wamid.hist-paged-" + i, NOW);
+        }
+        deliveries.save("wamid.hist-paged-2", "read", null, NOW);
+        deliveries.save("wamid.hist-paged-3", "failed", 131026, NOW);
+        deliveries.save("wamid.hist-paged-4", "delivered", null, NOW);
+
+        List<Map<String, Object>> first = history(id, "?limit=2");
+        List<Map<String, Object>> second = history(id, "?limit=2&before=" + first.getLast().get("id"));
+        List<Map<String, Object>> third = history(id, "?limit=2&before=" + second.getLast().get("id"));
+
+        assertThat(first).extracting(m -> m.get("text")).containsExactly("Ответ 5", "Ответ 4");
+        assertThat(second).extracting(m -> m.get("text")).containsExactly("Ответ 3", "Ответ 2");
+        assertThat(third).extracting(m -> m.get("text")).containsExactly("Ответ 1");
+        assertThat(second).extracting(m -> m.get("deliveryFailed")).containsExactly(true, false);
     }
 
     @ParameterizedTest
