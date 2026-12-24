@@ -76,6 +76,13 @@ app:
     access-token: ${PUSH_ACCESS_TOKEN:}
     connect-timeout: 5s
     read-timeout: 10s
+  ai:
+    # full address of the model request endpoint; any empty value of url, model or api-key turns the assistant off
+    url: ${AI_API_URL:}
+    model: ${AI_MODEL:}
+    api-key: ${AI_API_KEY:}
+    connect-timeout: 5s
+    read-timeout: 30s
   summary:
     # morning summary push to staff phones at this local time of the master (HH:mm, before 22:00); overridable by APP_SUMMARY_ENABLED / APP_SUMMARY_TIME
     enabled: true
