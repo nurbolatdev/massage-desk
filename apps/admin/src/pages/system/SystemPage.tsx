@@ -67,7 +67,8 @@ export function SystemPage() {
   };
 
   const loadMore = async () => {
-    if (deliveries.isFetchingNextPage || !online) return;
+    // A next page requested now would cancel the refresh.
+    if (deliveries.isFetchingNextPage || refreshing || !online) return;
     const result = await deliveries.fetchNextPage();
     const active = document.activeElement;
     const focusFree = active === null || active === document.body || active === moreRef.current;
@@ -148,7 +149,7 @@ export function SystemPage() {
             type="button"
             variant="secondary"
             ref={moreRef}
-            aria-disabled={deliveries.isFetchingNextPage || !online}
+            aria-disabled={deliveries.isFetchingNextPage || refreshing || !online}
             className={INACTIVE}
             onClick={() => void loadMore()}
           >

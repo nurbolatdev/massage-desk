@@ -185,6 +185,21 @@ describe("SystemPage", () => {
     expect(refresh().getAttribute("aria-disabled")).toBe("false");
   });
 
+  it("does not load more while a manual refresh is running", async () => {
+    logReply.mockResolvedValueOnce(Response.json(fullPage()));
+    renderPage();
+    await screen.findByRole("button", { name: SHOW_MORE });
+    const answer = holdReply();
+    fireEvent.click(refresh());
+    await waitFor(() => expect(refresh().textContent).toBe(REFRESHING));
+    expect(more().getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(more());
+    expect(logReply).toHaveBeenCalledTimes(2);
+
+    await answer(Response.json([delivery("b", "audio")]));
+    expect(await screen.findByText("message · audio")).not.toBeNull();
+  });
+
   it("asks for nothing offline", async () => {
     logReply.mockResolvedValueOnce(Response.json(fullPage()));
     renderPage();
