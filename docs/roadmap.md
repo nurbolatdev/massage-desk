@@ -991,7 +991,14 @@ Owner step, no code.
     1. `docs: choosing who answers in the admin`
     1. `fix(admin): do not bring back an outdated switching error`
 - **Then:** `feature/admin-conversation-reply` — `feat(admin): reply to a client`
-  - The reply field, the client's bookings and the waiting count in the menu.
+  - The reply field in the conversation, with the 24-hour window, honest send results and no accidental repeats.
+  - **Commits:**
+    1. `feat(admin): reply request and repeat rules`
+    1. `feat(admin): reply hook without accidental repeats`
+    1. `feat(admin): reply to a client`
+    1. `docs: replying to a client in the admin`
+- **Then:** `feature/admin-conversation-client` — `feat(admin): client's appointments in a conversation`
+  - The client's appointments next to the conversation, opening a conversation from the client card, the waiting count in the menu and the «Перезвоню» quick text.
 - **Then:** `feature/api-webhook-log` — `feat(api): webhook delivery log`
   - Deliveries with their status and duration, without message contents; admin only.
   - **Commits:**
