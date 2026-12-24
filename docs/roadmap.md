@@ -1030,6 +1030,9 @@ Owner step, no code.
     1. `docs: delivery errors of messages`
 - **Then:** `feature/admin-delivery-errors` — `feat(admin): show messages that were not delivered`
   - The mark on such messages in a conversation.
+  - **Commits:**
+    1. `feat(admin): show messages that were not delivered`
+    1. `docs: messages that were not delivered in the admin`
 
 ### M2-7 · Notify the client about a booking by the master
 
