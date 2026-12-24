@@ -1143,13 +1143,25 @@ Push, reminders, morning summary, dashboard and reports. Ends with release **v0.
 
 ### M4-2 · Reminders
 
+Split into two pull requests: sending the reminders, and showing them in the conversation.
+
+- **Depends on:** M2-3
+
+**Pull request 1 of 2**
+
 - **Branch:** `feature/bot-reminders`
 - **Pull request:** `feat(bot): visit reminders`
-- **Depends on:** M2-3
 - **Commits:**
-  1. `feat(bot): reminder scheduler`
+  1. `feat(bot): store visit reminders`
   1. `feat(bot): approved reminder templates`
+  1. `feat(bot): reminder scheduler`
   1. `test(bot): reminders sent once`
+  1. `docs: visit reminders`
+
+**Pull request 2 of 2**
+
+- **Branch:** `feature/bot-reminder-history`
+- **Pull request:** `feat(bot): show reminders in the conversation`
 
 ### M4-3 · Morning summary
 

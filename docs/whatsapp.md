@@ -74,6 +74,25 @@ Official **WhatsApp Cloud API** by Meta. Unofficial clients are not used: they v
 - While sending is not configured, the job does nothing and claims no events.
 - Logs contain the outcome, the appointment id and the exception class name, never a name, phone or message text.
 
+## Visit reminders
+
+`VisitReminders` ✅ reminds the client about a visit with an approved WhatsApp template.
+
+- **Kinds and time** (local time of the master, `settings.time_zone`):
+  - `day_before`: at `18:00` on the day before the visit, for the appointments of the next day;
+  - `same_day`: at `08:30` on the day of the visit, for the appointments of that day which have not started yet.
+- **Catch-up window:** the job runs every minute and sends a kind only within two hours from its time, so after an outage nobody is written to late. Only `confirmed` appointments are reminded.
+- **Three-hour rule:** an appointment created or moved later than three hours before the reminder time gets no reminder of that kind, also when staff made the change and did not tell the client.
+- **Nothing is sent, and nothing is claimed,** while the template name of the kind is empty (the default), sending is not configured (`WHATSAPP_*`) or `settings.bot_enabled` is `false`. `conversations.human_mode` does not stop reminders: it is about replies in the chat.
+- **Always a template,** also while the 24-hour window is open. Three body parameters, in this order: client name, service name, time (`HH:mm`). Line breaks, tabs and repeated spaces become one space; a client without a name is addressed as `уважаемый клиент`.
+- **Proposed template texts** (category Utility, language `ru`), to be submitted to Meta for approval; changing the number or order of the parameters requires a code change:
+  - `reminder_day_before`: `Здравствуйте, {{1}}! Напоминаем о записи на {{2}} завтра в {{3}}.`
+  - `reminder_same_day`: `Здравствуйте, {{1}}! Напоминаем о записи на {{2}} сегодня в {{3}}.`
+- **At most once:** each reminder is claimed in `visit_reminders` right before sending, one appointment at a time, so two instances or a restart never send it twice. An appointment moved to another time is reminded about the new one.
+- **Outcomes** (`visit_reminders.outcome`): `sent`; `no_conversation` (the client has never written in WhatsApp, nothing is sent); `failed` (any other error). A failed send is not retried: after a timeout WhatsApp may already have delivered it. It also ends the pass of that kind until the next minute, so a short outage does not use up all the remaining reminders.
+- Logs contain the outcome, the kind, the appointment id and the exception class name, never a name, phone or service.
+- **Current limitation:** a sent reminder is stored as a message of the bot without text, so the conversation history shows it as an empty message, and as the latest message it clears `waiting` although the master has not answered the client. Until the history shows reminders properly (planned as the next change), leave the template names unset in production.
+
 ## Bot (button booking)
 
 - `ClientMessageReceived(conversationId, clientId, waMessageId, text, replyId)` ✅ — published by `WebhookDeliveries` after `InboundMessages.store` commits and `webhook_logs` is saved, outside any database transaction, in delivery order, only for newly stored messages (never for duplicates or when storing the messages failed). Each listener call is wrapped in `try/catch`: a runtime exception is logged at `WARN` (exception class name only) without blocking subsequent events, and the webhook response is always `200`.
@@ -81,7 +100,7 @@ Official **WhatsApp Cloud API** by Meta. Unofficial clients are not used: they v
   - checks `settings.bot_enabled` and `conversations.human_mode`: silent when the bot is disabled, the conversation does not exist, or `human_mode` is `true` (staff change it with `PATCH /conversations/{id}`; a reply through `POST /conversations/{id}/messages` turns it on);
   - stores conversation state in `bot_sessions` (steps `menu`, `service`, `day`, `time`, `confirm`, `move_pick`, `cancel_pick`, `cancel_confirm`); a session lives for 24 hours (`updated_at + 24 h > now` from the API clock; at 24 h or older it restarts from `menu`);
   - saves the next state to `bot_sessions` before sending replies, so a failed send leaves the conversation on that step and the next client message repeats the prompt;
-  - sends replies only through `OutboundMessages.send(..., Author.BOT, ...)` (`Author.BOT` is used by `BookingBot` and by the [notices about staff bookings](#notices-about-staff-bookings), `Author.MASTER` by `POST /conversations/{id}/messages`), which refuses to run inside a database transaction (`IllegalStateException`);
+  - sends replies only through `OutboundMessages.send(..., Author.BOT, ...)` (`Author.BOT` is used by `BookingBot`, by the [notices about staff bookings](#notices-about-staff-bookings) and by the [visit reminders](#visit-reminders), `Author.MASTER` by `POST /conversations/{id}/messages`), which refuses to run inside a database transaction (`IllegalStateException`);
   - delegates service, day and time list turns to `BotLists`, upcoming-appointment menu and cancellation turns to `AppointmentChanges`, and rescheduling turns to `Rescheduling`;
   - builds and parses all reply ids and message payloads in `BotReplies` (canonical `UUID`, `LocalDate`, `Instant`, `IdAndStart` (`<uuid>:<Instant>`), and a non-negative integer offset without sign or leading zeros; any unparsed or unexpected input on a step repeats that step's prompt, except `book` on `cancel_pick`, `cancel_confirm`, `move_pick`, and `day`/`time`/`confirm` in reschedule mode):
 

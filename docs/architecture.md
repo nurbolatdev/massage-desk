@@ -44,7 +44,7 @@ com.massagedesk.api
 ├── messaging    WhatsApp webhook and client, delivery log
 ├── bot          conversation flow (buttons), client notices about staff bookings
 ├── ai           AI assistant: model client, tools, guardrails, run log
-├── reminders    scheduled reminders
+├── reminders    visit reminders by approved WhatsApp templates
 ├── push         device registration, push notifications to staff phones
 ├── stats        dashboard statistics (master and admin)
 ├── admin        diagnostics (admin only)
