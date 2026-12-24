@@ -43,6 +43,9 @@ class WhatsAppWebhookDeliveryTests {
             order by created_at, id
             """;
 
+    private static final String SELECT_DELIVERIES =
+            "select wa_message_id, status, error_code from message_deliveries";
+
     @Autowired
     private MockMvc mockMvc;
 
@@ -55,6 +58,7 @@ class WhatsAppWebhookDeliveryTests {
     @BeforeEach
     void clearWebhookLogs() {
         jdbc.update("delete from webhook_logs");
+        jdbc.update("delete from message_deliveries");
     }
 
     @Test
@@ -99,6 +103,43 @@ class WhatsAppWebhookDeliveryTests {
                 .containsEntry("status", "rejected")
                 .containsEntry("error", "missing_signature")
                 .containsEntry("payload_null", true);
+    }
+
+    @Test
+    void failedStatusOfUnknownMessageIsStoredWithErrorCode() throws Exception {
+        deliver(failedStatus("wamid.unknown-1"));
+
+        assertThat(jdbc.queryForList(SELECT_DELIVERIES))
+                .containsExactly(Map.of(
+                        "wa_message_id", "wamid.unknown-1", "status", "failed", "error_code", 131026));
+        assertThat(jdbc.queryForList("select status from webhook_logs", String.class))
+                .containsExactly("processed");
+    }
+
+    @Test
+    void repeatedStatusDeliveryKeepsOneRowAndStaysProcessed() throws Exception {
+        deliver(failedStatus("wamid.repeat-1"));
+        deliver(failedStatus("wamid.repeat-1"));
+
+        assertThat(jdbc.queryForList(SELECT_DELIVERIES)).hasSize(1);
+        assertThat(jdbc.queryForList("select status from webhook_logs", String.class))
+                .containsExactly("processed", "processed");
+    }
+
+    private void deliver(byte[] body) throws Exception {
+        mockMvc.perform(post("/webhook/whatsapp")
+                        .contentType(APPLICATION_JSON)
+                        .header("X-Hub-Signature-256", sign(body))
+                        .content(body))
+                .andExpect(status().isOk());
+        entityManager.flush();
+    }
+
+    private static byte[] failedStatus(String waMessageId) {
+        return """
+                {"object":"whatsapp_business_account","entry":[{"changes":[{"field":"messages","value":{
+                  "statuses":[{"id":"%s","status":"failed","errors":[{"code":131026}]}]}}]}]}
+                """.formatted(waMessageId).getBytes(StandardCharsets.UTF_8);
     }
 
     private static String sign(byte[] body) throws Exception {

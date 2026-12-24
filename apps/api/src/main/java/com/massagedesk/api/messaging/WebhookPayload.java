@@ -12,9 +12,9 @@ import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Reads client messages from a WhatsApp Cloud API webhook payload.
- * Tolerant: a malformed message is skipped, not the delivery;
- * statuses and reactions are ignored; body is kept for text and for reply titles.
+ * Reads client messages and delivery statuses from a WhatsApp Cloud API webhook payload.
+ * Tolerant: a malformed message or status is skipped, not the delivery;
+ * reactions are ignored; body is kept for text and for reply titles.
  */
 final class WebhookPayload {
 
@@ -33,6 +33,10 @@ final class WebhookPayload {
 
     static final int MAX_NAME_LENGTH = 100;
     static final int MAX_REPLY_ID_LENGTH = 256;
+    /** The message id of a status is an index key, so its length is bounded. */
+    static final int MAX_STATUS_MESSAGE_ID_LENGTH = 512;
+
+    private static final Set<String> STORED_STATUSES = Set.of("sent", "delivered", "read", "failed");
 
     private static final Pattern TIMESTAMP_DIGITS = Pattern.compile("^[0-9]{1,12}$");
     private static final long MAX_TIMESTAMP_SECONDS = 999_999_999_999L;
@@ -50,6 +54,14 @@ final class WebhookPayload {
             Objects.requireNonNull(waMessageId, "waMessageId");
             Objects.requireNonNull(waId, "waId");
             Objects.requireNonNull(type, "type");
+        }
+    }
+
+    record DeliveryStatus(String waMessageId, String status, @Nullable Integer errorCode) {
+
+        DeliveryStatus {
+            Objects.requireNonNull(waMessageId, "waMessageId");
+            Objects.requireNonNull(status, "status");
         }
     }
 
@@ -99,6 +111,38 @@ final class WebhookPayload {
             }
         }
         return List.copyOf(result);
+    }
+
+    static List<DeliveryStatus> statuses(JsonNode root) {
+        if (root == null || !root.isObject()) {
+            return List.of();
+        }
+        List<DeliveryStatus> result = new ArrayList<>();
+        for (JsonNode entry : each(root.path("entry"))) {
+            for (JsonNode change : each(entry.path("changes"))) {
+                if (!"messages".equals(string(change.path("field")))) {
+                    continue;
+                }
+                for (JsonNode node : each(change.path("value").path("statuses"))) {
+                    String id = nonBlank(node.path("id"));
+                    String status = string(node.path("status"));
+                    if (id == null
+                            || id.codePointCount(0, id.length()) > MAX_STATUS_MESSAGE_ID_LENGTH
+                            || status == null
+                            || !STORED_STATUSES.contains(status)) {
+                        continue;
+                    }
+                    Integer errorCode = "failed".equals(status) ? errorCode(node.path("errors")) : null;
+                    result.add(new DeliveryStatus(id, status, errorCode));
+                }
+            }
+        }
+        return List.copyOf(result);
+    }
+
+    private static @Nullable Integer errorCode(JsonNode errors) {
+        JsonNode code = errors.path(0).path("code");
+        return code.isIntegralNumber() && code.canConvertToInt() ? code.intValue() : null;
     }
 
     private static @Nullable JsonNode interactiveReply(JsonNode interactive) {
