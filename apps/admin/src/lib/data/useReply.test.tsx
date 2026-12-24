@@ -338,6 +338,66 @@ describe("useReply: unknown result", () => {
   });
 });
 
+describe("useReply: delivered after all", () => {
+  async function unknownWithDraft(draft: string) {
+    const context = await opened();
+    server.post = 502;
+    send(context.result, "Да");
+    await settled(context.result, "unknown");
+    act(() => context.result.current.reply.setDraft(draft));
+    return context;
+  }
+
+  async function deliver({ client, result }: Awaited<ReturnType<typeof opened>>) {
+    server.history = [message("m2", "master", "Да"), ...server.history];
+    await act(() => client.invalidateQueries({ queryKey: queryKeys.conversations.messages("c1") }));
+    await settled(result, "sent");
+  }
+
+  it("empties a field that still holds the delivered text", async () => {
+    const context = await unknownWithDraft(" Да ");
+
+    await deliver(context);
+
+    const { result } = context;
+    expect(result.current.reply.fieldText).toBe("");
+    expect(send(result, result.current.reply.fieldText)).toBe(false);
+    expect(posts()).toBe(1);
+
+    act(() => result.current.reply.setDraft("Да"));
+    expect(result.current.reply.fieldText).toBe("Да");
+  });
+
+  it("keeps another draft", async () => {
+    const context = await unknownWithDraft("Да, в десять");
+
+    await deliver(context);
+
+    expect(context.result.current.reply.fieldText).toBe("Да, в десять");
+  });
+
+  it("empties the text left by a refused repeat", async () => {
+    const context = await opened();
+    const { result } = context;
+    server.post = 502;
+    send(result, "Да");
+    await settled(result, "unknown");
+    send(result, "Да");
+    server.post = 400;
+    act(() => void result.current.reply.confirmRepeat());
+    await settled(result, "failed");
+    expect(result.current.reply.fieldText).toBe("Да");
+
+    server.history = [message("m2", "master", "Да"), ...server.history];
+    await act(() =>
+      context.client.invalidateQueries({ queryKey: queryKeys.conversations.messages("c1") }),
+    );
+
+    await waitFor(() => expect(result.current.reply.fieldText).toBe(""));
+    expect(posts()).toBe(2);
+  });
+});
+
 describe("useReply: refused", () => {
   it("repeats without a question after 400", async () => {
     const { result } = await opened();

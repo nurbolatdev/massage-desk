@@ -4,7 +4,7 @@ import { type ComponentProps, createRef } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
-  REPLY_BOT_PLACEHOLDER,
+  REPLY_BOT_HINT,
   REPLY_MAX_LENGTH,
   REPLY_OFFLINE_TEXT,
   REPLY_PLACEHOLDER,
@@ -98,14 +98,14 @@ describe("ReplyPanel", () => {
     expect(description()).toBe(REPLY_OFFLINE_TEXT);
   });
 
-  it("says the bot answers in the empty field, or above a typed text", () => {
+  it("says the bot answers in a line above the field, empty or not", () => {
     const { update } = renderPanel({ botAnswers: true, text: "" });
     expect(field().readOnly).toBe(true);
-    expect(field().placeholder).toBe(REPLY_BOT_PLACEHOLDER);
-    expect(screen.queryByText(REPLY_BOT_PLACEHOLDER)).toBeNull();
+    expect(field().placeholder).toBe("");
+    expect(description()).toBe(REPLY_BOT_HINT);
 
     update({ text: "Жду вас" });
-    expect(description()).toBe(REPLY_BOT_PLACEHOLDER);
+    expect(description()).toBe(REPLY_BOT_HINT);
   });
 
   it("replaces the field when the window is closed, but not while sending", () => {

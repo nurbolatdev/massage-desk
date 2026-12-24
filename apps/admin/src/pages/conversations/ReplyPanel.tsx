@@ -5,7 +5,7 @@ import { icon } from "@/components/icon";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
-  REPLY_BOT_PLACEHOLDER,
+  REPLY_BOT_HINT,
   REPLY_FIELD_LABEL,
   REPLY_MAX_LENGTH,
   REPLY_OFFLINE_TEXT,
@@ -52,8 +52,8 @@ export function ReplyPanel({
   const hintId = useId();
   const hint = !online
     ? REPLY_OFFLINE_TEXT
-    : botAnswers && text !== ""
-      ? REPLY_BOT_PLACEHOLDER
+    : botAnswers
+      ? REPLY_BOT_HINT
       : null;
   const blocked = !online || sending || disabled || botAnswers || text.trim() === "";
 
@@ -91,7 +91,8 @@ export function ReplyPanel({
               rows={2}
               maxLength={REPLY_MAX_LENGTH}
               readOnly={botAnswers || sending}
-              placeholder={botAnswers ? REPLY_BOT_PLACEHOLDER : REPLY_PLACEHOLDER}
+              // The bot hint is a line above: a placeholder would be cut off in a narrow panel.
+              placeholder={botAnswers ? undefined : REPLY_PLACEHOLDER}
               value={text}
               onChange={(event) => onChangeText(event.target.value)}
               className="min-w-0 flex-1 resize-none rounded-10 border border-border-strong bg-bg px-12 py-10 text-body text-ink read-only:text-muted placeholder:text-muted"

@@ -22,7 +22,7 @@ import {
   REPEAT_CANCEL_LABEL,
   REPEAT_CONFIRM_LABEL,
   REPEAT_TITLE,
-  REPLY_BOT_PLACEHOLDER,
+  REPLY_BOT_HINT,
   REPLY_NEVER_WROTE_NOTICE,
   REPLY_NOT_SENT_TEXT,
   REPLY_OFFLINE_TEXT,
@@ -492,7 +492,7 @@ describe("ConversationView reply", () => {
     renderView({ ...openWindow("a"), humanMode: false });
     await screen.findByText("Текст a");
     expect(field().readOnly).toBe(true);
-    expect(field().placeholder).toBe(REPLY_BOT_PLACEHOLDER);
+    expect(screen.getByText(REPLY_BOT_HINT)).not.toBeNull();
     cleanup();
 
     settingsReply.mockImplementation(async () => Response.json({ botEnabled: false }));

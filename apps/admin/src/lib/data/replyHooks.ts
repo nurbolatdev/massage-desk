@@ -44,6 +44,8 @@ export function useReply(conversation: Conversation, messages: readonly Message[
   const [draft, setDraft] = useState<string | null>(null);
   // The text waiting for "send again?".
   const [question, setQuestion] = useState<string | null>(null);
+  // Attempts whose late arrival in the history was already taken into account.
+  const [found, setFound] = useState<readonly number[]>([]);
 
   const { mutate } = useMutation({
     mutationKey,
@@ -83,6 +85,21 @@ export function useReply(conversation: Conversation, messages: readonly Message[
   );
   const last = attempts[attempts.length - 1];
   const outcome = replyOutcome(last, messages);
+  const fieldText = replyFieldText(draft, last, outcome);
+
+  // A reply that turns out to be delivered must not stay in the field: it would go again
+  // without a question. Once per attempt, so the same text can still be typed anew.
+  const arrivedLate = attempts.flatMap((attempt, index) =>
+    !found.includes(index) && attempt.status === "error" && replyOutcome(attempt, messages) === "sent"
+      ? [index]
+      : [],
+  );
+  if (arrivedLate.length > 0) {
+    setFound([...found, ...arrivedLate]);
+    if (arrivedLate.some((index) => attempts[index]?.variables?.text === fieldText.trim())) {
+      setDraft("");
+    }
+  }
 
   // Sending decisions read the caches: the last render may be behind them.
   const cachedHistory = () =>
@@ -135,7 +152,7 @@ export function useReply(conversation: Conversation, messages: readonly Message[
   };
 
   return {
-    fieldText: replyFieldText(draft, last, outcome),
+    fieldText,
     setDraft: (text: string) => setDraft(text),
     attempts,
     outcome,

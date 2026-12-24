@@ -16,7 +16,7 @@ export const REPLY_HISTORY_FRESH_MS = 2 * CONVERSATIONS_REFRESH_MS;
 
 export const REPLY_FIELD_LABEL = "Ответ";
 export const REPLY_PLACEHOLDER = "Ответ от имени мастера";
-export const REPLY_BOT_PLACEHOLDER = "Сейчас отвечает бот — переключите на «Мастер»";
+export const REPLY_BOT_HINT = "Сейчас отвечает бот — переключите на «Мастер»";
 export const SEND_LABEL = "Отправить";
 export const SENDING_LABEL = "Отправляется";
 export const REPLY_SENT_TEXT = "Сообщение отправлено";
