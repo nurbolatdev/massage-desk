@@ -1065,12 +1065,15 @@ Free-text understanding, guardrails, evals, AI diagnostics. Ends with release **
 ### M3-1 · AI client and run log
 
 - **Branch:** `feature/ai-client`
-- **Pull request:** `feat(ai): model client and run log`
+- **Pull request:** `feat(ai): model client configured by environment`
 - **Depends on:** M1-2
 - **Commits:**
-  1. `feat(ai): http client configured by environment`
-  1. `feat(ai): ai_runs logging with tokens, cost and latency`
-  1. `test(ai): timeouts and errors are recorded`
+  1. `feat(ai): model settings from the environment`
+  1. `feat(ai): http client for the model`
+  1. `feat(ai): client bean with timeouts`
+  1. `docs: model client and its settings`
+- **Then:** `feature/ai-run-log` — `feat(ai): log of model calls`
+  - Tokens, cost and latency of every call, timeouts and errors included.
 
 ### M3-2 · Booking tools
 
