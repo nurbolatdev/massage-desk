@@ -29,6 +29,7 @@ export const queryKeys = {
     one: (id: string) => ["clients", "one", id] as const,
     stats: (id: string) => ["clients", "stats", id] as const,
     history: (id: string) => ["clients", "history", id] as const,
+    appointments: (id: string) => ["clients", "appointments", id] as const,
   },
   conversations: {
     all: ["conversations"] as const,

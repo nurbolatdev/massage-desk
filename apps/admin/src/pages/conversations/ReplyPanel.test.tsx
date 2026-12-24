@@ -4,6 +4,7 @@ import { type ComponentProps, createRef } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
+  CALL_BACK_REPLY,
   REPLY_BOT_HINT,
   REPLY_MAX_LENGTH,
   REPLY_OFFLINE_TEXT,
@@ -36,7 +37,8 @@ function renderPanel(props: Partial<Props> = {}) {
 }
 
 const field = () => screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Ответ" });
-const button = () => screen.getByRole("button");
+const button = () => screen.getByRole("button", { name: /^(Отправить|Отправляется)$/ });
+const callBack = () => screen.getByRole("button", { name: CALL_BACK_REPLY });
 const description = () => {
   const id = button().getAttribute("aria-describedby");
   return id === null ? null : document.getElementById(id)?.textContent;
@@ -117,6 +119,47 @@ describe("ReplyPanel", () => {
     update({ sending: true });
     expect(field()).not.toBeNull();
     expect(screen.queryByText("Окно закрыто")).toBeNull();
+  });
+
+  it("fills an empty field with a call back reply without sending it", () => {
+    const { onChangeText, onSend } = renderPanel({ text: "" });
+    expect(callBack().getAttribute("aria-disabled")).toBe("false");
+    fireEvent.click(callBack());
+    expect(onChangeText).toHaveBeenCalledTimes(1);
+    expect(onChangeText).toHaveBeenCalledWith("Перезвоню");
+    expect(document.activeElement).toBe(field());
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, Partial<Props>]>([
+    ["there is a text", { text: "Жду вас" }],
+    ["the bot answers", { text: "", botAnswers: true }],
+    ["sending", { text: "", sending: true }],
+  ])("does not fill the field while %s", (_, props) => {
+    const { onChangeText, onSend } = renderPanel(props);
+    expect(callBack().getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(callBack());
+    expect(onChangeText).not.toHaveBeenCalled();
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, Partial<Props>]>([
+    ["offline", { text: "", online: false }],
+    ["switching who answers", { text: "", disabled: true }],
+    ["the field has only spaces", { text: "  " }],
+  ])("fills the field while %s", (_, props) => {
+    const { onChangeText } = renderPanel(props);
+    expect(callBack().getAttribute("aria-disabled")).toBe("false");
+    fireEvent.click(callBack());
+    expect(onChangeText).toHaveBeenCalledWith(CALL_BACK_REPLY);
+  });
+
+  it("moves the focus from the call back button to the closed window notice", () => {
+    const { update } = renderPanel({ text: "" });
+    callBack().focus();
+    update({ closedNotice: "Окно закрыто" });
+    expect(screen.queryByRole("button", { name: CALL_BACK_REPLY })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByText("Окно закрыто"));
   });
 
   it("announces every notice", () => {

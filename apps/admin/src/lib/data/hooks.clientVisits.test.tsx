@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, renderHook, waitFor } from "@testing-library/react";
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createApi, unwrap } from "@/lib/api/client";
 
-import { useClientHistory, useClientStats } from "./hooks";
+import { useClientAppointments, useClientHistory, useClientStats } from "./hooks";
 
 const respond = vi.hoisted(() => vi.fn<(r: Request) => Promise<Response>>());
 
@@ -45,6 +45,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
 });
 
 describe("useClientStats", () => {
@@ -68,5 +69,33 @@ describe("useClientHistory", () => {
     await waitFor(() => expect(result.current.data?.pages).toHaveLength(2));
     expect(respond.mock.calls[1]?.[0].url).toBe("https://api.test/clients/c1/appointments?limit=10&offset=10");
     expect(result.current.hasNextPage).toBe(false);
+  });
+});
+
+describe("useClientAppointments", () => {
+  it("loads the latest 50 and refreshes them every 30 seconds", async () => {
+    vi.useFakeTimers();
+    respond.mockImplementation(async () => json(rows(1, 0)));
+    const { result } = renderHook(() => useClientAppointments("c1"), { wrapper });
+    await act(() => vi.advanceTimersByTimeAsync(100));
+    expect(result.current.data).toHaveLength(1);
+    expect(respond.mock.calls[0]?.[0].url).toBe(
+      "https://api.test/clients/c1/appointments?limit=50&offset=0",
+    );
+    expect(respond).toHaveBeenCalledTimes(1);
+
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+    expect(respond).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not poll after a failure with nothing loaded", async () => {
+    vi.useFakeTimers();
+    respond.mockImplementation(async () => new Response("{}", { status: 500 }));
+    const { result } = renderHook(() => useClientAppointments("c1"), { wrapper });
+    await act(() => vi.advanceTimersByTimeAsync(100));
+    expect(result.current.isError).toBe(true);
+
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(respond).toHaveBeenCalledTimes(1);
   });
 });

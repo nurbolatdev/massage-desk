@@ -47,6 +47,7 @@ import { useNow } from "@/lib/useNow";
 import { useOnline } from "@/lib/useOnline";
 
 import { AnswerSwitch } from "./AnswerSwitch";
+import { ClientAppointments } from "./ClientAppointments";
 import { MessageList } from "./MessageList";
 import { ReplyPanel } from "./ReplyPanel";
 
@@ -64,7 +65,7 @@ export function ConversationView({ conversation, today, nameRef }: ConversationV
       aria-label={CONVERSATION_LABEL}
       className={cn(
         "min-w-0 grow-999 basis-chat-basis rounded-16 border border-line bg-surface",
-        conversation && "sticky top-0 flex h-chat max-h-screen flex-col overflow-hidden",
+        conversation && "sticky top-0 flex h-chat max-h-screen flex-col overflow-x-hidden overflow-y-auto",
       )}
     >
       {conversation === null ? (
@@ -142,6 +143,7 @@ function OpenConversation({
           onChange={(next) => change.mutate(next)}
         />
       </div>
+      <ClientAppointments clientId={current.clientId} today={today} />
       {failed && (
         <p role="alert" className="border-b border-divider px-14 py-12 text-secondary text-danger">
           {MODE_FAILED}

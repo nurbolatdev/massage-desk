@@ -1000,7 +1000,17 @@ Owner step, no code.
     1. `fix(admin): never resend a delivered reply silently`
     1. `fix(admin): keep the send lock and focus while replying`
 - **Then:** `feature/admin-conversation-client` — `feat(admin): client's appointments in a conversation`
-  - The client's appointments next to the conversation, opening a conversation from the client card, the waiting count in the menu and the «Перезвоню» quick text.
+  - The client's appointments in the conversation, the waiting count in the menu and the «Перезвоню» quick text.
+  - **Commits:**
+    1. `feat(admin): call back reply`
+    1. `feat(admin): client's appointments in a conversation`
+    1. `feat(admin): waiting count in the menu`
+    1. `docs: the client's appointments in a conversation`
+    1. `fix(admin): keep the reply button reachable in a low window`
+- **Then:** `feature/api-conversation-by-client` — `feat(api): find a conversation by client`
+  - `GET /conversations` can be filtered by client.
+- **Then:** `feature/admin-client-conversation` — `feat(admin): open a conversation from the client card`
+  - A button in the client card opens the client's conversation; depends on `feature/api-conversation-by-client`.
 - **Then:** `feature/api-webhook-log` — `feat(api): webhook delivery log`
   - Deliveries with their status and duration, without message contents; admin only.
   - **Commits:**

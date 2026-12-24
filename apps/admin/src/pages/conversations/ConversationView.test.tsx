@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createApi, unwrap } from "@/lib/api/client";
+import { APPOINTMENTS_LOAD_FAILED } from "@/lib/data/clientVisits";
 import {
   type Conversation,
   MESSAGES_EARLIER,
@@ -16,6 +17,7 @@ import {
   MODE_FAILED,
   type Message,
   PICK_CONVERSATION,
+  CONVERSATION_LABEL,
 } from "@/lib/data/conversations";
 import { queryKeys } from "@/lib/data/queryKeys";
 import {
@@ -38,6 +40,7 @@ const messagesReply = vi.hoisted(() => vi.fn<(r: Request) => Promise<Response>>(
 const settingsReply = vi.hoisted(() => vi.fn<() => Promise<Response>>());
 const patchReply = vi.hoisted(() => vi.fn<(r: Request) => Promise<Response>>());
 const postReply = vi.hoisted(() => vi.fn<(r: Request) => Promise<Response>>());
+const appointmentsReply = vi.hoisted(() => vi.fn<(r: Request) => Promise<Response>>());
 
 vi.mock("@/lib/api", () => ({
   api: createApi({
@@ -47,6 +50,7 @@ vi.mock("@/lib/api", () => ({
     fetch: (r) => {
       const path = new URL(r.url).pathname;
       if (path === "/settings") return settingsReply();
+      if (path.startsWith("/clients/")) return appointmentsReply(r);
       if (r.method === "PATCH") return patchReply(r);
       if (r.method === "POST") return postReply(r);
       return path.endsWith("/messages") ? messagesReply(r) : oneReply(r);
@@ -76,6 +80,13 @@ function fullPage(): Message[] {
 }
 
 const mastered = (id: string): Conversation => ({ ...conversation(id), humanMode: true });
+const appointment = (serviceName: string) => ({
+  id: serviceName,
+  start: "2999-01-05T09:00:00+05:00",
+  end: "2999-01-05T10:00:00+05:00",
+  serviceName,
+  status: "confirmed",
+});
 const failure = () => Response.json({ title: "error" }, { status: 500 });
 const never = () => new Promise<Response>(() => {});
 
@@ -117,6 +128,8 @@ beforeEach(() => {
   patchReply.mockImplementation(async () => Response.json(mastered("a")));
   postReply.mockReset();
   postReply.mockImplementation(never);
+  appointmentsReply.mockReset();
+  appointmentsReply.mockImplementation(async () => Response.json([]));
 });
 
 afterEach(() => {
@@ -133,11 +146,45 @@ describe("ConversationView", () => {
     expect(screen.getByText(PICK_CONVERSATION)).not.toBeNull();
     expect(oneReply).not.toHaveBeenCalled();
     expect(messagesReply).not.toHaveBeenCalled();
+    expect(appointmentsReply).not.toHaveBeenCalled();
+  });
+
+  it("shows the client's appointments under the header and changes them with the conversation", async () => {
+    appointmentsReply.mockImplementation(async (r) => {
+      const client = new URL(r.url).pathname.split("/")[2];
+      return Response.json([appointment(`Услуга ${client}`)]);
+    });
+    const { select } = renderView(conversation("a"));
+    const row = await screen.findByText(/Услуга client-a/);
+    const block = screen.getByRole("region", { name: "Записи клиента" });
+    expect(block.contains(row)).toBe(true);
+    expect(block.previousElementSibling?.contains(heading())).toBe(true);
+
+    select(conversation("b"));
+    expect(screen.queryByText(/Услуга client-a/)).toBeNull();
+    expect(await screen.findByText(/Услуга client-b/)).not.toBeNull();
+  });
+
+  it("keeps the messages and the reply when the appointments fail", async () => {
+    appointmentsReply.mockImplementation(async () => failure());
+    renderView(openWindow("a"));
+    expect(await screen.findByText(APPOINTMENTS_LOAD_FAILED)).not.toBeNull();
+    expect(await screen.findByText("Текст a")).not.toBeNull();
+    type("Жду вас");
+    fireEvent.click(sendButton());
+    await waitFor(() => expect(postReply).toHaveBeenCalledTimes(1));
+  });
+
+  it("lets a low panel scroll down to the reply", () => {
+    renderView(conversation("a"));
+    const panel = screen.getByRole("region", { name: CONVERSATION_LABEL });
+    expect(panel.classList).toContain("overflow-y-auto");
+    expect(panel.classList).not.toContain("overflow-hidden");
   });
 
   it("shows a skeleton, then the messages", async () => {
     renderView(conversation("a"));
-    expect(document.querySelector('[aria-busy="true"]')).not.toBeNull();
+    expect(document.querySelectorAll('[aria-busy="true"]')).toHaveLength(2);
     expect(await screen.findByText("Текст a")).not.toBeNull();
     expect(scroller().tabIndex).toBe(0);
   });
@@ -256,7 +303,7 @@ describe("ConversationView", () => {
 
     select(conversation("b"));
     expect(screen.queryByText("Текст a")).toBeNull();
-    expect(document.querySelector('[aria-busy="true"]')).not.toBeNull();
+    expect(document.querySelectorAll('[aria-busy="true"]')).toHaveLength(2);
   });
 
   it("shows who answers from the row before the conversation is loaded", () => {
@@ -401,6 +448,19 @@ describe("ConversationView reply", () => {
     expect(postReply).toHaveBeenCalledTimes(1);
     expect(document.activeElement).toBe(field());
     await waitFor(() => expect(pressed(master())).toBe("true"));
+  });
+
+  it("fills in a call back reply and sends it only with the send button", async () => {
+    renderView(openWindow("a"));
+    await screen.findByText("Текст a");
+    fireEvent.click(screen.getByRole("button", { name: "Перезвоню" }));
+    expect(field().value).toBe("Перезвоню");
+    expect(document.activeElement).toBe(field());
+    expect(postReply).not.toHaveBeenCalled();
+
+    fireEvent.click(sendButton());
+    await waitFor(() => expect(postReply).toHaveBeenCalledTimes(1));
+    expect(await postReply.mock.calls[0]?.[0].json()).toEqual({ text: "Перезвоню" });
   });
 
   it("scrolls to the newest message when sending", async () => {

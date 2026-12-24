@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  appointmentWhen,
   formatInterval,
   formatSpent,
   type HistoryItem,
   historyDay,
   historyStatus,
   nextHistoryOffset,
+  upcomingAppointments,
   visitsLabel,
 } from "./clientVisits";
 
@@ -85,5 +87,45 @@ describe("nextHistoryOffset", () => {
     expect(nextHistoryOffset(items(10), [items(10)])).toBe(10);
     expect(nextHistoryOffset(items(10), [items(10), items(10)])).toBe(20);
     expect(nextHistoryOffset(items(0), [items(10), items(0)])).toBeUndefined();
+  });
+});
+
+describe("upcomingAppointments", () => {
+  const now = new Date("2026-11-16T12:00:00+05:00");
+  const item = (id: string, from: string, to: string, status = "confirmed") =>
+    ({
+      id,
+      start: `2026-11-${from}:00+05:00`,
+      end: `2026-11-${to}:00+05:00`,
+      status,
+    }) as HistoryItem;
+
+  it("keeps confirmed ones that have not ended, the nearest first", () => {
+    const input = [
+      item("later", "20T10:00", "20T11:00"),
+      item("cancelled", "19T10:00", "19T11:00", "cancelled"),
+      item("done", "18T10:00", "18T11:00", "done"),
+      item("missed", "17T10:00", "17T11:00", "no_show"),
+      item("soon", "16T15:00", "16T16:00"),
+      item("current", "16T11:30", "16T12:30"),
+      item("justEnded", "16T11:00", "16T12:00"),
+      item("past", "10T10:00", "10T11:00"),
+    ];
+    const before = input.map((row) => row.id);
+    expect(upcomingAppointments(input, now).map((row) => row.id)).toEqual([
+      "current",
+      "soon",
+      "later",
+    ]);
+    expect(input.map((row) => row.id)).toEqual(before);
+  });
+});
+
+describe("appointmentWhen", () => {
+  it("names the day and the time without a leading zero", () => {
+    expect(appointmentWhen("2026-11-03T09:00:00+05:00", "2026-11-02")).toBe("вт, 3 нояб., 9:00");
+    expect(appointmentWhen("2026-11-03T10:00:00+05:00", "2026-11-03")).toBe("сегодня, 10:00");
+    expect(appointmentWhen("2026-11-03T10:00:00+05:00", undefined)).toBe("вт, 3 нояб., 10:00");
+    expect(appointmentWhen("2026-11-03T00:30:00+05:00", "2026-11-03")).toBe("сегодня, 0:30");
   });
 });
