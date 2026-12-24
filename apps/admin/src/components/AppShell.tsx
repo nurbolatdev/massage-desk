@@ -6,8 +6,10 @@ import { BrandLogo } from "@/components/BrandLogo";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { SideNav } from "@/components/SideNav";
 import { SignOutButton } from "@/components/SignOutButton";
+import { WaitingBadge } from "@/components/WaitingBadge";
 import { icon } from "@/components/icon";
 import { useStaffRole } from "@/lib/auth/roleContext";
+import { useConversationsSummary } from "@/lib/data/hooks";
 import { useOnline } from "@/lib/useOnline";
 import { visibleSections } from "@/sections";
 
@@ -19,6 +21,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [menuOpen, setMenuOpen] = useState(false);
   const items = visibleSections(role);
+  const summary = useConversationsSummary();
+  const waiting = summary.isError ? undefined : summary.data?.waiting;
 
   useEffect(() => {
     if (!menuOpen) {
@@ -39,7 +43,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="px-8">
           <BrandLogo mark={34} text="title-s" />
         </div>
-        <SideNav sections={items} variant="sidebar" />
+        <SideNav sections={items} variant="sidebar" waiting={waiting} />
         <div className="mt-auto">
           <SignOutButton variant="ghost-on-dark" />
         </div>
@@ -61,6 +65,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           )}
         </button>
         <BrandLogo mark={28} text="subtitle" />
+        <WaitingBadge count={waiting} className="ml-auto" />
       </header>
       <div
         id={MENU_ID}
